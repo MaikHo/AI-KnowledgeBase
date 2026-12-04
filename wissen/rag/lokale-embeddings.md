@@ -24,6 +24,10 @@ Ein Retrieval-Index ist kein vollständiges Agentengedächtnis: Für langlebige 
 3. Mit exakter Suche beginnen. `Recall@5` für Fragen mit erwarteter Quelle und Fehlantworten bei den übrigen Fragen getrennt messen; danach erst prüfen, ob ein ANN-Index nötig ist.
 4. Bei Wechsel des Modells dieselben Fragen erneut laufen lassen. Keine inhaltliche Gleichwertigkeit aus der technischen API-Kompatibilität ableiten.
 
+## Gefilterte Suche: Zugriff und Recall getrennt messen
+
+Das [Handbuchlabor](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Beispiele/vector_search.py) filtert vor der exakten Suche. Bei [pgvector mit ANN](https://github.com/pgvector/pgvector#filtering) kann ein restriktiver Filter nach dem Indexscan dazu führen, dass weniger als k zulässige Kandidaten übrig bleiben. Iterative Scans können zusätzliche Kandidaten sammeln. Sie sind kein Ersatz für Zugriffskontrolle: Die Datenbankabfrage muss die zulässigen Dokumente begrenzen, bevor Ergebnisse an einen Reranker oder ein Modell gehen. Als Baseline exakte Suche derselben zulässigen Teilmenge verwenden, nicht globale Nachbarn. Miss Recall, p95 und zu kurze Trefferlisten; **unzulässige Treffer sind ein separates Fail-Kriterium**. Details im [Quellenreview](../agentic/handbuch-quellenreview.md#stichprobe-2-exakte-acl-suche-ist-keine-garantie-für-ann-recall).
+
 ## Quellen
 
 - [Ollama: Generate embeddings](https://docs.ollama.com/api/embed)
