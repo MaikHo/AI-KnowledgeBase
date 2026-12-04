@@ -1,0 +1,13 @@
+# Offene Wissensfragen
+
+Keine Aufgabenliste für ein bestimmtes Produkt. Neue Fragen aufnehmen, wenn sie sich mit öffentlicher Evidenz oder einem kleinen reproduzierbaren Experiment beantworten lassen.
+
+## Coding-Agenten
+
+- OpenCode, Qwen Code und Codex: dieselbe kleine .NET-Änderung bearbeiten lassen. Zuerst öffentlich dokumentierte CLI-Versionen, Lizenz, Projektregeln, Freigaben, Modellanbindung und nichtinteraktiven Modus erfassen. Im Versuch nur synthetischen Code verwenden. Vergleich: Diff-Größe, grüne Tests, Zahl notwendiger Eingriffe und Reproduzierbarkeit. Nicht aus einem Lauf auf Modellqualität schließen.
+
+## Agent Factories und Agentengedächtnis
+
+- Ab wann hilft eine Warteschlange mit Worker-Prozessen tatsächlich gegenüber einem einzelnen, zustandsbehafteten Workflow? Erst Wiederanlauf und Fehlerfälle messen.
+- Projekterinnerung von Run-State unterscheiden: Welche Fakten sind versioniert, welche verfallen, und wie erkennen wir widersprüchliche Quellen?
+- RAG-Evaluierung: Git-Dateipfad, Markdown-Überschrift und Commit-SHA als Zitat testen. Erkennt der Retriever veraltete Fassungen nach Änderungen und Löschungen?

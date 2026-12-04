@@ -1,3 +1,24 @@
 # AI-KnowledgeBase
 
-Öffentliche technische Wissensbasis für Agentic AI Engineering, .NET und lokale KI. Die Beiträge sind auf Deutsch; englische Fachbegriffe bleiben erhalten.
+Öffentliche technische Wissensbasis für Agentic AI Engineering, .NET und lokale KI. Der Fokus liegt auf Entscheidungen, reproduzierbaren Experimenten und nachvollziehbaren Quellen. Toolnamen sind Beispiele, keine Vorgaben.
+
+## Einstieg
+
+| Themenfeld | Erste Notiz |
+|---|---|
+| Agentic AI Engineering, Orchestrierung, Agent Factories, Microsoft Agent Framework | [Agent Loop oder Workflow?](wissen/agentic/workflow-checkpoints.md) |
+| C#/.NET, AvaloniaUI, Softwarearchitektur und Clean Code | [UI-Tests ohne sichtbares Fenster](wissen/dotnet/avalonia-headless.md) |
+| Lokale LLMs, Ollama, LM Studio, RAG und persistentes Agentengedächtnis | [Embeddings austauschbar machen](wissen/rag/lokale-embeddings.md) |
+| Open WebUI und Ollama | [Release-Notiz und Update-Prüfplan](wissen/lokal/releases-2026-12-04.md) |
+| Model Context Protocol | [MCP 2026-07-28: Folgen für bestehende Integrationen](wissen/mcp/protokoll-2026-07-28.md) |
+| OpenCode, Qwen Code und Codex | [Offene Vergleichsfragen](BACKLOG.md#coding-agenten) |
+
+- [Wochenberichte](wochenberichte/2026-W49.md): Einstieg mit Kalenderwoche 49.
+- [Offene Fragen](BACKLOG.md): Was als Nächstes untersucht werden sollte.
+- [Redaktionsregeln](AGENTS.md): Quellen, Deduplizierung und Dokumentformat für Menschen und Agenten.
+
+## Aufbau
+
+`wissen/<thema>/<slug>.md` enthält je eine fachliche Frage oder einen klar abgegrenzten Release-Befund; `wochenberichte/YYYY-Www.md` verweist auf diese Notizen, statt sie zu kopieren. Der Dateipfad ist die stabile ID. Ein Wiki, eine separate Datenbank oder ein Generator sind für den Einstieg nicht nötig.
+
+Die Lizenzen der besprochenen Projekte gelten unabhängig von diesem Repository. Es werden keine fremden Codebestände übernommen.
