@@ -14,6 +14,7 @@
 | OpenCode, Qwen Code und Codex | [Offene Vergleichsfragen](BACKLOG.md#coding-agenten) |
 
 - [Wochenberichte](wochenberichte/2026-W49.md): Einstieg mit Kalenderwoche 49.
+- [Handbuch-Quellenreview](wissen/agentic/handbuch-quellenreview.md): geprüfte Bezüge, Grenzen und vertiefende Experimente.
 - [Offene Fragen](BACKLOG.md): Was als Nächstes untersucht werden sollte.
 - [Redaktionsregeln](AGENTS.md): Quellen, Deduplizierung und Dokumentformat für Menschen und Agenten.
 
