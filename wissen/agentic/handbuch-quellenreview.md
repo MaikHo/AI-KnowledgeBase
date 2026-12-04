@@ -22,7 +22,7 @@ tags: [agentic-ai, quellenreview, evaluation, architektur]
 
 **Befund:** [Kap. 6.2](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/02_MCP.md) beschreibt den Entfall des alten Handshakes und der Session-ID für 2026-07-28. Das stimmt mit der [MCP-Primärquelle zur Versionierung](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning) und der [Release-Ankündigung](https://blog.modelcontextprotocol.io/posts/2026-07-28/) überein. Der C#-SDK-Link im Diagnoseabschnitt erklärt dagegen explizit [einen HTTP-Modus mit optionalem `Mcp-Session-Id`](https://csharp.sdk.modelcontextprotocol.io/v2/concepts/stateless/stateless.html). Das ist kein Beleg dafür, dass derselbe Mechanismus in 2026-07-28 noch gilt.
 
-**Konsequenz:** Protokollrevision, SDK-Version und Transport getrennt dokumentieren. „Stateless“ als SDK-Einstellung für den älteren Transport nicht mit dem zustandslosen Kern der neuen Revision verwechseln. Die [MCP-Fachnotiz](../mcp/protokoll-2026-07-28.md) führt beide Begriffe auseinander.
+**Konsequenz:** Protokollrevision, SDK-Version und Transport getrennt dokumentieren. „Stateless“ als SDK-Einstellung für den älteren Transport nicht mit dem zustandslosen Kern der neuen Revision verwechseln. Die [MCP-Fachnotiz](../mcp/protokoll-2026-07-28.md) führt beide Begriffe auseinander. Die Präzisierung ist als [Handbuch-Issue #1](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/issues/1) dokumentiert.
 
 ## Stichprobe 2: Exakte ACL-Suche ist keine Garantie für ANN-Recall
 
