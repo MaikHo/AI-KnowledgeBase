@@ -28,3 +28,7 @@ tags: [dotnet, testing]
 ```
 
 `kind`: `guide`, `release` oder `weekly`. Füge eine H1 und zur Sache passende H2-Abschnitte hinzu. Nutze unter **Quellen** öffentliche stabile Links, möglichst zu konkreten Versionen. Für RAG sind H2-Grenzen sinnvolle erste Chunk-Grenzen; führe Dateipfad, Titel, Abschnitt und optional Commit-SHA als Herkunft mit. Front Matter nicht mit indizieren, wenn der Retriever es bereits als Metadaten führt.
+
+### Handbuch-Issues
+
+Die Handbuchdateien bleiben unverändert. Konkrete fachlich relevante Befunde können als Issues im Handbuch-Repository dokumentiert werden. Vor Veröffentlichung in offenen **und** geschlossenen Tickets nach Dubletten suchen. Jedes Issue nennt eine Kategorie (nachgewiesener Fehler, fehlende technische Präzision oder fachlich relevante Verbesserungsidee), den Befund, die betroffene Kapitelstelle, Primärquellen, den Prüfumfang und einen möglichen Vorschlag. Offene Recherchefragen ohne belastbaren Befund bleiben im Backlog. Keine privaten Daten oder internen Systeme nennen.
