@@ -1,0 +1,69 @@
+---
+title: "Tool Calling mit kleinen lokalen Modellen: Werkzeugverträge und Fehlergrenzen"
+kind: guide
+updated: 2026-12-04
+tags: [agentic-ai, orchestration, tool-calling, json-schema, local-llm, ollama]
+---
+
+# Tool Calling mit kleinen lokalen Modellen: Werkzeugverträge und Fehlergrenzen
+
+**Kurzurteil:** Ein Tool Call ist erst erfolgreich, wenn der gewünschte Zustand nachweisbar erreicht wurde. Ein flaches Schema für eine einzelne Operation half in diesem Versuch. Die strikte Validierung, der Vergleich mit der erwarteten Revision und die menschliche Freigabe blieben dabei bestehen. Ob derselbe Modell-Stack auch Statuswechsel zuverlässig abwickelt, ist eine eigene Frage.
+
+## Fakten: Versuchsaufbau
+
+Untersucht wurde ein lokaler Aufgaben-Store. Das Modell sollte Aufgaben anlegen, den nächsten ausführbaren Task lesen und nach separater menschlicher Prüffreigabe einen Statuswechsel beantragen. Der Store lag in SQLite, unabhängig vom Chatverlauf. Verwendet wurden ausschließlich synthetische Aufgaben und temporäre Arbeitskopien. Die Freigabe im Test wurde über einen getrennten Eingang der Fixture gesetzt, nie vom Modell.
+
+- **Stack:** OpenCode 2.4.4, Ollama 0.40.21 unter Linux auf CPU, `qwen3:1.7b` Q4_K_M, effektives Laufzeit-Kontextfenster 8192. Ergänzende Läufe mit `qwen3:4b` Q4_K_M dienten als Probe, nicht als fairer Größenvergleich.
+- **Transport:** OpenAI-kompatibler HTTP-Endpoint auf Loopback. Der Relay erfasste angebotenes Werkzeug, strukturierte `tool_calls` im SSE-Strom, Argumentlängen und danach zurückgesendete Tool-Ergebnisse, keine Chat- oder Tool-Inhalte. SQLite war der unabhängige Zustandsnachweis.
+- **Vergleich:** Verschachtelter Einzelvertrag gegen flachen Einzelvertrag. Für den direkten Vergleich: dieselben Aufträge, leere Akte je Variante, gleiches Prüfskript, Temperatur 0, `reasoning_effort=none`, 90-s-Budget je Phase. Die Varianten delegierten an dieselbe interne Mutation. Das ältere explorative Prompt-Suffix `/no_think` ist nicht mit der HTTP-Einstellung gleichzusetzen. Der gesetzte Parameter ist in [Ollamas versionierter Implementierung](https://github.com/ollama/ollama/blob/v0.40.21/openai/openai.go#L595-L606) nachvollziehbar.
+- **Fixture vs. echtes Modell:** 26 native OpenCode-Fälle mit deterministischem Modellanbieter sowie zehn CLI-/SQLite-Fälle bestanden auf dem flachen Stand. Unter anderem wurden fehlende oder alte Revisionen und das alte verschachtelte Format abgewiesen, ohne den Store zu verändern. Diese Prüfungen belegen die Durchsetzung des Vertrags, nicht die Modellfähigkeit.
+
+## Fakten: Ergebnisse
+
+| Fall | Beobachtung | Persistentes Ergebnis |
+|---|---|---|
+| Explorative Sammelaufnahme mit 1.7B, freier Prompt bzw. Kurzprompt | Zwei getrennte Läufe, 110,0 s bzw. 50,2 s. Rückmeldung oder sichtbarer Werkzeugname reichten nicht als Nachweis. | Erwartete zwei Aufgaben nicht nachgewiesen. |
+| Isolierter Lesezugriff mit 1.7B | 23,7 s; strukturierter Tool Call und Ergebnis im Folge-Request. | Der nächste Task wurde aus der vorbefüllten Akte gelesen. Kein Schreibvorgang. |
+| Isolierte Einzelaufnahme mit breitem Schema | 10,4 s; Provider beendete mit `stop`, ohne strukturierten Aufruf oder Argumente. | Kein neuer Task: Die Anfrage erreichte die Mutation nicht. |
+| Engeres Diagnoseschema, danach natives Einzelwerkzeug | Diagnostisches Einzelschema: Aufnahme nach 19,0 s. Natives Einzelwerkzeug bei unverändertem Tool-Angebot: nach 22,1 s mit strukturiertem Aufruf. | Neuer geplanter Task; Revision genau einmal erhöht. Bestehende Aufgabe blieb unverändert. |
+| Direkter Vergleich, verschachteltes Einzelwerkzeug | Modell nutzte die falsche Ebene und ließ die Revision weg. Erste Aufnahme scheiterte am 90-s-Budget. | Keine erfolgreiche Aufnahme. |
+| Direkter Vergleich, flaches Einzelwerkzeug | Zwei Aufnahmen in 44,7 s und 57,3 s. In einer frischen Session nach Prozessneustart richtiger nächster Task in 36,5 s. | Revision 2: T-001 (Priorität 80) und T-002 (60, abhängig von T-001). Beide geplant. Wiederaufnahme ohne Mutation. |
+| Statuswechsel danach, verallgemeinertes Werkzeug | 65,3 s, fünf abgewiesene Aufrufe; unter anderem nur `op` und `revision` statt der aktionsspezifischen Pflichtfelder. | Kein Statuswechsel. Revision 3 entsprach ausschließlich der vorherigen Prüffreigabe. Modellseitiger Prüfnachweis und Archivierung nicht erreicht. |
+| Weitere explorative Läufe mit 4B | Zweieraufnahme nach 120 s nicht abgeschlossen; isolierte Lese- und Schreibprobe überschritten ein Budget von je 100 s ohne strukturierten Aufruf. | Kein Nachweis aus diesen Läufen; kein Urteil „größer ist schlechter“. |
+
+**Grenzen:** Kleine Fallzahl, kein allgemeiner Modellbenchmark. Die Prompt-/Transportvarianten der explorativen Serie sind keine kontrollierte Kausalanalyse. Die A/B-Probe ändert den sichtbaren Einzelvertrag; sie belegt den konkreten Fall, nicht die Überlegenheit flacher Schemata für alle Modelle. Aufgaben, Zielprioritäten und Abhängigkeit waren vorgegeben. Geprüft wurde ihre korrekte Verarbeitung, nicht die automatische Ableitung aus unklaren Anforderungen. Die Übergabe an eine produktive Umsetzung, der ganze Modell-Lebenszyklus und LM Studio wurden damit nicht abgenommen.
+
+## Einordnung: Architekturprinzipien für eigene Agenten
+
+1. **Die einfachste Modell-Schnittstelle darf eine reichere Domänenschicht haben.** Exponiere bei wiederkehrenden Fehlern lieber eine fachlich benannte Operation mit wenigen, klaren Feldern als ein Mehrzweck-Tool mit `op` und vielen nur bedingt benötigten Feldern. Ein Adapter kann flache Argumente in interne Domänenobjekte übersetzen. Nicht jedes interne Feld muss das Modell kennen; sicherheitsrelevante Vorbedingungen bleiben jedoch verbindlich. Mehr Werkzeuge sind ebenfalls ein Trade-off: Auswahl und Kontextkosten messen.
+2. **Schema, Domäne und Berechtigung bleiben getrennte Prüfungen.** [JSON Schema](https://json-schema.org/draft/2020-12/json-schema-validation) beschreibt etwa Typen und Pflichtfelder. Weder ein syntaktisch valider Aufruf noch eine strukturierte Antwort beweist, dass der Statuswechsel fachlich zulässig oder die Aktion genehmigt ist. Den tatsächlich empfangenen Aufruf serverseitig parsen und validieren; dann Rolle, Scope, erwartete Revision und erlaubten Zustandsübergang prüfen. Fehlende Revision niemals still durch den aktuellen Wert ersetzen. Freigabe und Ausführung nicht vom selben Modellbehauptungspfad abhängig machen.
+3. **Zustand und Bestätigung getrennt messen.** Werkzeug angeboten, strukturiert gewählt, geparst, validiert, ausgeführt, persistiert, vom Modell bestätigt: getrennte Ereignisse. Eine fertige Chatantwort kann trotz fehlender Mutation erscheinen; umgekehrt kann der Commit erfolgt sein, obwohl Antwort oder Verbindung fehlen. Der Orchestrator sollte die autoritative Akte anhand einer Operations-ID prüfen können. Die Revision schützt gegen Änderungen auf veraltetem Stand; sie ist kein Ersatz für Idempotenz oder Abgleich nach einem unklaren Commit.
+4. **Fehler mit einem klaren nächsten Schritt beantworten.** Bei Schemafehlern fehlende Felder maschinenlesbar zurückgeben; bei Revisionskonflikt erst neu lesen und den Auftrag abgleichen; ohne Freigabe nicht erneut versuchen. Nach Timeout Zustand prüfen, bevor eine Schreibaktion wiederholt wird. Eine kleine Fehlerklasse plus stabile Kennung hilft mehr als „try again“. Die konkrete Runtime setzte eine Schrittgrenze von sechs und die Fixture beobachtete die terminale Anfrage mit `tool_choice: none`. Für eigene Orchestratoren zusätzlich Zeit- und Wiederholungsbudget pro Aktion definieren; ein Laufzeitlimit ist keine Autorisierungsregel.
+5. **Seiteneffekt und Auditspur gemeinsam denken.** Lokal Änderungen, neue Revision und Operationsnachweis dort transaktional sichern, wo sie zusammengehören. Bei externen Systemen gilt diese Atomarität nicht automatisch. Bei unbekanntem Ergebnis mit dem Zielsystem abgleichen oder einen dafür nachgewiesenen Idempotenzmechanismus verwenden; keinen zweiten Aufruf aufgrund eines fehlenden Chatverlaufs auslösen.
+
+### Kleines Fehlerformat als Entwurf, nicht als gemessene Implementierung
+
+```json
+{
+  "code": "schema_error",
+  "missing": ["taskId", "newStatus"],
+  "retryable": true,
+  "next": "correct_arguments_once"
+}
+```
+
+Der Controller deckelt auch bei `retryable: true` die Wiederholungen und zählt identische Fehler. Für `revision_conflict` ist der nächste Schritt `read_and_reconcile`, für `approval_required` `wait_for_human`, für `outcome_unknown` `check_operation_status`. Ein Fehlerformat wie dieses hilft bei der Diagnose; seine Wirksamkeit mit dem getesteten Modell ist **noch nicht belegt**.
+
+## Praxischeck für einen eigenen Orchestrator
+
+1. **Zuerst deterministisch:** Synthetischen Store und Mock-Provider aufsetzen. Leseaufruf, gültige Mutation, falsches Format, veraltete Revision, fehlende Freigabe und doppelte Operations-ID als getrennte Fälle prüfen. Vorher-/Nachher-Zustand gegen die erwartete Revision und Wirkung abgleichen.
+2. **Danach echtes Modell:** Version, Modell-ID/Digest, Quantisierung, Providerprofil, Kontextbudget, Prompt und Zeitlimit pinnen. Für einen A/B-Test nur einen Vertrag ändern und mehrere frische Wiederholungen durchführen. Für jede Phase die Quote `strukturiert / valide / dauerhaft angewendet` ausweisen; Wiederholungen und Timings ergänzen. Ein erfolgreicher Lesetest zählt nicht als Schreibtest.
+3. **Dann Wiederanlauf:** Prozess nach Commit und vor der Antwort beenden, frische Sitzung starten, Operations-ID abgleichen. Nachweisen, dass das Modell keine alten Chatdaten braucht und der Worker keinen zweiten Effekt produziert. Einen Test mit menschlicher Freigabe und davon getrennter endgültiger Abnahme hinzufügen.
+
+**Offene Hypothese:** Ein eigener schmaler Status-Aktionsvertrag könnte die beobachteten Fehler reduzieren, ohne Revision oder Berechtigung zu lockern. Als Nächstes dieselben Statusanfragen im breiten und im schmalen Vertrag vergleichen. Danach Nachweis, menschliche Abnahme und Archivierung getrennt prüfen.
+
+## Quellen
+
+- [OpenCodeBuch: Versuchsdokumentation, gepinnter Stand](https://github.com/MaikHo/OpenCodeBuch/blob/46bb9b86d40784b2f3c34d9f113b303b17560af0/maintainer/design-15-task-admin.md), [Echtmodell-Testskript](https://github.com/MaikHo/OpenCodeBuch/blob/46bb9b86d40784b2f3c34d9f113b303b17560af0/Template/examples/task-admin/test_model.py) und [A/B-Vergleich des Tool-Vertrags](https://github.com/MaikHo/OpenCodeBuch/compare/bc4ae732ebcffd3defdc6e9090e7038ca5db2242...ffe2fde64efc3dcfe79d32b66a85460b6c05846c).
+- [OpenCode v2.4.4: native Schrittgrenze](https://github.com/anomalyco/opencode/blob/v2.4.4/packages/core/src/session/runner/llm.ts#L263-L281), [JSON Schema 2020-12: Validation](https://json-schema.org/draft/2020-12/json-schema-validation) und [SQLite: Transaktionen](https://sqlite.org/lang_transaction.html).
+- Vertiefung zum Crash-Fenster: [Handbuch Kap. 7.6, geprüfter Commit](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) und [Checkpoints in .NET](workflow-checkpoints.md).

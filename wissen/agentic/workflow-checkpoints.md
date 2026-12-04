@@ -40,6 +40,8 @@ Ein Checkpoint ist kein Nachweis, dass eine externe Nebenwirkung exakt einmal au
 
 Das [SQLite-Lehrbeispiel](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Beispiele/checkpoints.py) zeigt schon den dauerhaften Status und die Bindung an einen Worker, aber noch keine Übernahme nach Ablauf. [Kap. 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) erklärt das Crash-Fenster; der [Quellenreview](handbuch-quellenreview.md#stichprobe-3-reservierungsnachweis-ist-kein-wiederanlaufnachweis) grenzt Beispiel und Abnahmetest ab.
 
+Für die Grenze vor dem Seiteneffekt siehe [Tool Calling mit kleinen lokalen Modellen](tool-calling-kleine-modelle.md): Tool-Auswahl, Vertragsprüfung und dauerhaft gespeicherte Mutation sind getrennte Nachweise.
+
 ## Quellen
 
 - [Microsoft Agent Framework: Überblick](https://learn.microsoft.com/agent-framework/overview/)

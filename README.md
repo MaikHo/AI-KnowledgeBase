@@ -7,6 +7,7 @@
 | Themenfeld | Erste Notiz |
 |---|---|
 | Agentic AI Engineering, Orchestrierung, Agent Factories, Microsoft Agent Framework | [Agent Loop oder Workflow?](wissen/agentic/workflow-checkpoints.md) |
+| Tool Calling, JSON-Schemas und Werkzeugverträge | [Fallstudie mit kleinen lokalen Modellen](wissen/agentic/tool-calling-kleine-modelle.md) |
 | C#/.NET, AvaloniaUI, Softwarearchitektur und Clean Code | [UI-Tests ohne sichtbares Fenster](wissen/dotnet/avalonia-headless.md) |
 | Lokale LLMs, Ollama, LM Studio, RAG und persistentes Agentengedächtnis | [Embeddings austauschbar machen](wissen/rag/lokale-embeddings.md) |
 | Open WebUI und Ollama | [Release-Notiz und Update-Prüfplan](wissen/lokal/releases-2026-12-04.md) |
