@@ -12,6 +12,10 @@ Agentic AI Engineering, Agenten-Orchestrierung und Agent Factories, Microsoft Ag
 4. Veröffentliche nur öffentliche technische Informationen. Keine privaten Chats, internen Systeme, personenbezogenen Daten, Zugangsdaten oder unveröffentlichten Artefakte. Keine kostenpflichtigen Dienste einführen.
 5. Prüfe Pfade und Quellen, veröffentliche einen kleinen nachvollziehbaren Commit und lies das Ergebnis zurück. Kein Force-Push. Ohne relevanten Erkenntnisgewinn kein Commit. Wochenberichte verlinken Notizen; sie duplizieren keine Inhalte.
 
+## Handbuch als Referenz
+
+Das [Agentic AI Engineering Handbuch](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch) ist eine zusätzliche **Lesequelle**, keine ungeprüfte Sachautorität. Lies bei passenden Themen das konkrete Modul und ggf. Beispiel und Vorlage, nicht nur den Einstieg. Markiere unterschiedliche Versionen, fragliche Behauptungen und rein didaktische Beispiele. Verlinke Handbuchstellen bevorzugt auf den geprüften Commit; Primärquellen bleiben separat. Übernimm keine Kapitel als Kopie. Schreibe Befunde und Vertiefungen ausschließlich hier in die Wissensbasis. Siehe [ersten Quellenreview](wissen/agentic/handbuch-quellenreview.md).
+
 ## Minimales Format
 
 ```yaml
