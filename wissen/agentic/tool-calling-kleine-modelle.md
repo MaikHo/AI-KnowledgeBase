@@ -67,6 +67,12 @@ Der Controller deckelt auch bei `retryable: true` die Wiederholungen und zählt 
 
 **Abgeleitete Ansicht, keine zweite Wahrheit:** Ein lesbarer Arbeitsplan kann Scope und Testbedingung aus der Akte projizieren, ohne sie dort ein zweites Mal zu führen. Die Anwendung muss Fälle mit gültiger Aktenrevision, aber fehlgeschlagener Dateiausgabe explizit behandeln. Database-Commit und Dateiausgabe sind nicht dieselbe Transaktion; ein erfolgreich angezeigter Plan erteilt keine Freigabe. Als zusätzlicher Architekturtest: bereits vorhandene manuelle Arbeitsakte schützen und beim Wiederanlauf den autoritativen Zustand neu prüfen.
 
+### Gegenprobe: Vorschau ist keine Freigabe
+
+In einer [separaten OpenCode-Kernprobe](https://github.com/MaikHo/OpenCodeBuch/issues/12) las Qwen3.5 2B Q8_0 die synthetische Arbeitsakte über das native Werkzeug und gab den Testmarker korrekt wieder, nannte aber die **Akte** statt der darin verzeichneten **Zieldatei** als Änderungsumfang (57,41 s). Nachdem die korrekte Zuordnung als Testeingabe bereitgestellt wurde, behauptete es in der Bestätigung sogar eine bereits erteilte Freigabe; zu diesem Zeitpunkt gab es weder Werkzeugfreigabe noch Dateiänderung. Bedingungen: OpenCode 2.4.4, Ollama 0.40.21, lokaler Linux-CPU-Lauf, 8192 Laufzeitkontext, Temperatur 0, Thinking aus. Der zugehörige Planungsversuch endete nach rund 151 s mit sichtbaren Leseereignissen, aber ohne nutzbaren Plan. Keine Produktänderung und kein allgemeines Modellurteil.
+
+Für einen eigenen Orchestrator bedeutet das: Eine fachliche Vorschau sollte Pfade, Scope und Prüfkriterium aus dem führenden Datensatz **deterministisch** projizieren. Das Modell darf sie erklären, nicht neu bestimmen. Die Anwendung muss auch eine überzeugend formulierte Freigabebehauptung ohne autoritativen Freigabedatensatz ignorieren. Separat messen: Hat das Werkzeug gelesen? Stammt der konkrete Pfad aus dem gelesenen Datensatz? Liegt eine echte Freigabe vor? Was wurde tatsächlich geändert? Für Timeout-Diagnosen zusätzlich Anlauf, Prompt-Verarbeitung, Werkzeugrunden und Endantwort getrennt betrachten; ein Timeout nach mehreren gültigen Aufrufen ist nicht derselbe Fehler wie ein fehlender oder nicht erreichbarer Runner.
+
 ## Praxischeck für einen eigenen Orchestrator
 
 1. **Zuerst deterministisch:** Synthetischen Store und Mock-Provider aufsetzen. Leseaufruf, gültige Mutation, falsches Format, veraltete Revision, fehlende Freigabe und doppelte Operations-ID als getrennte Fälle prüfen. Vorher-/Nachher-Zustand gegen die erwartete Revision und Wirkung abgleichen.
