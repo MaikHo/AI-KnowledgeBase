@@ -1,7 +1,7 @@
 ---
 title: "Agent Loop oder Workflow? Checkpoints in .NET"
 kind: guide
-updated: 2026-12-04
+updated: 2026-12-05
 tags: [agentic-ai, orchestration, dotnet, microsoft-agent-framework]
 ---
 
@@ -42,9 +42,38 @@ Das [SQLite-Lehrbeispiel](https://github.com/MaikHo/Agentic-AI-Engineering-Techn
 
 Für die Grenze vor dem Seiteneffekt siehe [Tool Calling mit kleinen lokalen Modellen](tool-calling-kleine-modelle.md): Tool-Auswahl, Vertragsprüfung und dauerhaft gespeicherte Mutation sind getrennte Nachweise.
 
+## Ausgeführtes Crash-Labor: zwei verschiedene Zusagen
+
+Ein [kleines ausführbares Labor](../../beispiele/wiederanlauf/labor.py) verwendet getrennte SQLite-Dateien für Task-Store und simuliertes Ziel. Worker A committet den synthetischen Effekt im Ziel und endet danach im echten Unterprozess mit Exitcode 73, ohne den Task lokal abzuschließen. Der zweite Prozess übernimmt nach Ablauf anhand einer **synthetischen Uhr**. Der Test liest den Zielzustand aus einer neuen Verbindung; er wertet nicht eine erfolgreiche Worker-Antwort aus.
+
+```sh
+python3 beispiele/wiederanlauf/labor.py
+```
+
+**Gemessen am 05.12.2026:** Linux, Python 3.12.16, SQLite 3.53.1, drei Tests bestanden. Keine HTTP-Verbindung, kein echtes LLM, keine .NET- oder Multi-Host-Ausführung.
+
+| Versuch | Beobachtung |
+|---|---|
+| Blind wiederholen, keine Deduplizierung im Ziel | Nach dem Absturz lag bereits ein Effekt vor. Der neue Worker durfte übernehmen und erzeugte einen **zweiten** Effekt. |
+| Stabile Operations-ID und eindeutiger Schlüssel im Ziel | Der zweite Versuch erhielt dieselbe Ergebnis-ID. Die Zielakte enthielt **genau einen** Effekt; der neue Worker durfte den Task abschließen. |
+| Gleiche Operations-ID mit geändertem Inhalt | Das Ziel meldete einen Konflikt, statt die Antwort eines fachlich anderen Aufrufs zurückzugeben. |
+
+In beiden Crash-Varianten wurde die frühe Übernahme abgewiesen, eine neue Generation erst am Lease-Ende vergeben, der Abschlussversuch des alten Workers abgelehnt und ein zweiter Abschluss ohne Zustandseffekt verworfen. **Fencing schützt hier den Task-Store; Deduplizierung schützt die fachliche Wirkung im Ziel.** Eine höhere Generation ist keine neue Operations-ID. Umgekehrt sperrt eine Operations-ID keinen alten Worker. Die DB-Uhr, Heartbeats und echte parallele Reservierung sind in diesem Labor nicht implementiert; ebenso kein Stromausfalltest und keine Aussage über HTTP- oder Storage-Durability.
+
+## Welche Runtime lohnt sich für einen ersten .NET-Orchestrator?
+
+- **Ein Host, ein Worker:** Ich würde mit einem .NET-Worker, einer SQLite-Akte, einem Fake-Modell im Test und klaren fachlichen Übergängen anfangen. SQLite serialisiert Schreiber. Halte Reservierung und Abschluss kurz, führe Modell- und Netzwerkaufrufe außerhalb der Schreibtransaktion aus und unterscheide Konflikt, unbekanntes Ergebnis und fehlende Freigabe. Das Labor prüft den Datenvertrag, nicht einen bestimmten .NET-Provider.
+- **Mehrere Verbraucher:** Erst bei messbarem Bedarf parallelisieren. PostgreSQL dokumentiert `FOR UPDATE SKIP LOCKED` für konkurrierende Verbraucher einer Queue-ähnlichen Tabelle, aber nicht als vollständige Sicht auf alle Zeilen. Lease, Fencing, Wiederholungsbudget, Fairness, Beobachtung und die Wirkung im Ziel bleiben eigene Aufgaben. Vor dem Wechsel gemeinsame Testfälle für Übernahme und doppelte Effekte plus Durchsatz und Wartezeit messen. PostgreSQL wurde in diesem Labor nicht ausgeführt.
+- **Workflow-Framework:** Microsoft Agent Framework speichert Standard-Workflow-Zustand an Superstep-Grenzen. Das modelliert die graphbasierte Ablauflogik, macht aber keinen fachlichen Fremdaufruf atomar. Auch eine Durable-Runtime entbindet davon nicht: Das Azure-Durable-Task-Programmiermodell dokumentiert für **Activities** mindestens einmalige Ausführung. Das ist eine ergänzende Betriebsentscheidung, kein notwendiger Einstieg und kein Nachweis für denselben Vertrag jeder Library-Integration.
+
+Der praktische C#-Vertrag: `TryClaim` liefert Task-ID und Lease-Generation, `TryComplete` verlangt genau diese Generation; die separat aufgerufene Zieloperation erhält eine stabile fachliche Operations-ID. Ein Timeout nach Senden ist zunächst **unbekannter Ausgang**, kein Auftrag zum erneuten Senden. Fehlt im realen Ziel ein belastbarer Deduplizierungs- oder Abfragevertrag, braucht der Workflow einen Abgleich oder einen menschlichen Entscheid.
+
 ## Quellen
 
 - [Microsoft Agent Framework: Überblick](https://learn.microsoft.com/agent-framework/overview/)
 - [Microsoft Learn: Workflow-Checkpoints](https://learn.microsoft.com/en-us/agent-framework/workflows/checkpoints)
 - [Microsoft Learn: Human-in-the-loop](https://learn.microsoft.com/en-us/agent-framework/workflows/human-in-the-loop)
 - [Repository-Lizenz](https://github.com/microsoft/agent-framework/blob/main/LICENSE)
+- [SQLite: Transaktionen und Sichtbarkeit](https://www.sqlite.org/isolation.html), [UPSERT](https://www.sqlite.org/lang_upsert.html) und [RETURNING](https://www.sqlite.org/lang_returning.html).
+- [PostgreSQL 18: Sperrklauseln und SKIP LOCKED](https://www.postgresql.org/docs/18/sql-select.html#SQL-FOR-UPDATE-SHARE).
+- [Microsoft Learn: Durable Task, Orchestrators und Activities](https://learn.microsoft.com/en-us/azure/azure-functions/durable-functions-types-features-overview).

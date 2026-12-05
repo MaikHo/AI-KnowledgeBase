@@ -8,7 +8,7 @@ Keine Aufgabenliste für ein bestimmtes Produkt. Neue Fragen aufnehmen, wenn sie
 
 ## Agent Factories und Agentengedächtnis
 
-- Ab wann hilft eine Warteschlange mit Worker-Prozessen tatsächlich gegenüber einem einzelnen, zustandsbehafteten Workflow? Erst Wiederanlauf und Fehlerfälle messen.
+- Ab wann hilft eine Warteschlange mit Worker-Prozessen tatsächlich gegenüber einem einzelnen, zustandsbehafteten Workflow? Der [Wiederanlauf-Basisfall](wissen/agentic/workflow-checkpoints.md#ausgeführtes-crash-labor-zwei-verschiedene-zusagen) ist gemessen; als Nächstes konkurrierende Reservierungen und Wartelatenzen bei identischer Last vergleichen.
 - Projekterinnerung von Run-State unterscheiden: Welche Fakten sind versioniert, welche verfallen, und wie erkennen wir widersprüchliche Quellen?
 - RAG-Evaluierung: Git-Dateipfad, Markdown-Überschrift und Commit-SHA als Zitat testen. Erkennt der Retriever veraltete Fassungen nach Änderungen und Löschungen?
 
@@ -16,3 +16,7 @@ Keine Aufgabenliste für ein bestimmtes Produkt. Neue Fragen aufnehmen, wenn sie
 
 - **Gefilterte Vektorsuche:** Mit synthetischen Testdaten exakte Suche gegen ANN bei 1 %, 10 % und 50 % erlaubten Kandidaten messen. Recall und p95 erfassen, Zugriffsverstöße als separates Fehlkriterium. [Ausgangsbefund](wissen/agentic/handbuch-quellenreview.md#stichprobe-2-exakte-acl-suche-ist-keine-garantie-für-ann-recall)
 - **Protokollkompatibilität:** MCP-Client, SDK, Revision und Transport als getrennte Angaben erfassen. Legacy-Modus und 2026-07-28 mit demselben kleinen Testtool ausdrücklich getrennt prüfen. [Ausgangsbefund](wissen/mcp/protokoll-2026-07-28.md#zwei-bedeutungen-von-stateless)
+
+## Machine Learning mit C#
+
+- [ML.NET-Klassifikator](wissen/dotnet/mlnet-klassifikation.md) gegen eine fachliche Regel statt nur gegen „immer negativ“ vergleichen. Verfügbarkeit der Merkmale am Vorhersagezeitpunkt und getrennte Gruppen bzw. Zeitfenster prüfen. Anschließend dasselbe Modell aus einer kleinen Avalonia-Ansicht konsumieren, ohne das Training ins UI zu ziehen.

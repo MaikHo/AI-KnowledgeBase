@@ -1,0 +1,5 @@
+# Nur lokale Ergebnisse der ausführbaren Lernbeispiele.
+**/bin/
+**/obj/
+**/__pycache__/
+beispiele/mlnet-klassifikation/ausgabe-labor*/
