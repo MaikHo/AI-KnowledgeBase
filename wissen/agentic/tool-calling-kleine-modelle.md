@@ -1,13 +1,13 @@
 ---
 title: "Tool Calling mit kleinen lokalen Modellen: Werkzeugverträge und Fehlergrenzen"
 kind: guide
-updated: 2026-12-04
+updated: 2026-12-05
 tags: [agentic-ai, orchestration, tool-calling, json-schema, local-llm, ollama]
 ---
 
 # Tool Calling mit kleinen lokalen Modellen: Werkzeugverträge und Fehlergrenzen
 
-**Kurzurteil:** Ein Tool Call ist erst erfolgreich, wenn der gewünschte Zustand nachweisbar erreicht wurde. Ein flaches Schema für eine einzelne Operation half in diesem Versuch. Die strikte Validierung, der Vergleich mit der erwarteten Revision und die menschliche Freigabe blieben dabei bestehen. Ob derselbe Modell-Stack auch Statuswechsel zuverlässig abwickelt, ist eine eigene Frage.
+**Kurzurteil:** Ein Tool Call ist erst erfolgreich, wenn der gewünschte Zustand nachweisbar erreicht wurde. Ein flaches Schema für eine einzelne Operation half in diesem Versuch. Die strikte Validierung, der Vergleich mit der erwarteten Revision und die menschliche Freigabe blieben dabei bestehen. Die Folgeversuche zeigen, warum zusätzlich der Auftrag begrenzen muss, welche Operationen überhaupt angeboten werden.
 
 ## Fakten: Versuchsaufbau
 
@@ -60,7 +60,25 @@ Der Controller deckelt auch bei `retryable: true` die Wiederholungen und zählt 
 2. **Danach echtes Modell:** Version, Modell-ID/Digest, Quantisierung, Providerprofil, Kontextbudget, Prompt und Zeitlimit pinnen. Für einen A/B-Test nur einen Vertrag ändern und mehrere frische Wiederholungen durchführen. Für jede Phase die Quote `strukturiert / valide / dauerhaft angewendet` ausweisen; Wiederholungen und Timings ergänzen. Ein erfolgreicher Lesetest zählt nicht als Schreibtest.
 3. **Dann Wiederanlauf:** Prozess nach Commit und vor der Antwort beenden, frische Sitzung starten, Operations-ID abgleichen. Nachweisen, dass das Modell keine alten Chatdaten braucht und der Worker keinen zweiten Effekt produziert. Einen Test mit menschlicher Freigabe und davon getrennter endgültiger Abnahme hinzufügen.
 
-**Offene Hypothese:** Ein eigener schmaler Status-Aktionsvertrag könnte die beobachteten Fehler reduzieren, ohne Revision oder Berechtigung zu lockern. Als Nächstes dieselben Statusanfragen im breiten und im schmalen Vertrag vergleichen. Danach Nachweis, menschliche Abnahme und Archivierung getrennt prüfen.
+## Folgeversuche: Phasen, gültige Auswahl und Wiederaufnahme
+
+**Fakten:** Der [spätere Versuchsstand](https://github.com/MaikHo/OpenCodeBuch/blob/31d13fc0170b21d39ed130043f6cc5055c752082/maintainer/design-15-task-admin.md#abnahmenachweis-der-natürlichen-planung) prüfte die offene Statusfrage und zusätzlich einen freien Fachauftrag, diesmal ohne vorgegebene IDs, Revision oder Werkzeugargumente. Der Stack blieb OpenCode 2.4.4 und Ollama 0.40.21 unter Linux/CPU mit 8192 Laufzeitkontext, Temperatur 0 und `reasoning_effort=none`. Qwen3 1,7B lief in Q4_K_M; für die erfolgreiche freie Planung kam Qwen3.5 2B Q8_0 (Ollama-Modell-ID `0689d44085e0`) zum Einsatz.
+
+| Probe | Beobachtung und nachgewiesene Wirkung |
+|---|---|
+| Breites Angebot für Status und Nachweis | Qwen3 1,7B speicherte in einem Lauf den richtigen synthetischen Testbeleg und setzte den Task anschließend unaufgefordert auf `blocked`. Die zweite Mutation war nach den allgemeinen Rollenrechten zulässig, gehörte aber nicht zum Auftrag. |
+| Getrennte Verwaltungsoperationen | Auf vorbereiteter Akte speicherte Qwen3 1,7B nach separater menschlicher Fixture-Freigabe genau den erlaubten Status (74,3 s), dann den tatsächlich ausgeführten synthetischen Test als einzigen Beleg (101,9 s) und erst nach getrennter Fixture-Abnahme das Archiv (151,2 s). Aus der reinen Nachweisrolle waren Statuswechsel und Archivierung nicht erreichbar; deterministische Negativtests bestätigten die Ablehnung. |
+| Wiederaufnahme | Der allgemeine Einstieg beendete einen Lauf ohne Abruf. In einer weiteren Probe mit ausschließlich einem lesenden Werkzeug schlug ein **neuer** OpenCode-Prozess mit Qwen3 1,7B die richtige Folgeaufgabe in 30,3 s vor; die Akte blieb unverändert. |
+| Freie Planung, Zahlen und freie Positionspaare | Qwen3.5 2B gab mit numerischer Skala wiederholt eine ungültige Priorität aus. Qualitative Prioritäten beseitigten diesen beobachteten Fehler, aber freie Positionspaare ergaben weiterhin eine zusätzliche Selbstreferenz. In beiden Varianten wurde kein gültiger Plan gespeichert. |
+| Freie Planung, phasenweise und mit beschränkter Auswahl | Qwen3.5 2B wählte aus dem aktuellen Entwurf die angebotene Kante und rief den Vorschlag ab. In 265,1 s entstanden zwei stabile IDs und genau die verlangte Abhängigkeit; die maximal zulässige Priorität musste nicht geraten werden. Der vollständige Plan wurde atomar auf Revision 1 gespeichert. Beide Tasks blieben geplant; kein Start und keine Abnahme. |
+
+**Einordnung:** Was der Controller aus einem nachweislich gelesenen Zustand kennt, muss das Modell nicht neu erzeugen. Die Nachweisrolle bindet ID und Revision an den Lesestand der Sitzung; Ablauf, einmaliger Verbrauch und unabhängige Revisionsprüfung bleiben erhalten. Zustandsabhängige Auswahlwerte können unmögliche Kanten schon in der angebotenen Schnittstelle ausschließen. Der Adapter prüft dieselben Regeln dennoch vor der Mutation. Ein formal gültiger Graph kann fachlich weiterhin falsch oder unvollständig sein. Der Orchestrator darf deshalb weder das fachliche Review noch Freigabe und Abnahme durch die Schema-Validierung ersetzen. Wenige Werkzeuge **pro Phase** sind hier wichtiger als insgesamt möglichst wenige Werkzeuge. Phasen sind getrennt zu messen: Zusätzliche Modellrunden kosten Zeit, sparen aber nicht automatisch Kontext oder Wiederholungen.
+
+**Prüfumfang:** 55 native OpenCode-/SQLite-Prüfungen mit deterministischem Modellanbieter und 15 CLI-Fälle liefen laut Versuchsdokumentation erfolgreich. Echte Planung und echte Verwaltungsproben wurden separat abgenommen. Die Ergebnisse sind kein durchgängiger Realmodell-Nachweis für alle Phasen mit demselben Modell, kein plattformübergreifender Benchmark und kein LM-Studio- oder Cloud-Test. Das [Handbuch Kap. 12.3](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/12_Praxisprojekte_und_fortgeschrittene_Systeme/03_Agent-Orchestrator.md) begründet deterministische Zustandsübergänge; die [Task-Vorlage](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Templates/task.json) zeigt das persistierte Objekt. Daraus folgt nicht, dass die Modell-Schnittstelle dieselben Felder besitzen muss. Die Fallstudie belegt keine verteilten Leases oder genau einmal wirksamen externen Aktionen.
+
+## Versionshinweis: Provider-Ziel explizit setzen
+
+[OpenCode 2.4.5](https://github.com/anomalyco/opencode/releases/tag/v2.4.5) enthält einen Fix im OpenAI-kompatiblen Provider: Fehlt die `baseURL`, schlagen jetzt auch Bild-, Embedding- und Decision-Anfragen fehl, statt an ein anderes Ziel zu gehen. Laut [Upstream-Änderung](https://github.com/anomalyco/opencode/pull/68174) setzt der Core bereits einen Endpunkt, und der gepinnte [OpenCodeBuch-Test](https://github.com/MaikHo/OpenCodeBuch/blob/31d13fc0170b21d39ed130043f6cc5055c752082/Template/examples/task-admin/test_model.py) setzt `settings.baseURL` explizit. Daraus folgt kein Hinweis auf eine Schlüsselweitergabe im beschriebenen Versuch. Für eigene Orchestratoren: Ziel vor Credential-Bindung validieren und auf allen API-Pfaden dieselbe Zielregel durchsetzen; keinen stillen Anbieter-Fallback zulassen. Der Fix ist eine Quellenprüfung, kein eigener Lauf mit 2.4.5. Die Modellbefunde bleiben an 2.4.4 gebunden.
 
 ## Quellen
 
