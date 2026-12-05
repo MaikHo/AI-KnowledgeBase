@@ -32,6 +32,8 @@ Die Abnahmen in der rechten Spalte sind Vorschläge. Ausgeführte Versuche stehe
 3. **Zustand und Wiederanlauf.** Einen unterbrochenen Auftrag mit stabiler Operations-ID neu aufnehmen. Die Tests für den lokalen Commit und für einen externen Seiteneffekt ausdrücklich trennen.
 4. **Dasselbe Szenario als Eval durchspielen.** Erst Prüfmaßstab und Trace stabilisieren; dann zwei echte Modell-/Runtime-Profile vergleichen. Frameworks anhand dieser Anforderungen auswählen, nicht andersherum.
 
+**Vertiefung:** [Architekturentscheidungen aus GitHub wiederfinden](../rag/projektgedaechtnis-entscheidungen-relore.md) trennt historische Belege, aktuellen Code und autoritativen Arbeitszustand.
+
 **Bezug zum Handbuch:** [Kap. 2.6 Provider und APIs](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/06_Provider_und_APIs.md), [Kap. 7.6 Checkpoints](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) und [Kap. 8.4 Vektordatenbanken](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/08_Memory_RAG_und_Domain_Knowledge/04_Vektordatenbanken.md) behandeln die Schichten im Detail. Die Praxisnotizen trennen ausdrücklich belegte Befunde von Lern- und Testvorschlägen.
 
 ## Primärquellen

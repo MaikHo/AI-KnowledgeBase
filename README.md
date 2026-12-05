@@ -9,6 +9,7 @@
 | Themenfeld | Erste Notiz |
 |---|---|
 | Agentic AI Engineering, Orchestrierung, Agent Factories, Microsoft Agent Framework | [Agent Loop oder Workflow?](wissen/agentic/workflow-checkpoints.md) |
+| Projektgedächtnis und Architekturentscheidungen | [Begründungen finden und am Code prüfen](wissen/rag/projektgedaechtnis-entscheidungen-relore.md) |
 | Evals und Tracing für Agenten | [Reproduzierbarer .NET-Versuchsplan](wissen/agentic/agenten-evals-tracing-dotnet.md) |
 | Tool Calling, JSON-Schemas und Werkzeugverträge | [Fallstudie mit kleinen lokalen Modellen](wissen/agentic/tool-calling-kleine-modelle.md) |
 | Human in the Loop, Scope und Wiederanlauf | [Menschliche Freigaben einmalig einlösen (.NET)](wissen/agentic/freigaben-einmalig-dotnet.md) |

@@ -10,6 +10,7 @@ Keine Aufgabenliste für ein bestimmtes Produkt. Neue Fragen aufnehmen, wenn sie
 
 - Ab wann hilft eine Warteschlange mit Worker-Prozessen tatsächlich gegenüber einem einzelnen, zustandsbehafteten Workflow? Der [Wiederanlauf-Basisfall](wissen/agentic/workflow-checkpoints.md#ausgeführtes-crash-labor-zwei-verschiedene-zusagen) ist gemessen; als Nächstes konkurrierende Reservierungen und Wartelatenzen bei identischer Last vergleichen.
 - Projekterinnerung von Run-State unterscheiden: Welche Fakten sind versioniert, welche verfallen, und wie erkennen wir widersprüchliche Quellen?
+- [Projektgedächtnis: ADRs und GitHub-Suche gegen Relore](wissen/rag/projektgedaechtnis-entscheidungen-relore.md#kleiner-vergleich-vor-einer-integration). Fünf öffentliche Fragen; Beleg in den Top 3, Gültigkeit am Ziel-Commit und Kontextmenge messen.
 - RAG-Evaluierung: Git-Dateipfad, Markdown-Überschrift und Commit-SHA als Zitat testen. Erkennt der Retriever veraltete Fassungen nach Änderungen und Löschungen?
 
 ## Evals und Tracing
