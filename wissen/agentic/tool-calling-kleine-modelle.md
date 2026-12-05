@@ -54,6 +54,19 @@ Untersucht wurde ein lokaler Aufgaben-Store. Das Modell sollte Aufgaben anlegen,
 
 Der Controller deckelt auch bei `retryable: true` die Wiederholungen und zählt identische Fehler. Für `revision_conflict` ist der nächste Schritt `read_and_reconcile`, für `approval_required` `wait_for_human`, für `outcome_unknown` `check_operation_status`. Ein Fehlerformat wie dieses hilft bei der Diagnose; seine Wirksamkeit mit dem getesteten Modell ist **noch nicht belegt**.
 
+### Controller-Vertrag: Vorschlag, Entscheidung und Wirkung
+
+| Verantwortung | Autoritative Instanz |
+|---|---|
+| Fachliche Bedeutung | Das Modell schlägt Ziel, Prüfkriterien und notwendige Abhängigkeiten vor. Bei ausdrücklich offener Fachfrage wählt der Controller einen Klärpfad ohne Schreibwerkzeuge. Fachlich fehlende Abhängigkeiten darf weder das Modell als sicher behaupten noch der Controller erraten. |
+| IDs und Auswahl | Der Controller vergibt IDs, übersetzt qualitative Priorität in die interne Skala und ermittelt aus dem gespeicherten Graphen, was ausführbar ist. Eine stabile Sortierregel lässt sich ohne Modell testen. |
+| Phase und Lebensdauer | Entwurf und gelesene Revision dürfen sitzungsgebunden und verwerfbar sein. Aufgaben, Prüfnachweise und Freigabezustand bleiben in der führenden Akte. Nach einem Neustart neu lesen. Ein zwischengespeicherter Lesestand ist weder Sperre noch Freigabe. |
+| Autorisierung und Wirkung | Fachliche Freigabe und Abnahme kommen aus einem getrennten menschlichen Kanal. Die Anwendung prüft Rolle, Phase, Scope, Revision und erlaubten Übergang vor der Mutation. Nach dem Commit ist eine werkzeuglose Quittung ausreichend; die Nachricht selbst ist nicht der Nachweis. |
+
+**Entscheidende Gegenprobe:** Ein formal valider Statuswechsel kann nach Rollenrecht erlaubt und für den konkreten Auftrag trotzdem falsch sein. Genau das geschah beim Nachweisversuch. Prüfe deshalb gleichzeitig die erwünschte Änderung und die Unverändertheit aller anderen Zustände: etwa Revision genau +1, nur ein neuer Beleg, keine Änderung an Status, anderen Tasks oder Abnahme. Eine eigene Nachweisphase und eine werkzeuglose Quittung machen diese Grenze überprüfbar; ein Prompt-„STOP“ allein nicht. [Belegte Phasentrennung und werkzeugloser Abschluss](https://github.com/MaikHo/OpenCodeBuch/blob/31d13fc0170b21d39ed130043f6cc5055c752082/maintainer/design-15-task-admin.md#abschluss-folgeaufgabe-und-optionaler-arbeitsplan).
+
+**Abgeleitete Ansicht, keine zweite Wahrheit:** Ein lesbarer Arbeitsplan kann Scope und Testbedingung aus der Akte projizieren, ohne sie dort ein zweites Mal zu führen. Die Anwendung muss Fälle mit gültiger Aktenrevision, aber fehlgeschlagener Dateiausgabe explizit behandeln. Database-Commit und Dateiausgabe sind nicht dieselbe Transaktion; ein erfolgreich angezeigter Plan erteilt keine Freigabe. Als zusätzlicher Architekturtest: bereits vorhandene manuelle Arbeitsakte schützen und beim Wiederanlauf den autoritativen Zustand neu prüfen.
+
 ## Praxischeck für einen eigenen Orchestrator
 
 1. **Zuerst deterministisch:** Synthetischen Store und Mock-Provider aufsetzen. Leseaufruf, gültige Mutation, falsches Format, veraltete Revision, fehlende Freigabe und doppelte Operations-ID als getrennte Fälle prüfen. Vorher-/Nachher-Zustand gegen die erwartete Revision und Wirkung abgleichen.
