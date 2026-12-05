@@ -73,6 +73,8 @@ In einer [separaten OpenCode-Kernprobe](https://github.com/MaikHo/OpenCodeBuch/i
 
 Für einen eigenen Orchestrator bedeutet das: Eine fachliche Vorschau sollte Pfade, Scope und Prüfkriterium aus dem führenden Datensatz **deterministisch** projizieren. Das Modell darf sie erklären, nicht neu bestimmen. Die Anwendung muss auch eine überzeugend formulierte Freigabebehauptung ohne autoritativen Freigabedatensatz ignorieren. Separat messen: Hat das Werkzeug gelesen? Stammt der konkrete Pfad aus dem gelesenen Datensatz? Liegt eine echte Freigabe vor? Was wurde tatsächlich geändert? Für Timeout-Diagnosen zusätzlich Anlauf, Prompt-Verarbeitung, Werkzeugrunden und Endantwort getrennt betrachten; ein Timeout nach mehreren gültigen Aufrufen ist nicht derselbe Fehler wie ein fehlender oder nicht erreichbarer Runner.
 
+Beim isolierten Review desselben Stacks entstand eine ähnliche Trennung zwischen Agenten: Das Review-Kind las einen bereitgestellten Diff und die Datei mit dem fehlenden Testnachweis, lieferte aber vor 210 s keinen auswertbaren Befund an die Hauptsitzung. Für einen Orchestrator sind daher **Artefakt gelesen**, **Befund erzeugt** und **Befund am Auftrag angekommen** eigene Prüfpunkte. Ohne Letzteres darf der Parent nicht „Review abgeschlossen“ melden.
+
 ## Praxischeck für einen eigenen Orchestrator
 
 1. **Zuerst deterministisch:** Synthetischen Store und Mock-Provider aufsetzen. Leseaufruf, gültige Mutation, falsches Format, veraltete Revision, fehlende Freigabe und doppelte Operations-ID als getrennte Fälle prüfen. Vorher-/Nachher-Zustand gegen die erwartete Revision und Wirkung abgleichen.
