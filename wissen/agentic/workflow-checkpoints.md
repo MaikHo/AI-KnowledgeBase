@@ -68,6 +68,8 @@ In beiden Crash-Varianten wurde die frühe Übernahme abgewiesen, eine neue Gene
 
 Der praktische C#-Vertrag: `TryClaim` liefert Task-ID und Lease-Generation, `TryComplete` verlangt genau diese Generation; die separat aufgerufene Zieloperation erhält eine stabile fachliche Operations-ID. Ein Timeout nach Senden ist zunächst **unbekannter Ausgang**, kein Auftrag zum erneuten Senden. Fehlt im realen Ziel ein belastbarer Deduplizierungs- oder Abfragevertrag, braucht der Workflow einen Abgleich oder einen menschlichen Entscheid.
 
+Für den Schritt vor der Zieloperation siehe das [Freigabelabor in .NET](freigaben-einmalig-dotnet.md): geprüfter Scope, einmaliger Verbrauch und lokale Vormerkung in einer Transaktion.
+
 ## Quellen
 
 - [Microsoft Agent Framework: Überblick](https://learn.microsoft.com/agent-framework/overview/)

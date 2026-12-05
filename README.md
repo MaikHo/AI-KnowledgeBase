@@ -8,6 +8,7 @@
 |---|---|
 | Agentic AI Engineering, Orchestrierung, Agent Factories, Microsoft Agent Framework | [Agent Loop oder Workflow?](wissen/agentic/workflow-checkpoints.md) |
 | Tool Calling, JSON-Schemas und Werkzeugverträge | [Fallstudie mit kleinen lokalen Modellen](wissen/agentic/tool-calling-kleine-modelle.md) |
+| Human in the Loop, Scope und Wiederanlauf | [Menschliche Freigaben einmalig einlösen (.NET)](wissen/agentic/freigaben-einmalig-dotnet.md) |
 | C#/.NET, AvaloniaUI, Softwarearchitektur und Clean Code | [UI-Tests ohne sichtbares Fenster](wissen/dotnet/avalonia-headless.md) |
 | Machine Learning mit C# | [Eigener ML.NET-Klassifikator mit Testdaten](wissen/dotnet/mlnet-klassifikation.md) |
 | Lokale LLMs, Ollama, LM Studio, RAG und persistentes Agentengedächtnis | [Embeddings austauschbar machen](wissen/rag/lokale-embeddings.md) |
