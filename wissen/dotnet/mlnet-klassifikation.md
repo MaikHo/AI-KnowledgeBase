@@ -44,6 +44,48 @@ Test-AUPRC = 0,497; ROC-AUC = 0,806. Der Abfall der Precision bei niedrigerer Sc
 
 Ein separater Prozess lud das Modell und meldete für zwei synthetische Proben 0,013 (kein Prüfhinweis) und 0,770 (Prüfhinweis). Im zweiten Lauf blieben Schwelle und gerundete Testmetriken gleich (auffälliger Score 0,773). Ein dritter Lauf nach der kleinen Änderung an der CLI-Fehlerbehandlung, mit unverändertem Lernverfahren und Seed, wählte ebenfalls 0,30, fand aber 29 statt 26 Störfälle und meldete 23 statt 18 Fehlalarme (auffälliger Score 0,804). In beiden Wiederholungen blieb die Einstufung der zwei Beispiele gleich. Die Ursache der Abweichung wurde nicht isoliert; der Seed allein ist keine Garantie für identische Modelle oder Metriken. Für Vergleiche Laufzeit, Parallelität und Wiederholungen mit erfassen. Überschreiben des Artefaktordners und Laden eines nachträglich veränderten Modells wurden abgewiesen. Das zeigt den Aufrufpfad, keine externe Kalibrierung. Die Resultate sind weder ein Vergleich mehrerer Lernverfahren noch erwartbare Betriebstrefferquoten. Keine GPU-, macOS- oder Windows-Ausführung in dieser Stichprobe.
 
+## Folgeversuch: Schlägt das Modell eine einfache Fachregel?
+
+Die Vergleichsregel sammelt zwei Punkte für mindestens zwei Wiederholungen und je einen Punkt für mindestens 18 geänderte Dateien bzw. zwölf Minuten Wartezeit. Von den vier möglichen Schwellen wählte die explorative Validierung Schwelle 3 anhand der bestehenden Auswahlregel (mindestens 45 % Precision und 15 Hinweise, höchster Recall). Das vereinfacht sich zu:
+
+```csharp
+z.ErneuteVersuche >= 2 && (z.Dateien >= 18 || z.QueueMinuten >= 12)
+```
+
+Der ursprüngliche Suchlauf war eine JavaScript-Rekonstruktion. Die **eingefrorene Regel** wurde danach in derselben C#-Anwendung verifiziert: 17 Treffer und 18 Fehlalarme in der Validierung, 24 Treffer und 19 Fehlalarme im bereits bekannten Test. Die zweite Zahl bleibt explorativ und ist nicht der neue Abnahmebeleg.
+
+**Neuer Test, vor der Auswertung festgelegt:** 400 weitere synthetische Zeilen mit unabhängigem Seed `20261206` aus derselben verschobenen Verteilung wie der bisherige Test. Training und Validierung bleiben unverändert (Seed `20261205`, 1.200 bzw. 400 Zeilen). Die Regel war fest, das Modell wählte seinen Grenzwert ausschließlich auf der Validierung. Vergleich auf denselben Zeilen und mit 59 Störfällen. Der Modelllauf für die Haupttabelle verwendete einen Thread, 50 SDCA-Iterationen und keine vorzeitige Konvergenzprüfung.
+
+| Ansatz auf dem neuen Test | Hinweise | Treffer | Fehlalarme | Übersehen | Precision | Recall |
+|---|---:|---:|---:|---:|---:|---:|
+| Fachregel | 37 | 15 | 22 | 44 | 40,5 % | 25,4 % |
+| ML.NET, Schwelle 0,30 | 35 | 18 | 17 | 41 | 51,4 % | 30,5 % |
+
+Die Modelle warnen nicht immer bei denselben Jobs. **Nur die Regel** fand 2 Störfälle und erzeugte 8 Fehlalarme; **nur ML.NET** fand 5 Störfälle und erzeugte 3 Fehlalarme. Netto also drei zusätzliche Treffer und fünf weniger Fehlalarme bei zwei weniger Hinweisen. Aber: Beide Ansätze übersehen die meisten Störfälle. Die Zahlen stammen aus einem kleinen synthetischen Test, nicht aus echten Jobs oder einem Nachweis für zuverlässig bessere Betriebsqualität.
+
+**Praxisentscheidung:** Die Regel als verständliche Baseline behalten, das Modell als Kandidat für einen Schattenbetrieb auf echten, zeitlich getrennten Daten behandeln. Dort vorab festlegen, wie viel zusätzlicher Prüfaufwand und wie viele verpasste Fälle tragbar sind. Weder Regel noch Modell sollten auf Grundlage dieses Labors autonom Freigaben erteilen oder verhindern.
+
+### Gleicher Seed, andere Parallelität
+
+Mit .NET SDK 10.0.404 und ML.NET 5.0.0 unter Linux x64 auf CPU wurden je fünf frische Prozesse gestartet. In diesem Teil änderte sich nur die Anzahl der SDCA-Threads (1 oder 4); Seed, Daten, Merkmale, 50 Iterationen und deaktivierte Konvergenzprüfung blieben gleich. Ausgegeben werden SHA-256 der geordneten Scores und der Entscheidungen, nicht Hashes der Modell-ZIP-Datei:
+
+| Threads | Unterschiedliche Score-Vektoren aus 5 Läufen | Unterschiedliche Entscheidungsvektoren | Befund |
+|---|---:|---:|---|
+| 1 | 1 | 1 | Alle fünf Wiederholungen gleich in dieser Umgebung. |
+| 4 | 5 | 2 | Immer 18 Treffer, aber je nach Lauf 18 oder 19 Fehlalarme. Die Schwelle blieb 0,30. |
+
+ML.NET beschreibt diesen Teil von SDCA als lock-freie Parallelverarbeitung ohne Determinismusgarantie. Die kontrollierte Probe zeigt eine Auswirkung in diesem Setup, aber keine plattformübergreifende Determinismusgarantie für einen Thread. Regressionstests können deshalb einen seriellen Referenzlauf nutzen, für parallele Produktion sind Toleranzen und fachliche Abnahmekriterien sinnvoller als identische Bytes.
+
+```sh
+cd beispiele/mlnet-klassifikation
+dotnet restore --locked-mode
+dotnet build -c Release --no-restore
+dotnet run -c Release --no-build -- vergleichen 1
+dotnet run -c Release --no-build -- vergleichen 4
+```
+
+Für die Wiederholbarkeit jeden Aufruf in einem frischen Prozess wiederholen. Die ursprünglichen Befehle `trainieren` und `vorhersagen` bleiben davon getrennt.
+
 ## Welches Werkzeug wofür?
 
 | Ziel | Mein Einstieg |
@@ -59,3 +101,4 @@ Ein separater Prozess lud das Modell und meldete für zwei synthetische Proben 0
 - [Microsoft Learn: Trainieren und auswerten](https://learn.microsoft.com/en-us/dotnet/machine-learning/how-to-guides/train-machine-learning-model-ml-net), [binäre Metriken](https://learn.microsoft.com/en-us/dotnet/machine-learning/resources/metrics) und [Modell speichern und laden](https://learn.microsoft.com/en-us/dotnet/machine-learning/how-to-guides/save-load-machine-learning-models-ml-net).
 - [NuGet: Microsoft.ML 5.0.0](https://www.nuget.org/packages/Microsoft.ML/5.0.0), [ML.NET-Lizenz](https://github.com/dotnet/machinelearning/blob/main/LICENSE) und [PredictionEngine-API](https://learn.microsoft.com/en-us/dotnet/api/microsoft.ml.predictionengine-2).
 - [ONNX Runtime: C#](https://onnxruntime.ai/docs/get-started/with-csharp.html) und [TorchSharp: Projekt und Runtime-Hinweise](https://github.com/dotnet/TorchSharp).
+- [ML.NET 5.0.0: SDCA-Quellcode mit Thread- und Konvergenzoptionen](https://github.com/dotnet/machinelearning/blob/v5.0.0/src/Microsoft.ML.StandardTrainers/Standard/SdcaBinary.cs#L181-L229).

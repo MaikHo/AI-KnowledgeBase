@@ -19,4 +19,4 @@ Keine Aufgabenliste für ein bestimmtes Produkt. Neue Fragen aufnehmen, wenn sie
 
 ## Machine Learning mit C#
 
-- [ML.NET-Klassifikator](wissen/dotnet/mlnet-klassifikation.md) gegen eine fachliche Regel statt nur gegen „immer negativ“ vergleichen. Verfügbarkeit der Merkmale am Vorhersagezeitpunkt und getrennte Gruppen bzw. Zeitfenster prüfen. Anschließend dasselbe Modell aus einer kleinen Avalonia-Ansicht konsumieren, ohne das Training ins UI zu ziehen.
+- [ML.NET-Klassifikator](wissen/dotnet/mlnet-klassifikation.md) wurde gegen eine [Fachregel im unabhängigen synthetischen Test](wissen/dotnet/mlnet-klassifikation.md#folgeversuch-schlägt-das-modell-eine-einfache-fachregel) verglichen. Als Nächstes: Verfügbarkeit realer Merkmale am Vorhersagezeitpunkt und getrennte Gruppen bzw. Zeitfenster prüfen; die beiden Verfahren im Schattenbetrieb vergleichen. Optional eine kleine Avalonia-Ansicht für Hinweise bauen, ohne das Training ins UI zu ziehen.

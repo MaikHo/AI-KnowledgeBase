@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.ML;
+using Microsoft.ML.Trainers;
 
 try
 {
@@ -15,13 +16,16 @@ catch (Exception ex) when (ex is IOException or InvalidDataException or JsonExce
 
 static int Start(string[] args)
 {
+    CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+    if (args.Length == 2 && args[0] == "vergleichen" && args[1] is "1" or "4")
+        return Vergleichen(int.Parse(args[1]));
+
     if (args.Length != 2 || (args[0] != "trainieren" && args[0] != "vorhersagen"))
     {
-        Console.Error.WriteLine("Aufruf: trainieren|vorhersagen <Artefaktordner>");
+        Console.Error.WriteLine("Aufruf: trainieren|vorhersagen <Artefaktordner> oder vergleichen <1|4>");
         return 2;
     }
 
-    CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
     var ml = new MLContext(seed: 2301);
     var ordner = Path.GetFullPath(args[1]);
     var modellPfad = Path.Combine(ordner, "modell.zip");
@@ -55,45 +59,21 @@ static int Start(string[] args)
     if (File.Exists(modellPfad) || File.Exists(protokollPfad))
         throw new IOException("Vorhandene Artefakte nicht überschreiben. Neuen Zielordner verwenden.");
 
-    var rng = new Random(20261205);
     const int TrainingEnde = 1200, ValidierungEnde = 1600, Anzahl = 2000;
-    var zeilen = Enumerable.Range(0, Anzahl).Select(i =>
-    {
-        var dateien = rng.Next(1, 25);
-        var versuche = rng.NextDouble() < 0.75 ? 0 : rng.Next(1, 4);
-        var minuten = (float)(rng.NextDouble() * 18);
-        // Künstlicher Datengenerator. Das letzte Zeitfenster hat eine höhere Grundrate.
-        var logit = -4.7 + 0.085 * dateien + 0.80 * versuche + 0.095 * minuten
-                     + (i >= ValidierungEnde ? 0.40 : 0);
-        return new Zeile {
-            Dateien = dateien, ErneuteVersuche = versuche, QueueMinuten = minuten,
-            Label = rng.NextDouble() < 1 / (1 + Math.Exp(-logit))
-        };
-    }).ToArray();
+    var zeilen = Daten(20261205, Anzahl, ValidierungEnde);
 
     var train = ml.Data.LoadFromEnumerable(zeilen[..TrainingEnde]);
     var val = ml.Data.LoadFromEnumerable(zeilen[TrainingEnde..ValidierungEnde]);
     var test = ml.Data.LoadFromEnumerable(zeilen[ValidierungEnde..]);
-    var pipeline = ml.Transforms.Concatenate("Features", nameof(Zeile.Dateien),
-            nameof(Zeile.ErneuteVersuche), nameof(Zeile.QueueMinuten))
-        .Append(ml.Transforms.NormalizeMeanVariance("Features"))
-        .Append(ml.BinaryClassification.Trainers.SdcaLogisticRegression());
+    var pipeline = Merkmale(ml).Append(ml.BinaryClassification.Trainers.SdcaLogisticRegression());
     var model = pipeline.Fit(train);
     var validierteScores = ml.Data.CreateEnumerable<Score>(model.Transform(val), reuseRowObject: false).ToArray();
-    const double MindestPrecision = 0.45;
-    const int MindestHinweise = 15;
-    var kandidaten = Enumerable.Range(1, 19).Select(i => i / 20d)
-        .Select(t => (Grenze: t, Zahlen: Bilanz.Auswerten(validierteScores, t)))
-        .Where(x => x.Zahlen.Precision >= MindestPrecision && x.Zahlen.TP + x.Zahlen.FP >= MindestHinweise)
-        .OrderByDescending(x => x.Zahlen.Recall)
-        .ThenByDescending(x => x.Zahlen.Precision)
-        .ThenByDescending(x => x.Grenze).ToArray();
-    if (kandidaten.Length == 0)
+    var auswahl = Schwelle(validierteScores);
+    if (auswahl is not { } beste)
     {
         Console.Error.WriteLine("Kein Grenzwert genügt der Validierungsregel; kein Modell veröffentlicht.");
         return 1;
     }
-    var beste = kandidaten[0];
     Console.WriteLine($"Split: Train={TrainingEnde}; Validierung={ValidierungEnde - TrainingEnde}; Test={Anzahl - ValidierungEnde}");
     Console.WriteLine($"Grenze vor Test eingefroren: {beste.Grenze:F2}");
     Console.WriteLine($"Validierung: {beste.Zahlen}");
@@ -111,6 +91,99 @@ static int Start(string[] args)
     using (var protokoll = new FileStream(protokollPfad, FileMode.CreateNew))
         JsonSerializer.Serialize(protokoll, new Modellstand(1, beste.Grenze,
             Convert.ToHexString(SHA256.HashData(datei))));
+    return 0;
+}
+
+static Zeile[] Daten(int seed, int anzahl, int verschiebungAb)
+{
+    var rng = new Random(seed);
+    return Enumerable.Range(0, anzahl).Select(i =>
+    {
+        var dateien = rng.Next(1, 25);
+        var versuche = rng.NextDouble() < 0.75 ? 0 : rng.Next(1, 4);
+        var minuten = (float)(rng.NextDouble() * 18);
+        // Künstlicher Datengenerator; das spätere Zeitfenster hat eine höhere Grundrate.
+        var logit = -4.7 + 0.085 * dateien + 0.80 * versuche + 0.095 * minuten
+                     + (i >= verschiebungAb ? 0.40 : 0);
+        return new Zeile {
+            Dateien = dateien, ErneuteVersuche = versuche, QueueMinuten = minuten,
+            Label = rng.NextDouble() < 1 / (1 + Math.Exp(-logit))
+        };
+    }).ToArray();
+}
+
+static IEstimator<ITransformer> Merkmale(MLContext ml) =>
+    ml.Transforms.Concatenate("Features", nameof(Zeile.Dateien), nameof(Zeile.ErneuteVersuche),
+            nameof(Zeile.QueueMinuten))
+        .Append(ml.Transforms.NormalizeMeanVariance("Features"));
+
+static (double Grenze, Bilanz Zahlen)? Schwelle(Score[] validierung)
+{
+    var kandidaten = Enumerable.Range(1, 19).Select(i => i / 20d)
+        .Select(t => (Grenze: t, Zahlen: Bilanz.Auswerten(validierung, t)))
+        .Where(x => x.Zahlen.Precision >= 0.45 && x.Zahlen.TP + x.Zahlen.FP >= 15)
+        .OrderByDescending(x => x.Zahlen.Recall)
+        .ThenByDescending(x => x.Zahlen.Precision)
+        .ThenByDescending(x => x.Grenze).ToArray();
+    return kandidaten.Length == 0 ? null : kandidaten[0];
+}
+
+static bool Fachregel(Zeile z) =>
+    z.ErneuteVersuche >= 2 && (z.Dateien >= 18 || z.QueueMinuten >= 12);
+
+static Score[] RegelScores(Zeile[] daten) => daten.Select(z => new Score
+{
+    Label = z.Label, Probability = Fachregel(z) ? 1f : 0f
+}).ToArray();
+
+static int Vergleichen(int threads)
+{
+    var ml = new MLContext(seed: 2301);
+    var bisher = Daten(20261205, 2000, 1600);
+    var train = ml.Data.LoadFromEnumerable(bisher[..1200]);
+    var val = ml.Data.LoadFromEnumerable(bisher[1200..1600]);
+    var model = Merkmale(ml).Append(ml.BinaryClassification.Trainers.SdcaLogisticRegression(
+        new SdcaLogisticRegressionBinaryTrainer.Options
+        {
+            NumberOfThreads = threads,
+            MaximumNumberOfIterations = 50,
+            ConvergenceCheckFrequency = 0
+        })).Fit(train);
+    var valScores = ml.Data.CreateEnumerable<Score>(model.Transform(val), false).ToArray();
+    if (Schwelle(valScores) is not { } beste)
+    {
+        Console.Error.WriteLine("Keine geeignete Schwelle in der Validierung.");
+        return 1;
+    }
+    Console.WriteLine($"Threads={threads}; ML-Schwelle={beste.Grenze:F2}; Validierung ML: {beste.Zahlen}");
+    Console.WriteLine($"Regel Validierung: {Bilanz.Auswerten(RegelScores(bisher[1200..1600]), .5)}");
+    Console.WriteLine($"Regel alter Test (explorativ): {Bilanz.Auswerten(RegelScores(bisher[1600..]), .5)}");
+
+    // Vom bisherigen Test getrennte Daten; gleiche verschobene Verteilung, neuer Seed.
+    var frisch = Daten(20261206, 400, 0);
+    var regel = RegelScores(frisch);
+    var modell = ml.Data.CreateEnumerable<Score>(
+        model.Transform(ml.Data.LoadFromEnumerable(frisch)), false).ToArray();
+    if (modell.Length != regel.Length || !modell.Select(x => x.Label).SequenceEqual(regel.Select(x => x.Label)))
+        throw new InvalidDataException("Vergleichsdaten sind nicht paarweise zugeordnet.");
+
+    Console.WriteLine($"Frischer Test Regel: {Bilanz.Auswerten(regel, .5)}");
+    Console.WriteLine($"Frischer Test ML: {Bilanz.Auswerten(modell, beste.Grenze)}");
+    var nurRegel = new List<Score>();
+    var nurMl = new List<Score>();
+    for (var i = 0; i < frisch.Length; i++)
+    {
+        bool r = regel[i].Probability >= .5;
+        bool m = modell[i].Probability >= beste.Grenze;
+        if (r && !m) nurRegel.Add(regel[i]);
+        if (m && !r) nurMl.Add(modell[i]);
+    }
+    Console.WriteLine($"Nur Regel: {nurRegel.Count(x => x.Label)} Treffer / {nurRegel.Count(x => !x.Label)} Fehlalarme");
+    Console.WriteLine($"Nur ML: {nurMl.Count(x => x.Label)} Treffer / {nurMl.Count(x => !x.Label)} Fehlalarme");
+    var scoreBytes = JsonSerializer.SerializeToUtf8Bytes(modell.Select(x => x.Probability));
+    var hinweise = JsonSerializer.SerializeToUtf8Bytes(modell.Select(x => x.Probability >= beste.Grenze));
+    Console.WriteLine($"Score-SHA256={Convert.ToHexString(SHA256.HashData(scoreBytes))}");
+    Console.WriteLine($"Entscheidungs-SHA256={Convert.ToHexString(SHA256.HashData(hinweise))}");
     return 0;
 }
 
