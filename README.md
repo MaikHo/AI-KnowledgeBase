@@ -4,9 +4,12 @@
 
 ## Einstieg
 
+[Themenlandkarte: Agentic AI mit C# und .NET](wissen/agentic/themenlandkarte-dotnet.md) sortiert den Einstieg nach Fähigkeiten und konkreten Abnahmen.
+
 | Themenfeld | Erste Notiz |
 |---|---|
 | Agentic AI Engineering, Orchestrierung, Agent Factories, Microsoft Agent Framework | [Agent Loop oder Workflow?](wissen/agentic/workflow-checkpoints.md) |
+| Evals und Tracing für Agenten | [Reproduzierbarer .NET-Versuchsplan](wissen/agentic/agenten-evals-tracing-dotnet.md) |
 | Tool Calling, JSON-Schemas und Werkzeugverträge | [Fallstudie mit kleinen lokalen Modellen](wissen/agentic/tool-calling-kleine-modelle.md) |
 | Human in the Loop, Scope und Wiederanlauf | [Menschliche Freigaben einmalig einlösen (.NET)](wissen/agentic/freigaben-einmalig-dotnet.md) |
 | C#/.NET, AvaloniaUI, Softwarearchitektur und Clean Code | [UI-Tests ohne sichtbares Fenster](wissen/dotnet/avalonia-headless.md) |

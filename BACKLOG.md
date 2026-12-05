@@ -12,6 +12,10 @@ Keine Aufgabenliste für ein bestimmtes Produkt. Neue Fragen aufnehmen, wenn sie
 - Projekterinnerung von Run-State unterscheiden: Welche Fakten sind versioniert, welche verfallen, und wie erkennen wir widersprüchliche Quellen?
 - RAG-Evaluierung: Git-Dateipfad, Markdown-Überschrift und Commit-SHA als Zitat testen. Erkennt der Retriever veraltete Fassungen nach Änderungen und Löschungen?
 
+## Evals und Tracing
+
+- Einen synthetischen .NET-Workflow mit [festen Sollzuständen und zwei Modellprofilen](wissen/agentic/agenten-evals-tracing-dotnet.md) messen. Erst Fake-Adapter und Host-Invarianten prüfen, dann reale Modellläufe. Werkzeugwahl, Argumente, Policy und persistierten Endzustand getrennt erfassen.
+
 ## Handbuchvertiefungen
 
 - **Gefilterte Vektorsuche:** Mit synthetischen Testdaten exakte Suche gegen ANN bei 1 %, 10 % und 50 % erlaubten Kandidaten messen. Recall und p95 erfassen, Zugriffsverstöße als separates Fehlkriterium. [Ausgangsbefund](wissen/agentic/handbuch-quellenreview.md#stichprobe-2-exakte-acl-suche-ist-keine-garantie-für-ann-recall)

@@ -1,0 +1,41 @@
+---
+title: "Themenlandkarte: Agentic AI mit C# und .NET"
+kind: guide
+updated: 2026-12-05
+tags: [dotnet, agentic, lernpfad, evaluation, architektur]
+---
+
+# Themenlandkarte: Agentic AI mit C# und .NET
+
+Das ist eine Orientierung nach **Fähigkeiten**, keine Einkaufsliste. Für einen ersten Agenten reicht ein .NET-Host mit einem Modellzugang, einem schmalen Werkzeug und Tests. Für einen wiederanlaufbaren Workflow kommen persistenter Zustand und Autorisierungsregeln hinzu. Framework, Vektordatenbank oder zweiter Agent lösen jeweils ein konkretes Problem; keines davon ist eine Voraussetzung für alle anderen.
+
+## Von der Idee zur überprüfbaren Fähigkeit
+
+Die Abnahmen in der rechten Spalte sind Vorschläge. Ausgeführte Versuche stehen mit ihrer tatsächlichen Umgebung in den verlinkten Notizen.
+
+| Gebiet | Mit C#/.NET beginnen | Woran man erkennt, dass es funktioniert |
+|---|---|---|
+| Grundlagen & Schnittstellen | C#, Git, JSON, HTTP, Async/Streaming und Cancellation. Python oder TypeScript nur dort, wo ein konkreter Client, ein Tutorial oder eine Bibliothek davon profitiert. | Abbruch und Timeout enden kontrolliert; fehlerhaftes JSON wird getrennt von einem Transportfehler sichtbar. |
+| Modelle, Laufzeiten & Provider | Modellfamilien wie Qwen oder Llama von Laufzeiten wie Ollama und LM Studio trennen. Im Client bewusst zwischen HTTP-Adapter und [direkter C#-Inferenz mit LLamaSharp](../dotnet/llamasharp-lokale-inferenz.md) wählen. | Pro Modell **und** Laufzeit einfacher Chat, Streaming und Tool Calling getrennt prüfen. Ein austauschbarer Endpoint ist kein austauschbares Modellverhalten. |
+| Agenten & Orchestrierung | Erst einen nachvollziehbaren Ablauf mit klaren Phasen testen. Einen Agent Loop nur verwenden, wo das Modell tatsächlich zwischen mehreren sinnvollen Folgeschritten entscheiden muss. Microsoft Agent Framework ist eine .NET-Option; ein expliziter Workflow bleibt eine Alternative. [Vergleich und Crash-Labor](workflow-checkpoints.md) | Bei absichtlicher Unterbrechung wird der richtige Schritt fortgeführt, ohne einen fachlichen Effekt doppelt auszulösen. Erst dann zusätzlichen Agenten oder Worker erwägen. |
+| Context Engineering & Tools | Kontext je Phase klein halten; Werkzeugvertrag und Persistenz nicht dem Prompt überlassen. [Fallstudie mit kleinen Modellen](tool-calling-kleine-modelle.md) | Getrennt nachweisen: richtige Werkzeugwahl, gültige Argumente, fachliche Zulässigkeit, erfolgreich beobachteter Effekt. Auch „kein Werkzeug“ kann richtig sein. |
+| Daten, Retrieval & Gedächtnis | Autoritativen Arbeitszustand separat speichern. Erst dann dokumentbasiertes Retrieval ergänzen; Embeddings und einen Index nur einsetzen, wenn ein Suchtest ihren Nutzen zeigt. [Lokale Embeddings und gefiltertes Retrieval](../rag/lokale-embeddings.md) | Keine fremden Treffer; Recall@k separat gegen exakte Suche in der erlaubten Teilmenge messen. Index und KV-Cache sind nicht der autoritative Zustand. |
+| Protokolle & APIs | Interner C#-Port als Ausgangspunkt; HTTP-API oder MCP erst an einer echten Integrationsgrenze. Webhooks, MCP und Agent-zu-Agent-Kommunikation nicht als austauschbare Schnittstellen behandeln. [MCP-Protokollzustand](../mcp/protokoll-2026-07-28.md) | Versionsverhandlung, Abbruch, Fehlercodes und Wiederaufnahme separat vom fachlichen Zustand testen; kein impliziter Zugriff durch eine Verbindung. |
+| Evals & Tracing | Testfälle mit erwarteten Ergebnissen und hostseitig beobachteten Effekten. [Konkreter .NET-Versuchsplan](agenten-evals-tracing-dotnet.md) | Ein Trace erklärt, wo etwas scheiterte; der Eval entscheidet am festgelegten Soll, ob der Ablauf korrekt war. |
+| Sicherheit & Kontrolle | Freigaben, Scope und Ressourcenlimits im Host erzwingen. Kontext aus Dokumenten und Tools bleibt Daten, keine Autorisierung. [Revisionsgebundene einmalige Freigaben](freigaben-einmalig-dotnet.md) | Kein Schreibvorgang ohne passende, aktuelle Freigabe. Negative Fälle für fehlende Freigabe, veraltete Revision und Wiederholung gehören in die Tests. |
+| Ausführung & Deployment | Zuerst lokaler CLI-Host; dann CI und bei echtem Bedarf eigener Worker oder Container. Für Avalonia separat [Headless-Tests](../dotnet/avalonia-headless.md) nutzen. Keinen Cluster nur wegen eines lokalen Modellaufrufs einführen. | Sauberer Start nach Neustart, reproduzierbarer Restore, kein Secret oder Modellgewicht im Repo und klare Aussagen dazu, welche Plattform bzw. Runtime tatsächlich getestet wurde. |
+
+## Ein sinnvoller Lernpfad
+
+1. **Ein lokaler Modellaufruf in C#.** Modell, Runtime, Backend und Version notieren. [LLamaSharp](../dotnet/llamasharp-lokale-inferenz.md) zeigt einen echten CPU-Smoke-Test; er belegt noch kein Tool Calling.
+2. **Ein lesendes Werkzeug, eine bewusst verweigerte Aktion.** Einen deterministischen Fake bauen und separat kleine Modelle testen. Tool-Erfolg nicht am Antworttext messen.
+3. **Zustand und Wiederanlauf.** Einen unterbrochenen Auftrag mit stabiler Operations-ID neu aufnehmen. Die Tests für den lokalen Commit und für einen externen Seiteneffekt ausdrücklich trennen.
+4. **Dasselbe Szenario als Eval durchspielen.** Erst Prüfmaßstab und Trace stabilisieren; dann zwei echte Modell-/Runtime-Profile vergleichen. Frameworks anhand dieser Anforderungen auswählen, nicht andersherum.
+
+**Bezug zum Handbuch:** [Kap. 2.6 Provider und APIs](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/06_Provider_und_APIs.md), [Kap. 7.6 Checkpoints](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) und [Kap. 8.4 Vektordatenbanken](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/08_Memory_RAG_und_Domain_Knowledge/04_Vektordatenbanken.md) behandeln die Schichten im Detail. Die Praxisnotizen trennen ausdrücklich belegte Befunde von Lern- und Testvorschlägen.
+
+## Primärquellen
+
+- [Microsoft.Extensions.AI](https://learn.microsoft.com/en-us/dotnet/ai/ai-extensions) und [Agent Framework: Observability](https://learn.microsoft.com/en-us/agent-framework/agents/observability/).
+- [Ollama Chat-API](https://docs.ollama.com/api/chat) und [SciSharp LLamaSharp v0.30.0](https://github.com/SciSharp/LLamaSharp/releases/tag/v0.30.0).
+- Ergänzende versionsbezogene Primärquellen stehen in den verlinkten Fachnotizen.
