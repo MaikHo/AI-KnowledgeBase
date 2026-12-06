@@ -1,36 +1,32 @@
 ---
-title: "Vibe Coding oder Agentic Software Engineering? Der Unterschied beginnt bei der Abnahme"
+title: "Vibe Coding oder Agentic Software Engineering? Der Unterschied liegt im Entwicklungsprozess"
 kind: guide
 updated: 2026-12-06
 tags: [agentic-ai, coding-agents, vibe-coding, software-engineering, tests]
 ---
 
-# Vibe Coding oder Agentic Software Engineering? Der Unterschied beginnt bei der Abnahme
+# Vibe Coding oder Agentic Software Engineering? Der Unterschied liegt im Entwicklungsprozess
 
 Ein Agent baut einen CSV-Import. Du ziehst deine Beispieldatei hinein, die Vorschau sieht gut aus, und der Build ist grün. Würdest du den Import Kunden geben? Die unangenehme Frage ist nicht, wer den Code geschrieben hat. Sie lautet: **Wie weißt du, dass er auch mit einer Datei funktioniert, die du ihm noch nicht gezeigt hast?**
 
-## Zwei Arten, dieselbe Aufgabe anzugehen
+## Wer steuert die Arbeit, und wer prüft das Ergebnis?
 
-**Vibe Coding:** Du beschreibst das Ergebnis und steuerst vor allem über Ausprobieren. Sieht etwas falsch aus, lässt du den Agenten nachbessern. Der so entstandene Code kann ordentlich sein. Entscheidend ist, dass du den Prototyp danach beurteilst, ob er sich für den Zweck richtig anfühlt, nicht danach, ob der relevante Umgang mit Fehlern und Randfällen belegt ist. Für eine wegwerfbare UI-Skizze oder einen Test mit künstlichen Daten kann das genau richtig sein.
+- **Vibe Coding im ursprünglichen Sinn:** Du steuerst über das sichtbare Ergebnis und prüfst die erzeugte Implementierung nicht systematisch. [Andrej Karpathy beschreibt 2025 ausdrücklich, dass er seine Diffs nicht mehr las](https://x.com/karpathy/status/1886192184808149383). Das kann für eine wegwerfbare UI-Skizze passen. Schnelles Experimentieren allein ist noch kein Vibe Coding in diesem engen Sinn.
+- **KI-Assistenz bei einzelnen Schritten:** Du steuerst die Implementierung; die KI ergänzt etwa einen Parseraufruf oder einen Test. „AI-assisted Software Engineering“ kann auch weiter gefasst werden und agentisches Arbeiten einschließen.
+- **Kontrollierte agentische Entwicklung:** Du delegierst einen abgegrenzten Auftrag. Der Agent entscheidet innerhalb seiner Grenzen selbst, welche Dateien er untersucht, wo er den Code ändert und welche Prüfungen er ergänzend ausführt. Ziel, Grenzen und Freigabe bleiben beim verantwortlichen Menschen. Eigenständigkeit allein sagt noch nichts über die Güte der Prüfung aus.
 
-**Agentic Software Engineering:** Der Agent darf eigenständig im Repository suchen, Code ändern und Tests laufen lassen. Du legst aber fest, **was richtig heißt**, was er verändern darf und wessen Freigabe zur Übernahme nötig ist. Beim Import etwa: Kommas, Anführungszeichen und Zeilenumbrüche innerhalb eines Feldes erhalten. Keine echten Kundendaten in der Fixture. Der Agent liefert einen Diff und Nachweise; ein unabhängiger Test und das Review entscheiden über den Merge.
-
-Beides kann dasselbe Modell, dieselbe IDE und dieselbe Chatoberfläche verwenden. Umgekehrt ist selbst ein Agent, der lange arbeitet und einen PR öffnet, ohne belastbare Abnahme noch kein verlässlicher Lieferprozess.
+Beim Import legst du **vorher** fest: Feldinhalte mit Kommas, Anführungszeichen und Zeilenumbrüchen erhalten; keine Kundendaten in der Fixture. **Währenddessen** kann der Agent selbst Lösungen vergleichen und testen. **Danach** prüfst du den Diff und den Testnachweis des konkreten Commits. Für einen kleinen Auftrag reicht ein Agent; ein Orchestrator ist nicht Pflicht.
 
 ## Das eine Komma, das die grüne Demo nicht geprüft hat
 
 Im [C#-Mini-Labor](../../beispiele/csv-abnahme/Program.cs) vergleichen wir zwei **handgeschriebene** Implementierungen. Die erste zerlegt eine Zeile mit `Split(',')`. Bei `42,rot` klappt das. Bei `42,"rot, blau"` erzeugt sie drei statt zwei Felder. Ein vorhandener .NET-Parser verarbeitet in der Stichprobe auch doppelte Anführungszeichen und einen Zeilenumbruch innerhalb des Feldes.
 
-Der kurze Fall war also bei **beiden** grün. Erst die drei gezielt gewählten Fälle trennen die Ansätze: **1/4** gegen **4/4**. Das ist kein Vergleich von Menschen und KI und auch keine generelle Freigabe des Parsers. Es zeigt, wie leicht eine gut aussehende Demo einen konkreten Defekt überdeckt. Die genaue Versuchsanordnung steht in den [technischen Grundlagen](vibe-coding-agentic-engineering-grundlagen.md#mini-labor-warum-ein-grüner-smoke-test-nicht-reicht).
+Der kurze Fall war also bei **beiden** grün. Erst die drei gezielt gewählten Fälle trennen die Ansätze: **1/4** gegen **4/4**. Das ist kein Vergleich von Menschen und KI und keine generelle Freigabe des Parsers. Es zeigt, wie leicht eine gut aussehende Demo einen konkreten Defekt überdeckt.
 
-## Wann ich welchen Weg wählen würde
+## Grün heißt nicht automatisch wartbar
 
-- **Prototyp:** Im Scratch-Branch ausprobieren. Synthetische Daten verwenden, keine Geheimnisse oder Produktionsrechte, und den Wegwerfstatus offen benennen.
-- **Änderung für andere:** Mindestens ein kleines Issue mit beobachtbaren Kriterien, ein isolierter Branch, überprüfbare Tests und ein Review des konkreten Commits. Für eine kleine Änderung reicht oft ein einzelner Agent. Ein Orchestrator ist dafür nicht Pflicht.
-- **Übergang:** Einen brauchbaren Prototyp nicht wegwerfen, aber auch nicht ungeprüft mergen. Schnittstellen und Fehlerfälle aufschreiben, fehlende Tests ergänzen und ab dann so behandeln wie jeden anderen Produktcode.
+In [Maik’s B-Studio](https://github.com/MaikHo/MaiksB-Studio/pull/43) wurden fachliche Use Cases aus der Oberfläche herausgelöst; die [PR-CI war grün](https://github.com/MaikHo/MaiksB-Studio/actions/runs/47625730708). Trotzdem blieben unter anderem Workspace-Wechsel, Quellenverwaltung und Dokumentauswahl im selben Präsentationsmodell gebündelt. Dafür brauchte es einen [eigenen Architekturschnitt](https://github.com/MaikHo/MaiksB-Studio/issues/45). Das ist eine andere Frage als beim CSV-Labor: Nicht nur **„Liefert es das richtige Ergebnis?“**, sondern auch **„Kann ich eine Verantwortlichkeit ändern und separat prüfen, ohne die halbe Anwendung anzufassen?“**
 
-**Faustregel:** Wenn ein falsches Ergebnis Geld, Daten oder Zeit anderer Menschen kostet, reicht „Das sah im Chat gut aus“ nicht. Der Agent kann die Arbeit übernehmen. Die Kriterien und die Verantwortung bleiben bei dir.
+**Faustregel:** Einen Prototyp darfst du in einem isolierten Branch ausprobieren. Als Produktcode verdient er nachvollziehbare Anforderungen, risikogerechte Checks und eine bewusste Übernahme. Das gilt unabhängig davon, wer ihn geschrieben hat.
 
-## Begriffe und Quellen
-
-Andrej Karpathy beschreibt in seinem [Rückblick auf Vibe Coding und Agentic Engineering](https://x.com/karpathy/status/2019137879310836075) den Unterschied zwischen frühem Experimentieren und der Arbeit mit mehr Aufsicht. Das ist der Sprachgebrauch eines Autors, keine formale Definition. Die operative Abgrenzung und die Prüfschritte in dieser Notiz sind unsere Einordnung. [SWE-agent](https://arxiv.org/abs/2405.15793v3) zeigt an einem konkreten Forschungssystem, warum die Schnittstelle für Suche, Editieren und Testausführung eine eigene Rolle spielt.
+Die [technischen Grundlagen](vibe-coding-agentic-engineering-grundlagen.md) trennen Sprachgebrauch, delegierte Arbeitsschritte und Abnahmenachweise. Dort stehen auch Versuchsanordnung, Quellen und die Grenzen der beiden Beispiele.
