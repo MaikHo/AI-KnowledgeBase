@@ -67,6 +67,7 @@ try
           "frischer Prozess kann dieselbe bestätigte Freigabe nicht erneut verbrauchen");
     Console.WriteLine("PASS Prozessabbruch vor Commit, sichere Wiederholung und Sperre nach Commit");
 
+    ToolGrenzePrüfen();
     Console.WriteLine($"Laufzeit {Environment.Version}; SQLite {a.SqliteVersion()}");
     return 0;
 }
@@ -82,6 +83,45 @@ finally
     akte.Init();
     Prüfe(akte.Vorschlagen(umfang), "Testauftrag vorhanden");
     return (akte, datei, akte.Freigeben(umfang, Akte.Pruefer, 60) ?? throw new Exception("Testfreigabe fehlt"));
+}
+
+void ToolGrenzePrüfen()
+{
+    const string passend = """{"auftrag":"T-001","revision":1}""";
+    var tool = new ToolAufruf("notiz_vormerken", passend);
+    var (g, datei, freigabe) = Vorbereiten("tool-eingang");
+    var abgewiesen = new (ToolAufruf Tool, HostPhase Phase, string? Freigabe, string Erwartet)[]
+    {
+        (tool, HostPhase.Recherche, freigabe, "tool_nicht_erlaubt"),
+        (tool with { Name = "freigeben" }, HostPhase.Vormerken, freigabe, "tool_nicht_erlaubt"),
+        (tool with { Argumente = passend + new string(' ', 513) }, HostPhase.Vormerken, freigabe, "zu_gross"),
+        (tool with { Argumente = """{"auftrag":"T-001","revision":0,"revision":1}""" },
+            HostPhase.Vormerken, freigabe, "ungueltiges_json"),
+        (tool with { Argumente = """{"auftrag":"T-001","revision":1,"freigabe":"erfunden"}""" },
+            HostPhase.Vormerken, freigabe, "ungueltiges_json"),
+        (tool with { Argumente = """{"auftrag":"T-002","revision":1}""" },
+            HostPhase.Vormerken, freigabe, "andere_auswahl"),
+        (tool with { Argumente = """{"auftrag":"T-001","revision":2}""" },
+            HostPhase.Vormerken, freigabe, "andere_auswahl"),
+        (tool, HostPhase.Vormerken, null, "keine_freigabe"),
+        (tool, HostPhase.Vormerken, "falscher-nachweis", "nicht_vorgemerkt")
+    };
+    foreach (var fall in abgewiesen)
+        Prüfe(ToolEingang.Verarbeiten(fall.Tool, fall.Phase, umfang, fall.Freigabe, g) == fall.Erwartet
+              && g.Befund() == (0, 0), $"Tool-Grenze: {fall.Erwartet}");
+
+    var (h, _, alt) = Vorbereiten("tool-veraltete-ansicht");
+    Prüfe(h.Vorschlagen(umfang with { Revision = 2 }), "zweite Revision gespeichert");
+    Prüfe(ToolEingang.Verarbeiten(tool, HostPhase.Vormerken, umfang, alt, h) == "nicht_vorgemerkt"
+          && h.Befund() == (0, 0), "lokal passende args, veraltete Aktenrevision");
+    Prüfe(ToolEingang.Verarbeiten(tool, HostPhase.Vormerken, umfang, freigabe, g) == "vorgemerkt",
+          "bestätigter Umfang wird vorgemerkt");
+    var wiederGeöffnet = new Akte(datei, new FesteUhr(beginn));
+    Prüfe(ToolEingang.Verarbeiten(tool, HostPhase.Vormerken, umfang, freigabe, wiederGeöffnet) == "nicht_vorgemerkt"
+          && wiederGeöffnet.Befund() == (1, 1)
+          && wiederGeöffnet.GespeicherterUmfang(umfang) is { } bytes
+          && bytes.AsSpan().SequenceEqual(umfang.Bytes()), "Wiederholung ändert keinen bestätigten Umfang");
+    Console.WriteLine($"PASS Tool-Grenze {abgewiesen.Length + 3}/{abgewiesen.Length + 3}: Auswahl, Freigabe und persistente Wirkung");
 }
 
 static int Kind(string modus, string datei, string id)

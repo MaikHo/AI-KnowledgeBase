@@ -133,6 +133,15 @@ sealed class Akte(string datei, TimeProvider uhr)
         return (reader.GetInt64(0), reader.GetInt64(1));
     }
 
+    public byte[]? GespeicherterUmfang(Umfang u)
+    {
+        using var db = Öffnen();
+        using var cmd = Befehl(db, """
+            SELECT umfang FROM operation WHERE id = $id AND auftrag = $auftrag AND rev = $rev
+            """, null, ("$id", u.Hash()), ("$auftrag", u.Auftrag), ("$rev", u.Revision));
+        return cmd.ExecuteScalar() as byte[];
+    }
+
     public string SqliteVersion()
     {
         using var db = Öffnen();

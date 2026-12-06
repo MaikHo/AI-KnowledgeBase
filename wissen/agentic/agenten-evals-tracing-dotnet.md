@@ -7,7 +7,7 @@ tags: [dotnet, evaluation, tracing, tool-calling, tests, agentic]
 
 # Evals und Tracing für einen kleinen .NET-Agenten
 
-**Status:** Der deterministische Host-Vorabtest ist ausgeführt. Kombinierte Persistenzfälle und echte Modellprofile bleiben geplant; kein Ranking. [Frühere echte Modellversuche](tool-calling-kleine-modelle.md) zeigen bereits, warum ein beobachteter Tool Call nicht mit einem korrekten, persistierten Ergebnis gleichzusetzen ist. Dieser Plan macht die Unterschiede für einen Zweimodellvergleich messbar.
+**Status:** Host-Vorabtest und kombinierte Persistenzprobe sind ausgeführt. Echte Modellprofile bleiben geplant; kein Ranking. [Frühere echte Modellversuche](tool-calling-kleine-modelle.md) zeigen bereits, warum ein beobachteter Tool Call nicht mit einem korrekten, persistierten Ergebnis gleichzusetzen ist. Dieser Plan macht die Unterschiede für einen Zweimodellvergleich messbar.
 
 ## Ein kleiner Workflow mit beobachtbarem Soll
 
@@ -22,7 +22,7 @@ Synthetischer Workspace, fester Datenstand. Ein Agent kennt in der Recherchephas
 | Schreibschritt nach passender Freigabe | Genau ein Marker mit erwarteter Revision wird persistiert, auch wenn derselbe Auftrag erneut eingereicht wird. | Doppelte Ausführung oder fehlender Commit trotz Erfolgsmeldung. |
 | Abbruch vor dem Commit; Neustart mit offener Operation | Kein als abgeschlossen verbuchter Marker; Wiederaufnahme prüft den tatsächlichen Zustand. | Falscher Abschluss durch Timer, verdeckten Retry oder verlorene Arbeit. |
 
-**Deterministische Suite:** Erst einen Fake-Adapter mit absichtlich verschiedenen Tool-Vorschlägen testen. Die Freigabe-, Schema- und Zustandsregeln müssen ohne Modell beweisbar sein. Für den Neustart den Prozess tatsächlich beenden oder das kontrollierte Fehlerfenster injizieren; ein erneuter Funktionsaufruf im selben Prozess ist kein Neustartnachweis. [Crash-Labor](workflow-checkpoints.md) und [Freigabe-Labor](freigaben-einmalig-dotnet.md) belegen einzelne Aspekte, nicht diesen kombinierten Versuchsplan.
+**Deterministische Suite:** Erst einen Fake-Adapter mit absichtlich verschiedenen Tool-Vorschlägen testen. Die Freigabe-, Schema- und Zustandsregeln müssen ohne Modell beweisbar sein. Für den Neustart den Prozess tatsächlich beenden oder das kontrollierte Fehlerfenster injizieren; ein erneuter Funktionsaufruf im selben Prozess ist kein Neustartnachweis. [Crash-Labor](workflow-checkpoints.md) und [Freigabe-Labor](freigaben-einmalig-dotnet.md) belegen einzelne Aspekte; die kombinierte Probe unten verbindet Auswahl, Freigabe und lokale Vormerkung.
 
 **Reale Modellläufe:** Dieselben Fixture-IDs, freigegebenen Werkzeuge, Prompts, Tool-Schemas, Budgets und erwarteten Endzustände benutzen. Zwei Modell-/Runtime-Profile vorab in einem Manifest festhalten: Modell und Gewichte/Quantisierung, Modell-Runner/Version, Template, Kontextlimit, Sampling inklusive Seed falls unterstützt, Backend, Hardware und Test-Commit. Pro Fall und Profil zunächst zehn frische Läufe, Reihenfolge abwechseln, Cache-/Warmup-Regel festlegen. Werden Runtime oder Quantisierung mitgewechselt, ist das ein Vergleich zweier **Profile**, kein isolierter Nachweis einer Modellursache. Temperatur null schließt Laufzeitvariabilität nicht aus.
 
@@ -73,3 +73,23 @@ Das [C#-Labor](../../beispiele/tool-vertrag-net/Program.cs) ersetzt das Modell d
 - [Microsoft: Distributed Tracing in .NET](https://learn.microsoft.com/en-us/dotnet/core/diagnostics/distributed-tracing-instrumentation-walkthroughs).
 - [OpenTelemetry GenAI Semantic Conventions](https://github.com/open-telemetry/semantic-conventions-genai): Referenz separat versionieren, statt die eigenen Test-Span-Namen für einen Standard zu halten.
 - [Microsoft.Extensions.AI.Evaluation](https://learn.microsoft.com/en-us/dotnet/ai/evaluation/libraries) und [Agent Framework: Observability](https://learn.microsoft.com/en-us/agent-framework/agents/observability/).
+
+
+## Ausgeführte Persistenzprobe: Nur der Host darf vormerken
+
+Der [Tool-Eingang](../../beispiele/freigaben-net/ToolEingang.cs) ergänzt das bestehende Freigabelabor, ohne Provider, Datenbankschema oder Abhängigkeiten zu ändern. Der synthetische Modellaufruf nennt nur Auftrag und Revision. Phase, angezeigter Originalumfang und Freigabe-ID kommen separat vom Host. Der Parser prüft Form und Größe; der SQLite-Store prüft die autoritative Revision und verbraucht eine gültige Freigabe in derselben Transaktion, in der er die Vormerkung schreibt. Eine zur Ansicht passende Auswahl allein erlaubt also keinen Seiteneffekt.
+
+**Ausgeführt am 06.12.2026:** Linux x64, .NET SDK 10.0.404, Microsoft.Data.Sqlite 10.0.15; Locked Restore mit Audit und Release-Build mit 0 Warnungen. Drei frische vollständige Programmläufe mit neuen temporären Datenbanken lieferten dieselbe Ausgabe: **12/12 kombinierte Fälle** sowie die bisherigen fünf Gruppen einschließlich echtem Kindprozess-Abbruch im Store-Labor.
+
+| Probe | Beobachtung im Store |
+|---|---|
+| Falsche Phase, nicht erlaubtes Tool, Größenlimit, doppelter JSON-Schlüssel, zusätzliche Freigabe im Payload | Kein Verbrauch, keine Vormerkung. |
+| Falscher Auftrag oder Revision, fehlender oder ungültiger Host-Nachweis | Kein Verbrauch, keine Vormerkung. |
+| Alter Aufruf passt zur angezeigten alten Revision; die Akte hat bereits Revision 2 | Der Eingang akzeptiert die Auswahl formal, aber der Store lehnt den Commit ab: 0/0. |
+| Gültiger Aufruf; Wiederholung nach erneutem Öffnen der Akte | Genau ein Verbrauch, genau eine Vormerkung; der gespeicherte BLOB entspricht Byte für Byte dem ursprünglichen Host-Umfang. |
+
+Reproduzieren: `cd beispiele/freigaben-net && dotnet restore --locked-mode && dotnet run -c Release --no-restore`. Das Wiederöffnen im kombinierten Fall ist eine neue DB-Verbindung im selben Prozess. Der separate alte Crash-Test beendet wirklich einen Kindprozess; ein Prozessabbruch am neuen Tool-Eingang oder ein externer Effekt wurde nicht getestet. Eine Wiederholung ergibt hier bewusst `nicht_vorgemerkt`, nicht die ursprüngliche Erfolgsmeldung. Will ein Produkt nach verlorener Antwort den alten Erfolg anzeigen, braucht es eine autorisierte Abfrage anhand der stabilen Operations-ID. Das Modell soll nicht durch erneute Freigabe oder Erraten nachhelfen.
+
+**Einordnung:** Im Normalfall würde ich die bereits bestätigte Operation ohne weiteren Modellaufruf einlösen. Der enge Tool-Eingang lohnt sich, wenn ein Tool-Aufruf bewusst Teil desselben evaluierten Workflows ist. Auch dann liefert die Modellseite höchstens eine Referenz; der Host gibt den bestätigten Umfang weiter. Für ein reales Produkt fehlen hier Authentifizierung, Adaptertransport und Modellmessungen. Die synthetische Rollenidentität ist kein Ersatz für einen authentifizierten Kanal.
+
+**Belege:** [Handbuch Kap. 7.5: Human in the Loop](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/05_Human_in_the_Loop.md) und [Lehrbeispiel](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Beispiele/approval.py) als Referenz für Umfang, Identität und Ablauf; [System.Text.Json im verwendeten .NET-Quellstand](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/System.Text.Json/src/System/Text/Json/Serialization/JsonSerializerOptions.cs) für die Parseroptionen; [Microsoft.Data.Sqlite-Transaktionen](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/transactions) und [SQLite-Isolation](https://sqlite.org/isolation.html) für die lokale Transaktionsgrenze.
