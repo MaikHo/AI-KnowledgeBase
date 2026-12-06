@@ -1,7 +1,7 @@
 ---
 title: "Lokale Embeddings mit Ollama und LM Studio wechseln"
 kind: guide
-updated: 2026-12-04
+updated: 2026-12-06
 tags: [rag, embeddings, ollama, lm-studio, postgresql, pgvector]
 ---
 
@@ -28,6 +28,24 @@ Ein Retrieval-Index ist kein vollständiges Agentengedächtnis: Für langlebige 
 
 Das [Handbuchlabor](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Beispiele/vector_search.py) filtert vor der exakten Suche. Bei [pgvector mit ANN](https://github.com/pgvector/pgvector#filtering) kann ein restriktiver Filter nach dem Indexscan dazu führen, dass weniger als k zulässige Kandidaten übrig bleiben. Iterative Scans können zusätzliche Kandidaten sammeln. Sie sind kein Ersatz für Zugriffskontrolle: Die Datenbankabfrage muss die zulässigen Dokumente begrenzen, bevor Ergebnisse an einen Reranker oder ein Modell gehen. Als Baseline exakte Suche derselben zulässigen Teilmenge verwenden, nicht globale Nachbarn. Miss Recall, p95 und zu kurze Trefferlisten; **unzulässige Treffer sind ein separates Fail-Kriterium**. Details im [Quellenreview](../agentic/handbuch-quellenreview.md#stichprobe-2-exakte-acl-suche-ist-keine-garantie-für-ann-recall).
 
+
+## Praxisprobe: Git-Zitat ist nicht automatisch aktuell
+
+Ein Index kann Text finden, den es in der aktuellen Quelle nicht mehr gibt. [Kap. 8.5 des Handbuchs](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/08_Memory_RAG_und_Domain_Knowledge/05_Hybrid_Search_und_Reranking.md) trennt Rangqualität von Aktualität. Die Probe macht diese Grenze an zwei realen Adaptern messbar: [SQLite FTS5](https://www.sqlite.org/fts5.html) liefert Kandidaten, [Git `<revision>:<path>`](https://git-scm.com/docs/gitrevisions) bestimmt die vorhandene Datei im vom Host gewählten Snapshot.
+
+**Ausgeführt am 06.12.2026:** Linux x86_64, Git 2.56.1, Python 3.12.16, SQLite 3.53.1. Zwei Läufe mit jeweils **4/4 Tests**, frische synthetische Repositories. Der Index enthält den ersten Commit, vier Dokumentausschnitte und das alte Suchwort. Im Folgecommit bleibt eine Datei unverändert, eine ändert sich, eine wird gelöscht und eine umbenannt.
+
+| Abnahme für den Folgecommit | Beobachtung |
+| --- | --- |
+| Alten FTS-Treffern ungeprüft vertrauen | 4 Kandidaten, davon 3 am alten Pfad nicht mehr gültig. |
+| Nur exakte Gleichheit der Commit-SHAs zulassen | 0 gültige Treffer; auch der unveränderte Text fällt heraus. |
+| Aktuellen Commit einmal fixieren, Git-Blob am selben Pfad vergleichen und Zeilen neu aus dem Snapshot lesen | 1 gültiges Zitat; 1 Änderung und 2 fehlende alte Pfade getrennt erkannt. Ein zusätzlicher sachfremder Commit ändert das gültige Zitat nicht. |
+
+Doppelte Abschnittstitel im selben Markdown zeigen, warum eine Überschrift allein nicht eindeutig ist. Ein konkretes Zitat trägt Repo/Scope, gewählten Commit, Pfad und Zeilenbereich; Titel dient zur Orientierung. Der gelöschte Text ist im älteren Git-Snapshot weiterhin nachlesbar, aber kein aktueller Treffer. Beim Umbenennen wird nicht geraten: gezielt neu indexieren. Die weggelassenen Ergebnisse sollten sichtbare Reindex-Hinweise sein, nicht als leere Antwort kaschiert werden.
+
+**Grenze:** Der Blobvergleich ist ein konservativer Frischecheck auf Dateiebene, kein Autorisierungsnachweis, kein semantischer Abschnittsvergleich und keine Verfolgung von Umbenennungen. Er kennt nicht den Inhalt noch nicht indexierter Dateien und sagt nichts über Änderungen nach Wahl des Snapshots. Ein produktiver Adapter muss Grant und Scope unabhängig prüfen; historische Inhalte nur bei ausdrücklich historischer Anfrage und zulässigem Zugriff verwenden. Kein Embedding, Reranker, Modell oder ANN in diesem Versuch ausgeführt.
+
+[Reproduktionscode](../../beispiele/rag-git-zitate/test_git_citations.py): vom Repository-Stamm `python3 beispiele/rag-git-zitate/test_git_citations.py -v`.
 ## Quellen
 
 - [Ollama: Generate embeddings](https://docs.ollama.com/api/embed)
