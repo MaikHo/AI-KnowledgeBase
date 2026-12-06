@@ -1,6 +1,6 @@
 ---
 title: "OpenWiki lokal: Codebelege, Aktualisierung und Schreibfläche"
-kind: lab
+kind: guide
 updated: 2026-12-06
 tags: [agentic, dokumentation, openwiki, eval, lokale-llms]
 ---
