@@ -40,7 +40,8 @@ jobs:
         with:
           python-version: '3.12.16'
       - name: Bildwerkzeug installieren
-        run: python -m pip install --only-binary=:all: --require-hashes -r site/requirements.txt
+        run: |
+          python -m pip install --only-binary=:all: --require-hashes -r site/requirements.txt
       - name: Abhängigkeiten installieren
         working-directory: site
         run: npm ci
@@ -49,7 +50,12 @@ jobs:
         run: npm test
       - name: Statische Website bauen
         working-directory: site
-        run: npm run build
+        run: |
+          npm run build
+          find dist -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/first.sha256"
+          npm run build
+          find dist -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/second.sha256"
+          cmp "$RUNNER_TEMP/first.sha256" "$RUNNER_TEMP/second.sha256"
       - name: Gebaute Dateien prüfen
         working-directory: site
         run: npm run check
