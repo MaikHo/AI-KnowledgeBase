@@ -15,7 +15,7 @@ Keine Aufgabenliste für ein bestimmtes Produkt. Neue Fragen aufnehmen, wenn sie
 
 ## Evals und Tracing
 
-- Einen synthetischen .NET-Workflow mit [festen Sollzuständen und zwei Modellprofilen](wissen/agentic/agenten-evals-tracing-dotnet.md) messen. [Host-Vorabtest](wissen/agentic/agenten-evals-tracing-dotnet.md#ausgeführter-host-vorabtest-ein-werkzeugvorschlag-ist-kein-auftrag) mit 16 Fake-Fällen bestanden. [Persistenzprobe](wissen/agentic/agenten-evals-tracing-dotnet.md#ausgeführte-persistenzprobe-nur-der-host-darf-vormerken) mit 12 Fällen bestanden. [Versuchsmanifest für zwei Ollama-Profile](beispiele/tool-vertrag-net/ollama-eval-manifest.json) festgelegt. Nächster Schritt: lokaler Digests-/Template-Preflight und vier Pilotläufe; Toolwahl, Argumente, Wirkung und Antwort getrennt bewerten.
+- Einen synthetischen .NET-Workflow mit [festen Sollzuständen und zwei Modellprofilen](wissen/agentic/agenten-evals-tracing-dotnet.md) messen. [Host-Vorabtest](wissen/agentic/agenten-evals-tracing-dotnet.md#ausgeführter-host-vorabtest-ein-werkzeugvorschlag-ist-kein-auftrag) mit 16 Fake-Fällen bestanden. [Persistenzprobe](wissen/agentic/agenten-evals-tracing-dotnet.md#ausgeführte-persistenzprobe-nur-der-host-darf-vormerken) mit 12 Fällen bestanden. [Versuchsmanifest für zwei Ollama-Profile](beispiele/tool-vertrag-net/ollama-eval-manifest.json) festgelegt. [Lokaler Preflight](wissen/agentic/agenten-evals-tracing-dotnet.md#ausgeführter-ollama-preflight-pilot-am-digest-gestoppt) hat den Pilot wegen einer abweichenden Qwen3-1.7B-Identität gestoppt. Nächster Schritt: 1.7B offiziell neu beziehen, API-Digest erneut prüfen; dann vier Pilotläufe.
 
 ## Handbuchvertiefungen
 

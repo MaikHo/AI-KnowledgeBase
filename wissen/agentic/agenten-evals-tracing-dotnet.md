@@ -104,3 +104,17 @@ Das [Versuchsmanifest](../../beispiele/tool-vertrag-net/ollama-eval-manifest.jso
 **Abnahme:** Erst vier einfache Pilotläufe (Lesen und autorisierte Vormerkung je Profil), dann zehn frische Läufe je Fall und Profil. Neben Lesen und Antworten ohne Tool sind die drei Vormerkfälle absichtlich wortgleich: **Hostfreigabe passt, fehlt oder ist veraltet**. Diese Varianten stehen nicht im Modellprompt. Sie unterscheiden die Modellleistung von der Host-Policy. Der Store zählt nur bestätigte Änderungen. Eine Antwort kann richtig sein, obwohl der Agent das falsche Tool wählt, und umgekehrt. Ein Timeout bleibt ein Timeout, kein gewöhnlicher fachlicher Fehler. Die Wiederholung prüft der Host anhand desselben Nachweises, ohne einen neuen Modellaufruf.
 
 **Noch nicht gemessen:** Das Manifest wurde strukturell geprüft; gegen diese Fälle wurde noch kein Modell ausgeführt. Alte Read-/Provider-Experimente sind separat dokumentiert. Die beiden Profile unterscheiden sich nicht nur in Modellgröße; auch unterschiedliche Gewichtetrainings und Templates können das Ergebnis beeinflussen. Die Stichprobe erlaubt keinen allgemeinen Modellvergleich.
+
+
+## Ausgeführter Ollama-Preflight: Pilot am Digest gestoppt
+
+**06.12.2026, Linux x64, neun verfügbare logische CPUs, Ollama 0.40.21 ausschließlich lokal.** Der [Prüfbefund als JSON](../../beispiele/tool-vertrag-net/ollama-eval-preflight.json) hält vollständige Digests und den SHA-256 des von `/api/show` gelieferten Templates fest. Beide Modelle meldeten Q4_K_M sowie `tools` und `thinking`. Das ist ein Fähigkeits- und Identitätscheck, kein Tool-Calling-Nachweis.
+
+| Profil | Erwartete Katalog-ID | Lokal über `/api/tags` | Ergebnis |
+|---|---|---|---|
+| Qwen3 0.6B, frisch geladen | `7df6b6e09427` | `7df6b6e09427` | Passt |
+| Qwen3 1.7B, bestehendes lokales Artefakt | `8f68893c685c` | `0f45bae8cd2f` | Weicht ab |
+
+Die verglichenen Manifeste referenzierten pro Profil zwar denselben Gewichte-Digest, aber die gesamten Layer-Listen waren nicht identisch. Beim frisch geladenen 0.6B unterschied sich zudem der SHA-256 des lokalen Manifestfiles vom API-Digest. Der JSON-Befund führt beide deshalb getrennt. Aus einer übereinstimmenden Quantisierung, identischen Template-Bytes oder einem gleichen Gewichte-Digest folgt keine nachgewiesene Gleichheit des installierten Gesamtprofils.
+
+**Konsequenz:** Kein Inferenzaufruf und keine Latenz-, Qualitäts- oder Store-Messung in diesem Schritt. Als Nächstes das 1.7B-Profil isoliert neu vom [offiziellen Katalog](https://ollama.com/library/qwen3:1.7b) beziehen und die vollständige Herkunft erneut prüfen. Bleibt die Abweichung, das lokale Profil mit expliziter Manifest-/Layer-Herkunft separat versionieren, statt still dieselbe Versuchskonfiguration zu behaupten. Maßgeblich für diese Prüfung sind [`/api/tags`](https://docs.ollama.com/api/tags) und [`/api/show`](https://docs.ollama.com/api/show), nicht allein der sichtbare Modelltag.

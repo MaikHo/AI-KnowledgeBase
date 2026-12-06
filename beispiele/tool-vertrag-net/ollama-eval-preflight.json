@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-06",
+  "status": "pilot_abgebrochen_digestabweichung",
+  "version": "0.40.21",
+  "environment": {
+    "os": "Linux",
+    "architecture": "x86_64",
+    "availableLogicalCpus": 9,
+    "backend": "cpu",
+    "cloud": false
+  },
+  "models": [
+    {
+      "tag": "qwen3:0.6b",
+      "expectedPrefix": "7df6b6e09427",
+      "localApiDigest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+      "localManifestSha256": "6f76d4346c34ba89df6e137fb661b4bb4daf322c1151b6ef0dfda981070a851f",
+      "catalogManifestSha256": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+      "templateSha256": "ae370d884f108d16e7cc8fd5259ebc5773a0afa6e078b11f4ed7e39a27e0dfc4",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "completion",
+        "tools",
+        "thinking"
+      ],
+      "layersMatch": false,
+      "configMatch": true,
+      "weightDigestsMatch": true
+    },
+    {
+      "tag": "qwen3:1.7b",
+      "expectedPrefix": "8f68893c685c",
+      "localApiDigest": "0f45bae8cd2fec097cf09b400b078cf42388a1f5702f4058d2d6d641a09db46d",
+      "localManifestSha256": "0f45bae8cd2fec097cf09b400b078cf42388a1f5702f4058d2d6d641a09db46d",
+      "catalogManifestSha256": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+      "templateSha256": "ae370d884f108d16e7cc8fd5259ebc5773a0afa6e078b11f4ed7e39a27e0dfc4",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "completion",
+        "tools",
+        "thinking"
+      ],
+      "layersMatch": false,
+      "configMatch": true,
+      "weightDigestsMatch": true
+    }
+  ],
+  "inferenceExecuted": false
+}
