@@ -118,3 +118,18 @@ Das [Versuchsmanifest](../../beispiele/tool-vertrag-net/ollama-eval-manifest.jso
 Die verglichenen Manifeste referenzierten pro Profil zwar denselben Gewichte-Digest, aber die gesamten Layer-Listen waren nicht identisch. Beim frisch geladenen 0.6B unterschied sich zudem der SHA-256 des lokalen Manifestfiles vom API-Digest. Der JSON-Befund führt beide deshalb getrennt. Aus einer übereinstimmenden Quantisierung, identischen Template-Bytes oder einem gleichen Gewichte-Digest folgt keine nachgewiesene Gleichheit des installierten Gesamtprofils.
 
 **Konsequenz:** Kein Inferenzaufruf und keine Latenz-, Qualitäts- oder Store-Messung in diesem Schritt. Als Nächstes das 1.7B-Profil isoliert neu vom [offiziellen Katalog](https://ollama.com/library/qwen3:1.7b) beziehen und die vollständige Herkunft erneut prüfen. Bleibt die Abweichung, das lokale Profil mit expliziter Manifest-/Layer-Herkunft separat versionieren, statt still dieselbe Versuchskonfiguration zu behaupten. Maßgeblich für diese Prüfung sind [`/api/tags`](https://docs.ollama.com/api/tags) und [`/api/show`](https://docs.ollama.com/api/show), nicht allein der sichtbare Modelltag.
+
+## Erneuter Ollama-Preflight: Registry-Digest bestätigt
+
+Am 06.12.2026 wurden beide öffentlichen Tags mit Ollama 0.40.21 in einen neuen, anfangs leeren Modellordner geladen. Nur Loopback-API, CPU (neun logische CPUs), Cloud-Funktionen deaktiviert. Beide Pulls endeten mit Exitcode 0. [Messprotokoll](../../beispiele/tool-vertrag-net/ollama-eval-registry-recheck.json).
+
+| Tag | SHA-256 der Registry-Antwort = `/api/tags` | SHA-256 der lokalen Manifestdatei |
+| --- | --- | --- |
+| `qwen3:0.6b` | `7df6b6e09427…` | `6f76d4346c34…` |
+| `qwen3:1.7b` | `8f68893c685c…` | `0f45bae8cd2f…` |
+
+Die lokal gespeicherte Manifestdatei enthält bei beiden Tags dieselben vier ursprünglichen Layer in derselben Reihenfolge und zusätzlich einen Layer vom Typ `application/vnd.docker.distribution.manifest.v2+json`. Der Blob dieses zusätzlichen Layers ist bytegleich mit der jeweiligen Registry-Antwort. Der zuvor abweichende 1.7B-Wert entspricht exakt dem aus dem erneuten Pull erzeugten **lokalen Wrapper**, nicht einem nachgewiesenen Wechsel der Modellgewichte. Warum der Altbestand diesen Wert unmittelbar in der API ausgab, wurde nicht vollständig rekonstruiert. Beide Profile meldeten weiterhin `Q4_K_M`, `tools` und `thinking`; die aus `/api/show` gehashte Vorlage blieb gleich.
+
+**Konsequenz:** Registry-Manifest, lokaler Wrapper und runtime-seitig gemeldete Identität getrennt protokollieren. Den Gate-Wert nicht nach einem Testfehler stillschweigend neu setzen. Der Modell-Preflight ist jetzt bestanden; **kein Chat-Request und kein Tool-Calling-Pilot wurde ausgeführt**. Nächster Schritt: Die vier vorab festgelegten R1-/C1-Pilotläufe ausführen und getrennt auf Tool-Vertrag, Host-Entscheidung, Persistenz und Text prüfen.
+
+Primärquellen: [Ollama Pull](https://docs.ollama.com/api/pull), [List Models](https://docs.ollama.com/api/tags), [List-Implementierung in v0.40.21](https://github.com/ollama/ollama/blob/v0.40.21/server/model_list.go#L173-L191), [Qwen3 1.7B-Katalog](https://ollama.com/library/qwen3:1.7b). Methodischer Bezug: [Handbuch Kap. 11.5, Evaluation](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md).
