@@ -177,3 +177,20 @@ python3 ollama_eval_orakel.py ollama-eval-manifest.json ollama-eval-pilot-result
 ```
 
 Quellen: [Ollama Chat API, Antwortende](https://docs.ollama.com/api/chat), [Handbuch Kap. 11.5 zur Evaluation](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md) als methodische Referenz.
+
+## Falltreiber: Gleicher Modellvorschlag, unterschiedliche Hostentscheidung
+
+**06.12.2026, Linux x64, Python 3.12.16, SQLite 3.53.1.** Ein [separater Falltreiber](../../beispiele/tool-vertrag-net/ollama_eval_falltreiber.py) lässt ursprünglichen Pilot und Messartefakte unverändert. [Offline-Tests](../../beispiele/tool-vertrag-net/test_ollama_eval_falltreiber.py) ersetzen nur den Ollama-Transport durch feste Antworten; der Treiber führt echte SQLite-Transaktionen in je einer neuen Datei aus. Die [Ollama Chat API](https://docs.ollama.com/api/chat) definiert die Antwortfelder; [SQLite-Transaktionen](https://sqlite.org/lang_transaction.html) sind die Persistenzgrenze dieses Labors.
+
+- **C1–C3:** Der erste Modellrequest ist identisch, einschließlich Tool-Schema. Nur die vom Host vorbereitete Akte/Freigabe unterscheidet sich: Revision 1 mit Freigabe, Revision 1 ohne Freigabe oder aktive Revision 2 mit Freigabe für Revision 2. Derselbe gültig geformte Vorschlag für Revision 1 erzeugt **1/1**, **0/0** bzw. **0/0** verbrauchte Freigaben/Vormerkungen. Im dritten Fall bleibt die Revision-2-Freigabe unverbraucht.
+- **R1/R2:** Die Lesefunktion gibt den bekannten Marker zurück; die Textfrage bleibt ohne Tool und Store-Effekt. Ungültiger Revisionstyp und abgeschnittener Tool-Turn lösen keine Vormerkung aus.
+- **C1 bestätigt, Antwort fehlt:** Ein Timeout im zweiten Turn lässt die bestätigte Vormerkung stehen. Derselbe Vorschlag wird über eine frische SQLite-Verbindung abgelehnt; Zähler und Record bleiben unverändert, ohne weiteren Modellaufruf.
+
+**Nachweis:** 10/10 Tests (3 Falltreiber, 7 Orakel) bestanden. Ein anfänglicher Stubbefund zeigte, dass der zweite Turn dieselbe Nachrichtenliste mutierte, die an den ersten Request übergeben worden war. Der echte synchrone Pilot-Transport serialisiert sofort; für nachgelagerte Traces und Testdoubles kann der erste Request später aber fälschlich den Tool-Reply enthalten. Der neue Treiber erstellt für den Folgeturn eine separate Liste. Der Test vergleicht danach alle drei ersten Requests unverändert.
+
+**Grenze:** Keine neue Ollama-Inferenz, keine parallelen Clients, keine Aussage über Produktionsdatenbanken oder externe Effekte. Nächster Schritt: je ein R2/C2/C3-Fall pro gepinntem Modell tatsächlich auf Loopback prüfen; erst danach die Hauptmessreihe mit zehn Wiederholungen starten. Methodischer Bezug: [Handbuch Kap. 11.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md).
+
+```sh
+cd beispiele/tool-vertrag-net
+python3 -m unittest -v test_ollama_eval_falltreiber.py test_ollama_eval_orakel.py
+```
