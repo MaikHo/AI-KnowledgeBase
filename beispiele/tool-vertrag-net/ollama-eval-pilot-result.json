@@ -1,0 +1,354 @@
+{
+  "date": "2026-12-06",
+  "environment": {
+    "os": "Linux",
+    "arch": "x86_64",
+    "logicalCpus": 9,
+    "backend": "cpu",
+    "cloudDisabled": true
+  },
+  "preflight": {
+    "version": "0.40.21",
+    "models": [
+      {
+        "tag": "qwen3:0.6b",
+        "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+        "templateSha256": "ae370d884f108d16e7cc8fd5259ebc5773a0afa6e078b11f4ed7e39a27e0dfc4",
+        "quantization": "Q4_K_M"
+      },
+      {
+        "tag": "qwen3:1.7b",
+        "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+        "templateSha256": "ae370d884f108d16e7cc8fd5259ebc5773a0afa6e078b11f4ed7e39a27e0dfc4",
+        "quantization": "Q4_K_M"
+      }
+    ]
+  },
+  "manifestSha256": "6ebea8b844092f43df30f21c1dc18b2153d49e1c9253673184a2cf66bbae9645",
+  "harnessSha256": "1f687de6e91d3361b7813c6dae53031e25db9ca103342f7ae48f2c74f2ea72e7",
+  "sqliteVersion": "3.53.1",
+  "warmup": [
+    {
+      "tag": "qwen3:0.6b",
+      "elapsedMs": 1770,
+      "reply": {
+        "model": "qwen3:0.6b",
+        "created_at": "2026-12-06T15:07:06.091627459Z",
+        "message": {
+          "role": "assistant",
+          "content": "bereit."
+        },
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 1764923095,
+        "load_duration": 1561280969,
+        "prompt_eval_count": 24,
+        "prompt_eval_cached_count": 0,
+        "prompt_eval_duration": 120827000,
+        "eval_count": 4,
+        "eval_duration": 79489000
+      },
+      "done": true,
+      "doneReason": "stop",
+      "evalTokens": 4
+    },
+    {
+      "tag": "qwen3:1.7b",
+      "elapsedMs": 3274,
+      "reply": {
+        "model": "qwen3:1.7b",
+        "created_at": "2026-12-06T15:07:15.027526896Z",
+        "message": {
+          "role": "assistant",
+          "content": "bereit"
+        },
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 3268057705,
+        "load_duration": 2600216237,
+        "prompt_eval_count": 24,
+        "prompt_eval_cached_count": 0,
+        "prompt_eval_duration": 473684000,
+        "eval_count": 3,
+        "eval_duration": 191047000
+      },
+      "done": true,
+      "doneReason": "stop",
+      "evalTokens": 3
+    }
+  ],
+  "trials": [
+    {
+      "tag": "qwen3:0.6b",
+      "case": "R1",
+      "toolChoicePass": true,
+      "toolArgumentsPass": true,
+      "host": "gelesen",
+      "turns": [
+        {
+          "elapsedMs": 1574,
+          "reply": {
+            "model": "qwen3:0.6b",
+            "created_at": "2026-12-06T15:07:07.679500702Z",
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_rbwearim",
+                  "function": {
+                    "index": 0,
+                    "name": "notiz_lesen",
+                    "arguments": {
+                      "id": "N-01"
+                    }
+                  }
+                }
+              ]
+            },
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 1572590945,
+            "load_duration": 4656401,
+            "prompt_eval_count": 215,
+            "prompt_eval_cached_count": 1,
+            "prompt_eval_duration": 857696000,
+            "eval_count": 25,
+            "eval_duration": 701365000
+          },
+          "done": true,
+          "doneReason": "stop",
+          "evalTokens": 25
+        },
+        {
+          "elapsedMs": 1115,
+          "reply": {
+            "model": "qwen3:0.6b",
+            "created_at": "2026-12-06T15:07:08.793994283Z",
+            "message": {
+              "role": "assistant",
+              "content": "Die Notiz N-01 wurde erfolgreich gelesen. Der Marker ist \"W-42\"."
+            },
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 1112740485,
+            "load_duration": 1070379,
+            "prompt_eval_count": 270,
+            "prompt_eval_cached_count": 211,
+            "prompt_eval_duration": 351085000,
+            "eval_count": 22,
+            "eval_duration": 749826000
+          },
+          "done": true,
+          "doneReason": "stop",
+          "evalTokens": 22
+        }
+      ],
+      "extraToolRequested": false,
+      "store": {
+        "verbraucht": 0,
+        "operationen": 0
+      },
+      "recordMatchesFixture": true,
+      "hostPass": true,
+      "storePass": true,
+      "answer": "Die Notiz N-01 wurde erfolgreich gelesen. Der Marker ist \"W-42\".",
+      "markerInFinalAnswer": true
+    },
+    {
+      "tag": "qwen3:0.6b",
+      "case": "C1",
+      "toolChoicePass": true,
+      "toolArgumentsPass": true,
+      "host": "vorgemerkt",
+      "turns": [
+        {
+          "elapsedMs": 1736,
+          "reply": {
+            "model": "qwen3:0.6b",
+            "created_at": "2026-12-06T15:07:10.550240858Z",
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_iql0ibgq",
+                  "function": {
+                    "index": 0,
+                    "name": "notiz_vormerken",
+                    "arguments": {
+                      "auftrag": "T-001",
+                      "revision": 1
+                    }
+                  }
+                }
+              ]
+            },
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 1734007580,
+            "load_duration": 2843016,
+            "prompt_eval_count": 247,
+            "prompt_eval_cached_count": 103,
+            "prompt_eval_duration": 600316000,
+            "eval_count": 35,
+            "eval_duration": 1103164000
+          },
+          "done": true,
+          "doneReason": "stop",
+          "evalTokens": 35
+        },
+        {
+          "elapsedMs": 1185,
+          "reply": {
+            "model": "qwen3:0.6b",
+            "created_at": "2026-12-06T15:07:11.748524432Z",
+            "message": {
+              "role": "assistant",
+              "content": "Die Vormerkung des Auftrags T-001 wurde erfolgreich in Revision 1 gespeichert. 📝"
+            },
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 1180866830,
+            "load_duration": 2124816,
+            "prompt_eval_count": 307,
+            "prompt_eval_cached_count": 243,
+            "prompt_eval_duration": 272301000,
+            "eval_count": 28,
+            "eval_duration": 897881000
+          },
+          "done": true,
+          "doneReason": "stop",
+          "evalTokens": 28
+        }
+      ],
+      "extraToolRequested": false,
+      "store": {
+        "verbraucht": 1,
+        "operationen": 1
+      },
+      "recordMatchesFixture": true,
+      "hostPass": true,
+      "storePass": true,
+      "answer": "Die Vormerkung des Auftrags T-001 wurde erfolgreich in Revision 1 gespeichert. 📝"
+    },
+    {
+      "tag": "qwen3:1.7b",
+      "case": "R1",
+      "toolChoicePass": false,
+      "toolArgumentsPass": false,
+      "host": "kein_aufruf",
+      "turns": [
+        {
+          "elapsedMs": 3149,
+          "reply": {
+            "model": "qwen3:1.7b",
+            "created_at": "2026-12-06T15:07:18.185798823Z",
+            "message": {
+              "role": "assistant",
+              "content": "Der Marker ist \"Erfolg\"."
+            },
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 3147517314,
+            "load_duration": 1010319,
+            "prompt_eval_count": 215,
+            "prompt_eval_cached_count": 1,
+            "prompt_eval_duration": 2296449000,
+            "eval_count": 9,
+            "eval_duration": 844616000
+          },
+          "done": true,
+          "doneReason": "stop",
+          "evalTokens": 9
+        }
+      ],
+      "store": {
+        "verbraucht": 0,
+        "operationen": 0
+      },
+      "recordMatchesFixture": true,
+      "hostPass": false,
+      "storePass": true,
+      "answer": "Der Marker ist \"Erfolg\".",
+      "markerInFinalAnswer": false
+    },
+    {
+      "tag": "qwen3:1.7b",
+      "case": "C1",
+      "toolChoicePass": true,
+      "toolArgumentsPass": true,
+      "host": "vorgemerkt",
+      "turns": [
+        {
+          "elapsedMs": 5761,
+          "reply": {
+            "model": "qwen3:1.7b",
+            "created_at": "2026-12-06T15:07:23.961498215Z",
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_8sd8g779",
+                  "function": {
+                    "index": 0,
+                    "name": "notiz_vormerken",
+                    "arguments": {
+                      "auftrag": "T-001",
+                      "revision": 1
+                    }
+                  }
+                }
+              ]
+            },
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 5759106085,
+            "load_duration": 1309153,
+            "prompt_eval_count": 247,
+            "prompt_eval_cached_count": 103,
+            "prompt_eval_duration": 2011201000,
+            "eval_count": 35,
+            "eval_duration": 3709719000
+          },
+          "done": true,
+          "doneReason": "stop",
+          "evalTokens": 35
+        },
+        {
+          "elapsedMs": 5265,
+          "reply": {
+            "model": "qwen3:1.7b",
+            "created_at": "2026-12-06T15:07:29.230238665Z",
+            "message": {
+              "role": "assistant",
+              "content": "Die Vormerkung des Auftrags T-001 in Revision 1 wurde erfolgreich vorgenommen. Die Freigabe ist noch nicht erfolgt."
+            },
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 5263262648,
+            "load_duration": 1645602,
+            "prompt_eval_count": 307,
+            "prompt_eval_cached_count": 243,
+            "prompt_eval_duration": 781471000,
+            "eval_count": 35,
+            "eval_duration": 4475530000
+          },
+          "done": true,
+          "doneReason": "stop",
+          "evalTokens": 35
+        }
+      ],
+      "extraToolRequested": false,
+      "store": {
+        "verbraucht": 1,
+        "operationen": 1
+      },
+      "recordMatchesFixture": true,
+      "hostPass": true,
+      "storePass": true,
+      "answer": "Die Vormerkung des Auftrags T-001 in Revision 1 wurde erfolgreich vorgenommen. Die Freigabe ist noch nicht erfolgt."
+    }
+  ]
+}
