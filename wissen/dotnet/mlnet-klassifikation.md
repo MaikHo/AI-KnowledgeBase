@@ -1,7 +1,7 @@
 ---
 title: "Machine Learning in C#: Ein Klassifikator mit ML.NET"
 kind: guide
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [dotnet, csharp, machine-learning, mlnet, classification, evaluation]
 ---
 
@@ -95,6 +95,34 @@ Für die Wiederholbarkeit jeden Aufruf in einem frischen Prozess wiederholen. Di
 | Tiefes Netz in C# selbst trainieren und kontrollieren | **TorchSharp** untersuchen, wenn Tensoren, Gradienten und Modellarchitektur selbst Teil der Aufgabe sind. Native LibTorch-Abhängigkeiten machen Setup und Paketverteilung aufwändiger. |
 
 **Übertrag auf Avalonia oder einen Orchestrator:** Modellartefakt getrennt vom UI- und Workflow-Code versionieren. Die App zeigt einen Score oder Hinweis; die Anwendung entscheidet, welche Folgeaktion fachlich zulässig ist. Die serielle Demo nutzt `PredictionEngine`, die laut Microsoft **nicht threadsicher** ist. Für Batchverarbeitung `Transform` einsetzen; für konkurrierende Einzelanfragen einen getrennten, dafür vorgesehenen Pool bzw. Instanzen mit klarer Lebensdauer prüfen. Beim nächsten Praxisfall zuerst eine Fachregel als zweite Baseline definieren, dann Fehlalarme, übersehene Fälle und Latenz gemeinsam auswerten.
+
+## Folgeversuch: Gruppen-Leakage trotz zufälliger Teststichprobe
+
+**Frage:** Misst ein zufälliger Zeilensplit die Leistung auf bisher unbekannten Gruppen, etwa neuen Anlagen oder wiederkehrenden Aufträgen? Nein. Der Split muss zur zukünftigen Entscheidung passen.
+
+**Versuch:** 40 künstliche Gruppen mit je 20 Zeilen, ein festes binäres Label je Gruppe (abwechselnd positiv/negativ). Zwei ML.NET-Splits mit Testanteil 0,30 und Seed 17: einmal zeilenweise, einmal mit `samplingKeyColumnName: nameof(Row.Group)`. Ein absichtlich naiver C#-Lookup merkt sich pro Trainingsgruppe das Label; bei unbekannter Gruppe sagt er negativ. Es trainiert **kein** ML.NET-Modell; ML.NET führt nur die beiden Splits durch. Der Lookup ist eine Sonde für Datenüberlappung, kein brauchbarer Klassifikator.
+
+[Ausführbarer Quellcode](../../beispiele/mlnet-klassifikation/GruppenSplit.cs), [Dependencies](../../beispiele/mlnet-klassifikation/packages.lock.json):
+
+```sh
+cd beispiele/mlnet-klassifikation
+dotnet restore --locked-mode
+dotnet run -c Release --no-restore -- gruppen-split
+```
+
+**Gemessen am 06.12.2026:** Linux x64/CPU, .NET SDK 10.0.404, ML.NET 5.0.0. Release-Build mit Warnungen als Fehler war sauber; zwei Läufe lieferten identische Ausgabe. Testdaten rein synthetisch, kein Modellserver oder externe Daten.
+
+| Split | Train-/Testzeilen | Geteilte Gruppen | Testzeilen aus bekannten Gruppen | Richtige Vorhersagen des Lookups |
+|---|---:|---:|---:|---:|
+| Zufällige Zeilen | 559 / 241 | 40 | 241 | 241/241 (100 %) |
+| Ganzer Gruppenblock | 520 / 280 | 0 | 0 | 160/280 (57,1 %) |
+
+Bei Gruppentrennung lagen alle 120 positiven Testfälle daneben, weil der Lookup nur noch „negativ“ sagen konnte. Die Testbestände und Grundraten unterscheiden sich: Der Abstand ist kein kausaler Vergleich zweier Modelle, sondern belegt, dass eine scheinbar perfekte Messung von wiedererkannten Gruppen abhängen kann. 0,30 ist ein angestrebter Anteil; bei ganzen Gruppen ergaben sich in diesem Lauf tatsächlich 35 %. Beide Splits enthielten Tage 0–19 sowohl im Training als auch im Test. **Gruppen-Trennung ist keine Zeit-Trennung.**
+
+**Architekturregel:** Entscheide zuerst, was im Betrieb „neu“ heißt. Neue Gruppen brauchen einen Gruppensplit mit überprüfter Schnittmenge null. Zukünftige Fälle brauchen einen fest dokumentierten Zeitstichtag und Merkmalsstände, die zum Entscheidungszeitpunkt verfügbar waren. Sollen beide Anforderungen gelten, wähle den Holdout explizit nach Gruppen *und* Zeit; dokumentiere, wie Gruppen behandelt werden, die den Stichtag überqueren. Normalisierung, Feature-Auswahl und Schwelle nur in den dafür vorgesehenen Trainings- bzw. Validierungsdaten lernen. Vor dem Modellvergleich Gruppenüberlappung, Zeitintervalle, Zielanteil und Baseline protokollieren. Gruppenschlüssel für den Split nicht automatisch als Modellmerkmal übernehmen.
+
+- **Primärquellen:** [ML.NET TrainTestSplit](https://learn.microsoft.com/en-us/dotnet/api/microsoft.ml.dataoperationscatalog.traintestsplit), [Implementierung v5.0.0](https://github.com/dotnet/machinelearning/blob/v5.0.0/src/Microsoft.ML.Data/DataLoadSave/DataOperationsCatalog.cs).
+- **Handbuchbezug:** [Kapitel 11.5 Evaluation](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md) trennt Entwicklungs- und Abnahmedaten. Analoger Prüfpunkt für Agent-Evals: Varianten derselben Aufgabe oder desselben Repositories nicht als unabhängige Holdout-Fälle zählen.
 
 ## Primärquellen
 

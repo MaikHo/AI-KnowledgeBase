@@ -17,12 +17,15 @@ catch (Exception ex) when (ex is IOException or InvalidDataException or JsonExce
 static int Start(string[] args)
 {
     CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+    if (args is ["gruppen-split"])
+        return GruppenSplit.Ausfuehren();
+
     if (args.Length == 2 && args[0] == "vergleichen" && args[1] is "1" or "4")
         return Vergleichen(int.Parse(args[1]));
 
     if (args.Length != 2 || (args[0] != "trainieren" && args[0] != "vorhersagen"))
     {
-        Console.Error.WriteLine("Aufruf: trainieren|vorhersagen <Artefaktordner> oder vergleichen <1|4>");
+        Console.Error.WriteLine("Aufruf: trainieren|vorhersagen <Artefaktordner> oder vergleichen <1|4> oder gruppen-split");
         return 2;
     }
 

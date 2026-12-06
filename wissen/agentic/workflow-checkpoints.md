@@ -1,7 +1,7 @@
 ---
 title: "Agent Loop oder Workflow? Checkpoints in .NET"
 kind: guide
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [agentic-ai, orchestration, dotnet, microsoft-agent-framework]
 ---
 
@@ -69,6 +69,12 @@ In beiden Crash-Varianten wurde die frühe Übernahme abgewiesen, eine neue Gene
 Der praktische C#-Vertrag: `TryClaim` liefert Task-ID und Lease-Generation, `TryComplete` verlangt genau diese Generation; die separat aufgerufene Zieloperation erhält eine stabile fachliche Operations-ID. Ein Timeout nach Senden ist zunächst **unbekannter Ausgang**, kein Auftrag zum erneuten Senden. Fehlt im realen Ziel ein belastbarer Deduplizierungs- oder Abfragevertrag, braucht der Workflow einen Abgleich oder einen menschlichen Entscheid.
 
 Für den Schritt vor der Zieloperation siehe das [Freigabelabor in .NET](freigaben-einmalig-dotnet.md): geprüfter Scope, einmaliger Verbrauch und lokale Vormerkung in einer Transaktion.
+
+## Kompatibilitätscheck: Declarative MCP nach einem Checkpoint
+
+**Primärbefund:** [Microsoft Agent Framework .NET 1.28.0](https://github.com/microsoft/agent-framework/releases/tag/dotnet-1.28.0) kennzeichnet einen Breaking Change für **Declarative MCP**: Der eingebaute Pfad benutzt pro Invocation einen eigenen Client, statt seine initialisierte Verbindung über Tool-Aufrufe, Freigabewartezeiten oder Resume hinweg zu cachen. Das ist eine Änderung dieses Frameworkpfads, keine allgemeine Eigenschaft aller MCP-Clients. Die [Workflow-Doku](https://learn.microsoft.com/en-us/agent-framework/workflows/checkpoints) beschreibt Checkpoint-Grenzen separat; die dort zusätzlich beschriebene Python-Änderung für Entry-Checkpoints ist kein Nachweis derselben .NET-Semantik.
+
+**Konsequenz für .NET:** Wenn zwei Toolschritte logisch zusammenhängen, muss ihr Bezug als expliziter Remote-Handle bzw. stabile Operations-ID im autoritativen Workflow gespeichert werden. Ein gecachter Client ist kein Resume-Vertrag. Wenn ein Server zwingend Verbindungskontinuität benötigt, ist der Standardpfad nicht austauschbar; eigenen scoped Handler und dessen Lebenszyklus separat prüfen. **Vorgeschlagene Abnahme (nicht ausgeführt):** synthetisches Toolpaar mit explizitem Handle, zwischen Aufrufen Host neu starten, Tool-Ergebnis und Sicherheitsgrenzen am neuen Client prüfen. Zweifelhafte Remote-Wirkung weiter wie im Crash-Labor abgleichen; kein automatisch atomarer Fremdaufruf. [Handbuch Kap. 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) grenzt diese beiden Zustände bereits konzeptionell ab.
 
 ## Quellen
 
