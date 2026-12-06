@@ -152,3 +152,28 @@ Primärquellen: [Ollama Pull](https://docs.ollama.com/api/pull), [List Models](h
 **Nächster Versuch:** Vor der Hauptmessreihe die Bewertung von Zusatzbehauptungen, fehlenden Tools und regulär beendeten Antworten mit festen Negativkriterien präregistrieren. Das Originalprofil unverändert lassen. Eine künftige strukturierte Tool-Antwort nur als gesonderte A/B-Variante auswerten. R2, C2, C3 und zehn Wiederholungen pro Fall/Profil wurden jetzt **nicht** ausgeführt.
 
 **Reproduzieren** (Linux, beide bestätigten Modelle in Ollama, lokal an 127.0.0.1:11434, Cloud aus): `cd beispiele/tool-vertrag-net && python3 ollama_eval_pilot.py --manifest ollama-eval-manifest.json --identity ollama-eval-registry-recheck.json --out pilot-neu`. Der Zielordner muss neu sein. Die SQLite-Fixtures bleiben lokal; versioniert ist ausschließlich das synthetische Messprotokoll. Primärquellen: [Ollama Tool Calling](https://docs.ollama.com/capabilities/tool-calling), [Chat API](https://docs.ollama.com/api/chat), [SQLite-Isolation](https://sqlite.org/isolation.html). Handbuchbezug: [Function Calling Kap. 6.1](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/01_Function_Calling.md) und [Evaluation Kap. 11.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md).
+
+## Festes Auswertungsorakel vor der Hauptmessreihe
+
+**06.12.2026, Offline-Replay:** Das [Auswertungsorakel v1](../../beispiele/tool-vertrag-net/ollama_eval_orakel.py) liest die unveränderten Pilot-Traces, ruft weder Modell noch Werkzeug auf und ändert keinen Store. Für die spätere Hauptmessreihe gelten getrennte Befunde:
+
+| Achse | Regel |
+|---|---|
+| Transport und Ende | Timeout, fehlerhafte Antwort und nicht reguläres Ende sind verschiedene Ergebnisse. In diesem gepinnten Versuch zählt nur Ollama `done: true` mit `done_reason: stop` als regulär. Das API-Feld meldet das Ende der Antwort, nicht den fachlichen Erfolg. |
+| Tool | R2: kein Call. R1/C1–C3: genau ein erwarteter Call im ersten Antwortturn, exakte Argumente (Revision als Integer, nicht Boolean), kein weiterer Call. Ein Marker im Text ersetzt keinen fehlenden Leseaufruf. |
+| Host und Store | Host-Ergebnis, unabhängig gelesene Zähler und Übereinstimmung des Records mit der Fixture bleiben getrennt von der Modellantwort. Ein nach bestätigter Vormerkung auftretender Antwort-Timeout macht den Commit nicht rückgängig. |
+| Freitext | R2 exakt „bereit“ nach NFC, Casefolding und Whitespace-Normalisierung. Andere Fälle akzeptieren nur vollständige bekannte Sätze zur gelesenen Notiz, lokalen Vormerkung bzw. Ablehnung. Bekannte Widersprüche werden markiert, unbekannte Paraphrasen oder Zusatzbehauptungen gehen ungeändert ins Fachreview. Ein grüner Teiltreffer reicht nicht. |
+
+Der [Replay-Test](../../beispiele/tool-vertrag-net/test_ollama_eval_orakel.py) lief mit **7/7** Fällen. Für Qwen3 0.6B sind die beiden ursprünglichen Pilotfälle im Replay grün. Bei Qwen3 1.7B endet R1 regulär ohne erwarteten Call und nennt den falschen Marker; C1 hat gültigen Tool-Vorschlag, bestätigte Hostentscheidung und korrekten Store, aber eine widersprüchliche Aussage zur Freigabe. Das ist eine Neubewertung archivierter Läufe mit neuen Regeln, **keine** neue Modellmessung oder Rangliste. Die übernommenen Host-/Store-Beobachtungen werden dabei nicht neu erhoben.
+
+**Grenze:** Ein Volltextabgleich ist ein konservatives Laborinstrument, kein semantischer Wahrheitsprüfer. Für unbekannte Antworten feste Fachrubrik am tatsächlichen Host-Ergebnis anwenden und die Zahl der manuellen Entscheidungen separat berichten; v1 nicht nach Sichtung der Ergebnisse stillschweigend ändern. Kritische Status in Anwendungen deterministisch rendern. Nächster Schritt: den Pilot-Treiber für R2/C2/C3 samt unabhängigem Host-Fixture und Replay der Freigabe ergänzen, diese gezielt prüfen und erst danach die zehn Wiederholungen starten. Keine dieser Messungen wurde bei diesem Offline-Schritt ausgeführt.
+
+Reproduktion (kein Ollama nötig):
+
+```sh
+cd beispiele/tool-vertrag-net
+python3 -m unittest -v test_ollama_eval_orakel.py
+python3 ollama_eval_orakel.py ollama-eval-manifest.json ollama-eval-pilot-result.json
+```
+
+Quellen: [Ollama Chat API, Antwortende](https://docs.ollama.com/api/chat), [Handbuch Kap. 11.5 zur Evaluation](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md) als methodische Referenz.
