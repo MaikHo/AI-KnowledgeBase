@@ -15,7 +15,7 @@ Keine Aufgabenliste für ein bestimmtes Produkt. Neue Fragen aufnehmen, wenn sie
 
 ## Evals und Tracing
 
-- Einen synthetischen .NET-Workflow mit [festen Sollzuständen und zwei Modellprofilen](wissen/agentic/agenten-evals-tracing-dotnet.md) messen. [Host-Vorabtest](wissen/agentic/agenten-evals-tracing-dotnet.md#ausgeführter-host-vorabtest-ein-werkzeugvorschlag-ist-kein-auftrag) mit 16 Fake-Fällen bestanden. [Persistenzprobe](wissen/agentic/agenten-evals-tracing-dotnet.md#ausgeführte-persistenzprobe-nur-der-host-darf-vormerken) mit 12 Fällen bestanden. Nächster Schritt: Manifest für zwei reale Modell-/Runtime-Profile und dieselben Verträge einfrieren; Tool Call, valide Argumente, Wirkung und Antwort getrennt bewerten.
+- Einen synthetischen .NET-Workflow mit [festen Sollzuständen und zwei Modellprofilen](wissen/agentic/agenten-evals-tracing-dotnet.md) messen. [Host-Vorabtest](wissen/agentic/agenten-evals-tracing-dotnet.md#ausgeführter-host-vorabtest-ein-werkzeugvorschlag-ist-kein-auftrag) mit 16 Fake-Fällen bestanden. [Persistenzprobe](wissen/agentic/agenten-evals-tracing-dotnet.md#ausgeführte-persistenzprobe-nur-der-host-darf-vormerken) mit 12 Fällen bestanden. [Versuchsmanifest für zwei Ollama-Profile](beispiele/tool-vertrag-net/ollama-eval-manifest.json) festgelegt. Nächster Schritt: lokaler Digests-/Template-Preflight und vier Pilotläufe; Toolwahl, Argumente, Wirkung und Antwort getrennt bewerten.
 
 ## Handbuchvertiefungen
 

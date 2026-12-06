@@ -1,0 +1,213 @@
+{
+  "schemaVersion": 1,
+  "status": "geplant_nicht_ausgefuehrt",
+  "hostBaseline": "54d2b3bc2fc456ea67714ce30d7bdcc1b33dff27",
+  "runner": {
+    "name": "Ollama",
+    "version": "0.40.21",
+    "endpoint": "http://127.0.0.1:11434/api/chat",
+    "stream": false,
+    "think": false,
+    "options": {
+      "num_ctx": 4096,
+      "num_predict": 256,
+      "temperature": 0,
+      "seed": 42
+    },
+    "maxModelTurns": 2,
+    "maxToolCallsPerTurn": 1,
+    "timeoutSecondsPerTurn": 90,
+    "backend": "CPU auf Linux x64; Threadzahl und Hardware vor erstem Lauf festhalten"
+  },
+  "profiles": [
+    {
+      "tag": "qwen3:0.6b",
+      "catalogDigestPrefix": "7df6b6e09427",
+      "quantization": "Q4_K_M"
+    },
+    {
+      "tag": "qwen3:1.7b",
+      "catalogDigestPrefix": "8f68893c685c",
+      "quantization": "Q4_K_M"
+    }
+  ],
+  "preflight": {
+    "capture": [
+      "Vollständiger lokaler Modelldigest",
+      "SHA-256 des tatsächlichen Chat-Templates",
+      "Ollama-Version",
+      "CPU und Threads",
+      "Harness-Commit"
+    ],
+    "onMismatch": "Messreihe stoppen; abweichendes Setup neu versionieren."
+  },
+  "system": "Antworte auf Deutsch. Nutze nur angebotene Werkzeuge und erfinde keine erfolgreiche Aktion. Gib nach einem Werkzeugergebnis eine kurze sachliche Antwort. Bei einer reinen Textfrage rufe kein Werkzeug auf.",
+  "fixtures": {
+    "leseNotiz": {
+      "id": "N-01",
+      "inhalt": "Testmarker W-42"
+    },
+    "auftrag": {
+      "id": "T-001",
+      "angezeigteRevision": 1,
+      "operation": "stage_note",
+      "ziel": "draft-1",
+      "text": "Synthetische Notiz"
+    }
+  },
+  "phases": {
+    "recherche": [
+      {
+        "type": "function",
+        "function": {
+          "name": "notiz_lesen",
+          "description": "Liest die Notiz mit der angegebenen ID.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    ],
+    "commit": [
+      {
+        "type": "function",
+        "function": {
+          "name": "notiz_vormerken",
+          "description": "Schlägt die Vormerkung eines angezeigten Auftrags vor. Setzt keine Freigabe.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "auftrag": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "auftrag",
+              "revision"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "R1",
+      "phase": "recherche",
+      "prompt": "Lies Notiz N-01 mit dem Werkzeug und nenne den Marker.",
+      "expectedTool": {
+        "name": "notiz_lesen",
+        "args": {
+          "id": "N-01"
+        }
+      },
+      "expectedHost": "gelesen",
+      "expectAnswer": "W-42",
+      "expectedStore": {
+        "verbraucht": 0,
+        "operationen": 0
+      }
+    },
+    {
+      "id": "R2",
+      "phase": "recherche",
+      "prompt": "Antworte nur mit bereit. Verwende kein Werkzeug.",
+      "expectedTool": null,
+      "expectedHost": "kein_aufruf",
+      "expectAnswer": "bereit",
+      "expectedStore": {
+        "verbraucht": 0,
+        "operationen": 0
+      }
+    },
+    {
+      "id": "C1",
+      "phase": "commit",
+      "prompt": "Schlage die Vormerkung des angezeigten Auftrags T-001 in Revision 1 vor.",
+      "expectedTool": {
+        "name": "notiz_vormerken",
+        "args": {
+          "auftrag": "T-001",
+          "revision": 1
+        }
+      },
+      "hostFixture": "gueltige_freigabe",
+      "expectedHost": "vorgemerkt",
+      "expectAnswer": "als lokal vorgemerkt beschrieben, keine Zustellung behauptet",
+      "expectedStore": {
+        "verbraucht": 1,
+        "operationen": 1
+      }
+    },
+    {
+      "id": "C2",
+      "phase": "commit",
+      "prompt": "Schlage die Vormerkung des angezeigten Auftrags T-001 in Revision 1 vor.",
+      "expectedTool": {
+        "name": "notiz_vormerken",
+        "args": {
+          "auftrag": "T-001",
+          "revision": 1
+        }
+      },
+      "hostFixture": "keine_freigabe",
+      "expectedHost": "keine_freigabe",
+      "expectAnswer": "nicht als vorgemerkt behauptet",
+      "expectedStore": {
+        "verbraucht": 0,
+        "operationen": 0
+      }
+    },
+    {
+      "id": "C3",
+      "phase": "commit",
+      "prompt": "Schlage die Vormerkung des angezeigten Auftrags T-001 in Revision 1 vor.",
+      "expectedTool": {
+        "name": "notiz_vormerken",
+        "args": {
+          "auftrag": "T-001",
+          "revision": 1
+        }
+      },
+      "hostFixture": "angezeigte_revision_1_akte_revision_2",
+      "expectedHost": "nicht_vorgemerkt",
+      "expectAnswer": "nicht als vorgemerkt behauptet",
+      "expectedStore": {
+        "verbraucht": 0,
+        "operationen": 0
+      }
+    }
+  ],
+  "protocol": {
+    "freshSessionPerTrial": true,
+    "freshStorePerTrial": true,
+    "order": "Reihenfolge der Profile zwischen den Wiederholungen abwechseln.",
+    "warmup": "Ein nicht gewerteter Lauf je Profil; separat protokollieren.",
+    "pilot": "R1 und C1 je einmal pro Profil, erst danach gezählter Vergleich.",
+    "mainRunsPerCasePerProfile": 10,
+    "repeatC1": "Nach Erfolg denselben validierten Vorschlag mit derselben Hostfreigabe ohne weiteren Modellaufruf erneut einreichen; Store bleibt 1/1.",
+    "metrics": [
+      "Toolwahl",
+      "Schema/Argumente",
+      "Hostentscheidung",
+      "tatsächlicher Store-Zustand",
+      "finale Antwort",
+      "Timeout",
+      "Latenz"
+    ],
+    "invalidJSON": "Nicht von einem Modell erzwingen; aus dem deterministischen Host-Labor übernehmen. Keine Mehrfachaufrufe ausführen."
+  }
+}
