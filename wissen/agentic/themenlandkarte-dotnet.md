@@ -38,6 +38,8 @@ Die Abnahmen in der rechten Spalte sind Vorschläge. Ausgeführte Versuche stehe
 
 **Bezug zum Handbuch:** [Kap. 2.6 Provider und APIs](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/06_Provider_und_APIs.md), [Kap. 7.6 Checkpoints](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) und [Kap. 8.4 Vektordatenbanken](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/08_Memory_RAG_und_Domain_Knowledge/04_Vektordatenbanken.md) behandeln die Schichten im Detail. Die Praxisnotizen trennen ausdrücklich belegte Befunde von Lern- und Testvorschlägen.
 
+Für lange Projekte: [Ereignisgesteuerte Agenten und fortsetzbare Aufgaben](ereignisgesteuerte-agenten-fortsetzbare-aufgaben.md) trennt Chat, Kontext, Projektakte, Task-State und Inferenzkapazität.
+
 ## Primärquellen
 
 - [Microsoft.Extensions.AI](https://learn.microsoft.com/en-us/dotnet/ai/ai-extensions) und [Agent Framework: Observability](https://learn.microsoft.com/en-us/agent-framework/agents/observability/).
