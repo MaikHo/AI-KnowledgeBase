@@ -1,0 +1,96 @@
+name: Wissensplattform (GitHub Pages)
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: knowledgebase-pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Site bauen und prüfen
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Exakten Stand auschecken
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Node.js einrichten
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24.23.0'
+          package-manager-cache: false
+      - name: Python einrichten
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.16'
+      - name: Bildwerkzeug installieren
+        run: python -m pip install --only-binary=:all: --require-hashes -r site/requirements.txt
+      - name: Abhängigkeiten installieren
+        working-directory: site
+        run: npm ci
+      - name: Unit-Tests ausführen
+        working-directory: site
+        run: npm test
+      - name: Statische Website bauen
+        working-directory: site
+        run: npm run build
+      - name: Gebaute Dateien prüfen
+        working-directory: site
+        run: npm run check
+      - name: Geprüftes Pages-Artefakt hochladen
+        if: >-
+          github.repository == 'MaikHo/AI-KnowledgeBase' &&
+          github.ref == 'refs/heads/main' &&
+          github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site/dist
+
+  deploy:
+    name: Geprüftes Artefakt veröffentlichen
+    if: >-
+      github.repository == 'MaikHo/AI-KnowledgeBase' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Aktuellen Stand von main prüfen
+        id: freshness
+        env:
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          current="$(git ls-remote --exit-code "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f 1)"
+          if [[ "$current" != "$GITHUB_SHA" ]]; then
+            echo "::notice::Nicht veröffentlicht: main ist inzwischen weiter."
+            echo 'publish=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'publish=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: GitHub Pages veröffentlichen
+        id: deployment
+        if: steps.freshness.outputs.publish == 'true'
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
