@@ -30,3 +30,16 @@ Synthetisches C#-Repo mit `QuoteRules.CalculateFee(int seats)`, definierter Able
 **Manuelle Baseline ausgeführt:** In einem dritten, reinen Git-Klon fand `rg` die exakte Signatur `CalculateFee`, Eingabekontrolle und den konstanten Faktor im Quellcode. Nach dem Commit der Umbenennung fand es `CalculateSeatCharge`, keine alte Signatur und dieselbe Regel. Git meldete nur die geplante Änderung in der C#-Quelldatei; der manuelle ADR-Hash war vorher und nachher identisch. Für dieses kleine Repo reicht das zum Nachweis aus. Der redaktionelle Reviewaufwand wurde nicht in Personenminuten gemessen; ohne erzeugte Fachseite gibt es keinen fairen Leistungs- oder Qualitätsvergleich.
 
 **Votum:** Kein Rollout auf bestehende Dokumentations- oder Coding-Repositories. Als nächstes nur mit einem verifiziert tool-call-fähigen lokalen Provider und ausreichend Laufbudget oder mit einer klar getrennten deterministischen Adapterprobe nachprüfen. Die Adapterprobe könnte Claim-Validierung und No-op-Verhalten isolieren, wäre aber kein Modellnachweis. Ein erfolgreicher Init ist Vorbedingung für die Prüfung nach der tatsächlichen Umbenennung. [#9](https://github.com/MaikHo/AI-KnowledgeBase/issues/9) bleibt dafür offen.
+
+## Kontrollprobe ohne Modell: Wann wird ein Update übersprungen?
+
+**Eigener separater Test, 06.12.2026:** Auf Linux x64 mit Node.js 24.22.3 habe ich vier `node:test`-Fälle direkt gegen `getUpdateNoopStatus` und `writeLastUpdateMetadata` aus dem veröffentlichten OpenWiki-Paket 0.9.0 ausgeführt. Pro Fall ein neues synthetisches Git-Repository mit C#-Quelle, manuellem ADR und von Hand gesetzter Wiki-Seite samt künstlichem Checkpoint. Der Prozess lief mit leerer Umgebung bis auf lokale Laufzeitpfade, eigenem Home und nur der Loopback-Schnittstelle im Netznamespace; kein Modell und kein Serverprozess. **4/4 bestanden.** Vergleichbare upstream Fixtures stehen in [update-noop.test.ts](https://github.com/langchain-ai/openwiki/blob/b7027e3299c666e426cf218b3412a05767f702b6/test/agent/update-noop.test.ts#L56-L213).
+
+| Änderung seit dem künstlichen Checkpoint | Beobachtung |
+|---|---|
+| Keine; Anfrage `en-GB` statt vorher `en` | `shouldSkip: true`, Wiki und ADR bytegleich. |
+| Commit benennt das C#-Symbol um | `shouldSkip: false`, Grund `git head changed`; die alte Aussage bleibt ohne eigentliche Aktualisierung in der Wiki-Fixture. |
+| Keine Quelländerung; Ausgabe explizit auf `de` umgestellt | `shouldSkip: false`, Grund `output language changed`. |
+| Nur Laufmetadaten über die Paketfunktion von Init auf Update fortgeschrieben | Checkpoint-SHA gleich, Metadaten geändert, fachliches Markdown bytegleich. |
+
+**Ableitung:** Änderungsdetektion, Aktualisierung fachlicher Aussagen und Änderung von Betriebsmetadaten sind drei verschiedene Prüfpunkte. Wer „kein unnötiger Diff“ abnimmt, sollte Markdown und Claim-Sidecars gesondert vergleichen und erwartete Metadatenänderungen nicht als neuen Inhalt zählen. Die Probe erklärt die Vorentscheidung; sie ist weder ein CLI- oder Modellnachweis noch ein Nachweis, dass eine aktualisierte Fachseite den alten Symbolbezug entfernt. Genau dieser Ende-zu-Ende-Nachweis bleibt offen.
