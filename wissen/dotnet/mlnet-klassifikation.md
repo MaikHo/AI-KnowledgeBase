@@ -1,7 +1,7 @@
 ---
 title: "Machine Learning in C#: Ein Klassifikator mit ML.NET"
 kind: guide
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [dotnet, csharp, machine-learning, mlnet, classification, evaluation]
 ---
 
@@ -147,6 +147,34 @@ cd beispiele/mlnet-klassifikation
 dotnet restore --locked-mode
 dotnet build -c Release --no-restore -warnaserror
 dotnet run -c Release --no-build -- zeit-split
+```
+
+## Folgeversuch: Zukunft für bekannte Gruppen ist kein Kaltstart
+
+**Frage:** Soll das Modell für die nächste Woche bei bereits bekannten Gruppen funktionieren oder auch für eine Gruppe, deren Ergebnisse es nie gesehen hat? Diese zwei Fragen brauchen getrennte Testkohorten. Ein Zeit-Split beantwortet nicht automatisch beide. Ein Gruppen-Split allein verhindert dagegen nicht, dass die Trainingsdaten aus einer späteren Phase stammen.
+
+**Synthetische Fixture:** Vier Gruppen A bis D, 60 Tage, eine Entscheidung je Gruppe und Tag. A und C haben absichtlich immer das positive, B und D das negative Label. Die Labels werden erst zwei Tage und eine Stunde nach der Entscheidung sichtbar. Stichtag ist **2026-02-10 12:00 UTC**. Trainiert wird die einfache Lookup-Regel nur auf vor dem Stichtag bekannten Labels der Gruppen A/B: 76 Fälle. Von den 160 zeitlich früheren Fällen sind acht Labels zum Fitzeitpunkt noch nicht bekannt, davon vier für A/B. Historische C/D-Zeilen sind in der Offline-Fixture vorhanden, werden aber für die Kaltstart-Simulation vollständig aus dem Training ausgeschlossen. Beide Holdouts enthalten je 40 spätere Fälle und 20 positive Labels. Die Frühsignal-Regel verwendet ein zum Entscheidungszeitpunkt bekanntes, synthetisches Signal ohne Gruppen-ID. Unbekannte IDs führen beim Lookup zu keiner Warnung.
+
+| Zukunftskohorte und Regel | Treffer | Fehlalarme | Übersehen | Richtig negativ |
+|---|---:|---:|---:|---:|
+| A/B, bekannte Gruppen: Lookup | 20 | 0 | 0 | 20 |
+| C/D, echter Holdout neuer Gruppen: Lookup | 0 | 0 | 20 | 20 |
+| Dieselben C/D, aber C/D-Historie im Training: Lookup | 20 | 0 | 0 | 20 |
+| C/D, echter Holdout: Frühsignal | 10 | 10 | 10 | 10 |
+
+**Einordnung:** Die dritte Zeile ist zulässig für *bekannte* Gruppen und ein falscher Nachweis für Kaltstart. Die letzte Zeile ist nicht „das bessere Modell“: Sie findet zehn statt null Störungen, kostet aber zehn Fehlalarme bei derselben Accuracy von 50 %. Welche Regel passt, hängt vom fachlichen Fehlerpreis ab. Die statischen Labels sind eine bewusst einfache Fixture, keine Aussage über Produktionsdaten, ML.NET-Trainer oder zeitlichen Drift.
+
+**Praxis:** Zuerst Einsatzpopulation definieren, dann Gruppe, Zeit und die Verfügbarkeit des Labels am Fitstichtag getrennt prüfen. Ein notwendiger Gap hängt vom Labelhorizont und der Datenverzögerung ab. Merkmale zusätzlich as-of zur jeweils einzelnen Entscheidung rekonstruieren, wie im vorigen Versuch. Bei mehreren Zeitfenstern Regeln, Features und Schwellen nicht anhand der finalen Holdouts auswählen; Baselines auf denselben Fällen vergleichen. [GroupKFold](https://scikit-learn.org/1.9/modules/generated/sklearn.model_selection.GroupKFold.html) dokumentiert Gruppentrennung, [TimeSeriesSplit](https://scikit-learn.org/1.9/modules/generated/sklearn.model_selection.TimeSeriesSplit.html) Reihenfolge und Gap; beide sind hier nur methodische Referenzen. [Handbuch 11.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md) empfiehlt gepaarte Vergleiche und getrennte Testdaten. Die Quellcodeprobe verwendet C#/.NET, kein Python und kein ML-Training.
+
+**Ausführung am 07.12.2026:** Linux x64, .NET SDK 10.0.404. Locked Restore, Release-Build mit Warnungen als Fehler, zwei unabhängige Starts mit bytegleichen Ergebnissen. Beide bisherigen Split-Commands erneut ausgeführt. Lokale Mutation ließ die reservierten Gruppen in das Training; der Kohorten-/Zeit-Vertrag ging erwartungsgemäß rot. Nach Wiederherstellung erneuter Build und bytegleiche Ausgabe. Keine macOS-/Windows-Ausführung.
+
+[Quellcode](../../beispiele/mlnet-klassifikation/GruppenZeitSplit.cs):
+
+```sh
+cd beispiele/mlnet-klassifikation
+dotnet restore --locked-mode
+dotnet build -c Release --no-restore -warnaserror
+dotnet run -c Release --no-build -- gruppen-zeit-split
 ```
 
 ## Primärquellen
