@@ -124,6 +124,31 @@ Bei Gruppentrennung lagen alle 120 positiven Testfälle daneben, weil der Lookup
 - **Primärquellen:** [ML.NET TrainTestSplit](https://learn.microsoft.com/en-us/dotnet/api/microsoft.ml.dataoperationscatalog.traintestsplit), [Implementierung v5.0.0](https://github.com/dotnet/machinelearning/blob/v5.0.0/src/Microsoft.ML.Data/DataLoadSave/DataOperationsCatalog.cs).
 - **Handbuchbezug:** [Kapitel 11.5 Evaluation](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md) trennt Entwicklungs- und Abnahmedaten. Analoger Prüfpunkt für Agent-Evals: Varianten derselben Aufgabe oder desselben Repositories nicht als unabhängige Holdout-Fälle zählen.
 
+## Folgeversuch: Zeit-Split ist noch kein Schutz vor spät verfügbaren Daten
+
+**Frage:** Reicht ein chronologischer Holdout, wenn Daten nachträglich mit einer älteren Ereigniszeit eingetragen werden? Nein. Entscheidend ist auch, wann genau dieser Merkmalswert tatsächlich abrufbar war.
+
+**Versuch:** 60 künstliche Tagesfälle mit fester Entscheidung um 12:00 UTC; die letzten 20 liegen ab **2026-02-10 12:00 UTC** im Holdout. Ein frühes Signal ist wirklich bekannt. Eine spätere Korrektur trägt eine Ereigniszeit fünf Minuten vor der Entscheidung, wird aber erst 70 Minuten danach verfügbar und enthält das synthetische Ergebnis. Verglichen wird jeweils die jüngste zulässige Version desselben Signals. Keine Anpassung einer Schwelle an den Holdout, kein ML-Training und keine externen Daten.
+
+| Regel auf denselben 20 Testfällen | Treffer | Fehlalarme | Übersehen | Richtig negativ |
+|---|---:|---:|---:|---:|
+| Nie warnen | 0 | 0 | 5 | 15 |
+| Nur nach Ereigniszeit filtern | 5 | 0 | 0 | 15 |
+| Ereigniszeit **und** tatsächliche Verfügbarkeit filtern | 3 | 2 | 2 | 13 |
+
+**Gemessen am 06.12.2026:** Linux x64, .NET SDK 10.0.404; Locked Restore und Release-Build mit Warnungen als Fehler bestanden, zwei frische Aufrufe bytegleich. Die 100 % Accuracy der mittleren Regel sind konstruiertes **Leakage**: Sie liest einen Wert, den die Software damals noch nicht hätte kennen können. Der Zeit-Split ist in beiden Zeilen derselbe; nur der Join ändert sich.
+
+**Praxis:** Merkmale versionsgebunden nach Ereignis- und Verfügbarkeitszeit rekonstruieren. Bei Backfills und Korrekturen die alte sichtbare Version aufbewahren. Gleiche Zeitstempel im realen Datenmodell deterministisch mit einer Version oder Sequenz auflösen; in dieser Fixture gibt es keine Gleichstände. Fehlende Werte und kalte Starts separat zählen. Für historisch nicht rekonstruierbare Merkmale lieber auf eine saubere Baseline verzichten, als einen scheinbar perfekten Test zu melden. Das Beispiel prüft Auswahl und Zählung, nicht die Qualität realer Prognosen. [Microsoft: Point-in-time Join und Quellenverzögerung](https://learn.microsoft.com/en-us/azure/machine-learning/offline-retrieval-point-in-time-join-concepts).
+
+[Quellcode](../../beispiele/mlnet-klassifikation/ZeitSplit.cs):
+
+```sh
+cd beispiele/mlnet-klassifikation
+dotnet restore --locked-mode
+dotnet build -c Release --no-restore -warnaserror
+dotnet run -c Release --no-build -- zeit-split
+```
+
 ## Primärquellen
 
 - [Microsoft Learn: Trainieren und auswerten](https://learn.microsoft.com/en-us/dotnet/machine-learning/how-to-guides/train-machine-learning-model-ml-net), [binäre Metriken](https://learn.microsoft.com/en-us/dotnet/machine-learning/resources/metrics) und [Modell speichern und laden](https://learn.microsoft.com/en-us/dotnet/machine-learning/how-to-guides/save-load-machine-learning-models-ml-net).
