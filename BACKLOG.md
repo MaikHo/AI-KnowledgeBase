@@ -15,7 +15,7 @@ Keine Aufgabenliste für ein bestimmtes Produkt. Neue Fragen aufnehmen, wenn sie
 
 ## Evals und Tracing
 
-- Einen synthetischen .NET-Workflow mit [festen Sollzuständen und zwei Modellprofilen](wissen/agentic/agenten-evals-tracing-dotnet.md) messen. Erst Fake-Adapter und Host-Invarianten prüfen, dann reale Modellläufe. Werkzeugwahl, Argumente, Policy und persistierten Endzustand getrennt erfassen.
+- Einen synthetischen .NET-Workflow mit [festen Sollzuständen und zwei Modellprofilen](wissen/agentic/agenten-evals-tracing-dotnet.md) messen. [Host-Vorabtest](wissen/agentic/agenten-evals-tracing-dotnet.md#ausgeführter-host-vorabtest-ein-werkzeugvorschlag-ist-kein-auftrag) mit 16 Fake-Fällen bestanden. Nächster Schritt: Freigabe an den persistenten Store anschließen und Wiederholung/Revision über den gespeicherten Zustand prüfen, erst danach reale Modellläufe.
 
 ## Handbuchvertiefungen
 

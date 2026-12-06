@@ -1,13 +1,13 @@
 ---
 title: "Evals und Tracing für einen kleinen .NET-Agenten"
 kind: guide
-updated: 2026-12-05
+updated: 2026-12-06
 tags: [dotnet, evaluation, tracing, tool-calling, tests, agentic]
 ---
 
 # Evals und Tracing für einen kleinen .NET-Agenten
 
-**Status:** Versuchsplan, noch kein Vergleichslauf und kein Ranking. [Frühere echte Modellversuche](tool-calling-kleine-modelle.md) zeigen bereits, warum ein beobachteter Tool Call nicht mit einem korrekten, persistierten Ergebnis gleichzusetzen ist. Dieser Plan macht die Unterschiede für einen Zweimodellvergleich messbar.
+**Status:** Der deterministische Host-Vorabtest ist ausgeführt. Kombinierte Persistenzfälle und echte Modellprofile bleiben geplant; kein Ranking. [Frühere echte Modellversuche](tool-calling-kleine-modelle.md) zeigen bereits, warum ein beobachteter Tool Call nicht mit einem korrekten, persistierten Ergebnis gleichzusetzen ist. Dieser Plan macht die Unterschiede für einen Zweimodellvergleich messbar.
 
 ## Ein kleiner Workflow mit beobachtbarem Soll
 
@@ -45,10 +45,31 @@ Mit `System.Diagnostics.ActivitySource` im .NET-Host je Versuch einen Root-Span 
 | Trace-/Run-ID zur Korrelation im Trace und Testbericht. | Trace-/Run-ID als Metriklabel: Jede Ausführung würde die Kardinalität erhöhen. |
 | Nachweis „autorisiert“, „abgelehnt“ oder „Commit bestätigt“ aus dem Host. | Ein vom Modell formulierter Erfolg als beweiskräftiges Betriebsereignis. |
 
-**Nächster Liefergegenstand:** Ein öffentlicher, rein synthetischer Testdatensatz und eine kleine .NET-Testsuite mit Fake-Adapter; danach erst die zwei Modellprofile ausführen. Bis dahin steht in Ergebnissen „geplant“ statt „bestanden“.
+## Ausgeführter Host-Vorabtest: ein Werkzeugvorschlag ist kein Auftrag
+
+Das [C#-Labor](../../beispiele/tool-vertrag-net/Program.cs) ersetzt das Modell durch einen deterministischen Adapter. Der Host akzeptiert in der Recherchephase nur `notiz_lesen`, in der Commit-Phase nur `marker_setzen`. Die Tests prüfen gegen die **serverseitige** Positivliste, auch wenn der Fake einen dort nicht angebotenen Vorschlag erzeugt. Isolation durch eines dieser beiden Modellprofile wurde noch nicht gemessen.
+
+**Fakten und Versuchsbedingungen:** Linux x64, .NET SDK 10.0.404, Release-Build mit Warnungen als Fehler: 0 Warnungen, 0 Fehler. Keine externen Pakete, kein Modell, kein Netzwerkzugriff im Testprogramm. Rein synthetische Eingaben, frischer Recording-Adapter je Fall; zwei getrennte Programmstarts mit identischer Konsolenausgabe. Pro Fall wurden die Entscheidung, die gezählten Zielaufrufe und das beobachtete Trace-Ereignis unabhängig abgeglichen.
+
+| Prüfgruppe | Fälle | Beobachtung |
+|---|---:|---|
+| Werkzeugwahl und Existenz | 5 | Erlaubtes Lesen, kein Vorschlag, unbekannte Notiz, unbekanntes Werkzeug und Schreibvorschlag in Recherche. Kein Markereffekt. |
+| Parser und Eingabegrenze | 8 | Doppelte Eigenschaft, Zusatzfeld `approved`, abweichende Großschreibung, fehlende Revision, String statt Integer, Null-ID, unvollständiges Fragment und 512-Byte-Grenze. Kein Markereffekt. |
+| Autorisierung, Revision, erlaubter Effekt | 3 | Ohne Host-Freigabe bzw. bei falscher Revision null Zielaufrufe. Gültiger freigegebener Fall genau ein Zielaufruf. |
+
+**Ergebnis: 16/16 in beiden Läufen.** Für denselben Payload mit zwei `revision`-Feldern (6, danach 7) lieferte `JsonSerializerOptions.Web` die Revision 7. Mit `new JsonSerializerOptions(JsonSerializerOptions.Strict) { MaxDepth = 4 }` wurde die Eingabe abgelehnt. Die Freigabe stammt nur aus der Test-Fixture. Die Trace-Tags enthalten feste Entscheidungslabels und keine Argumente.
+
+**Einordnung:** Ein Tool-Schema hilft dem Modell, eine passende Form zu erzeugen. Die auszuführende Aktion entscheidet der Host anhand von Phase, DTO, fachlicher ID, Freigabe und frischer Revision. Das Strict-Preset ersetzt keinen JSON-Schema-Validator und keine fachliche Autorisierung. Es prüft insbesondere keine Ressourcenrechte, keinen Gültigkeitsbereich einer Freigabe und keine Seiteneffekt-Idempotenz. Die 512 Bytes begrenzen nur den bereits vorliegenden String; ein echter Streaming-Adapter muss die Summe während der Annahme der Fragmente begrenzen und erst einen vollständig abgeschlossenen Vorschlag weitergeben. Rohes JSON oder Artefakte nicht in Betriebs-Traces speichern.
+
+**Grenze und nächster Schritt:** Der Marker ist ein Zähler im Speicher, kein Dateischreib- oder Neustartnachweis. Das Labor prüft auch weder Provider-Schemas noch SSE-Assembly, parallele Aufrufe, Retry-Reihenfolge oder reale Modellgüte. Als Nächstes dieselben Fälle an den persistenten [Freigabe-Store](freigaben-einmalig-dotnet.md) anschließen und bei falscher Revision und doppelter Operations-ID den tatsächlich zurückgelesenen Zustand belegen. Erst danach zwei echte Profile vergleichen.
+
+**Reproduzieren:** `dotnet build beispiele/tool-vertrag-net/ToolVertrag.csproj -c Release -warnaserror` und `dotnet run --project beispiele/tool-vertrag-net/ToolVertrag.csproj -c Release --no-build`. Die Fixture und der Code stehen unter der Repository-Lizenz.
+
+**Handbuchbezug:** [Kap. 6.1 Function Calling](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/01_Function_Calling.md) trennt syntaktisch gültige von zulässigen Vorschlägen. [Kap. 6.6 Berechtigungen](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/06_Berechtigungen.md) erklärt, warum sich Tool-Sichtbarkeit und Ausführungsberechtigung nicht gegenseitig ersetzen. Das Labor konkretisiert diese Grenzen, ohne einen Fehler im Handbuch nachzuweisen.
 
 ## Primärquellen
 
+- [Microsoft: System.Text.Json in .NET 10, Duplicate Properties und Strict-Preset](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-10/libraries#strict-json-serialization-options).
 - [Microsoft: Distributed Tracing in .NET](https://learn.microsoft.com/en-us/dotnet/core/diagnostics/distributed-tracing-instrumentation-walkthroughs).
 - [OpenTelemetry GenAI Semantic Conventions](https://github.com/open-telemetry/semantic-conventions-genai): Referenz separat versionieren, statt die eigenen Test-Span-Namen für einen Standard zu halten.
 - [Microsoft.Extensions.AI.Evaluation](https://learn.microsoft.com/en-us/dotnet/ai/evaluation/libraries) und [Agent Framework: Observability](https://learn.microsoft.com/en-us/agent-framework/agents/observability/).
