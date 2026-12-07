@@ -140,6 +140,25 @@ Bei Budget 12 wurden **nach** der Spitze 47/48 erledigt, einer noch abgelehnt; v
 
 Quellen: [SQLite WAL: Schreibkonkurrenz](https://sqlite.org/wal.html#concurrency), [Transaktionsmodi](https://www.sqlite.org/lang_transaction.html#deferred_immediate_and_exclusive_transactions). [Handbuch Kap. 7.3: Software Factories](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/03_Software_Factories.md) liefert den organisatorischen Rahmen; die Last- und Abnahmegrenzen dieser Probe sind eine separate Vertiefung, nicht aus dem Handbuch abgeleitet.
 
+## Praxisprobe: Ein erfolgreicher Channel-Write bestätigt keinen Auftrag
+
+[System.Threading.Channels](https://learn.microsoft.com/de-de/dotnet/core/extensions/channels) bietet begrenzten In-Memory-Puffer und verschiedene Voll-Modi. Das ist Backpressure, aber kein persistenter Auftragszustand. Insbesondere darf ein `true` aus `TryWrite` nicht automatisch als Annahme der fachlichen Arbeit an den Client gehen.
+
+**Ausgeführt:** [Kleines .NET-10-Beispiel](../../beispiele/channel-auftragsvertrag/ChannelContract.cs) auf Linux x64 mit SDK 10.0.404, ohne Zusatzpakete. `dotnet run --file beispiele/channel-auftragsvertrag/ChannelContract.cs` aus dem Repository. Kapazität zwei, A und B liegen bereits in der Queue, C wird per `TryWrite` angeboten. Kein paralleler Leser; danach den Channel vollständig leeren und den tatsächlichen Drop-Callback getrennt beobachten.
+
+| Voll-Modus | `TryWrite(C)` | Geliefert | Drop-Callback |
+| --- | --- | --- | --- |
+| `Wait` | `false` | A, B | keiner |
+| `DropNewest` | `true` | A, C | B |
+| `DropOldest` | `true` | B, C | A |
+| `DropWrite` | `true` | A, B | **C** |
+
+Zwei vollständige Läufe lieferten identische Ausgabe, jeweils **6/6 Sollfälle**. Die beiden weiteren Fälle: `WriteAsync` im Wait-Modus blieb offen, bis der Leser Platz machte; eine neu erzeugte Queue hatte den alten Weckhinweis nicht und wurde aus einer getrennten synthetischen Liste offener Aufträge neu befüllt. Das simuliert einen flüchtigen Neustart mit **In-Memory-Fixture**, keinen Prozesscrash oder betrieblichen Wiederanlauf. Negativkontrolle: Mit der falschen Annahme `DropWrite → false` brach der Test am beobachteten `true` ab.
+
+**Entwurfsfolge:** Wenn Arbeit nach einer Annahme weiterbestehen muss, zuerst den autoritativen Auftrag mit stabiler ID erfassen; dann kann ein bounded Channel optional den Worker wecken. Ein fehlender oder verworfener Weckhinweis darf keinen bestätigten Auftrag kosten. Der Worker findet offene Aufgaben beim Start sowie per begrenztem Abgleich wieder und prüft vor der Ausführung Claim, gültigen Stand und Zielquittung. Ist die Aufnahme selbst begrenzt, ausdrücklich `nicht angenommen` oder einen bereits persistierten Wartezustand melden; den Drop-Callback für Telemetrie verwenden, nicht als einziges Log. Keine Annahme über Fairness, realen Durchsatz oder Exactly-once: dafür getrennte Orakel und tatsächliche Persistenz-/Prozessproben.
+
+[Handbuch Kap. 7.6: Checkpoints und idempotente Wiederaufnahme](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) behandelt die getrennte Auftragsakte und das Crashfenster am Ziel. Die Channel-Probe ergänzt die Grenze davor: Eine erfolgreiche lokale Signalisierung ist keine dauerhafte Auftragsannahme.
+
 ## Quellenprobe: Der nächste Termin ist keine Quittung für diesen Lauf
 
 Am 07.12.2026 im **Quellcode**, nicht als Ausfalltest, geprüft: Open WebUI [v0.13.3](https://github.com/open-webui/open-webui/blob/v0.13.3/backend/open_webui/models/automations.py#L297-L348) und [v0.13.5](https://github.com/open-webui/open-webui/blob/v0.13.5/backend/open_webui/models/automations.py#L418-L469). `claim_due` aktualisiert `last_run_at` und `next_run_at` und committet. Erst danach legt der [Scheduler v0.13.5](https://github.com/open-webui/open-webui/blob/v0.13.5/backend/open_webui/utils/automations.py#L118-L134) die asynchrone Ausführung an; die [Ausführung](https://github.com/open-webui/open-webui/blob/v0.13.5/backend/open_webui/utils/automations.py#L400-L445) prüft den aktuellen Besitzer erst später. `last_run_at` belegt an dieser Stelle den Claim, nicht Start, Ende oder fachliche Wirkung.
