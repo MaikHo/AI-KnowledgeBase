@@ -1,0 +1,190 @@
+[
+  {
+    "python": "3.12.16",
+    "sqlite": "3.53.1",
+    "service_ms": 20,
+    "cases": [
+      {
+        "workers": 1,
+        "cap_pending_plus_running": null,
+        "max_pending_plus_running_at_admission": 129,
+        "producer_p95_lag_ms": 0.1,
+        "phases": {
+          "vor": {
+            "offered": 48,
+            "completed": 48,
+            "rejected": 0,
+            "p95_due_to_claim_attempt_ms": 188.7,
+            "p95_due_to_finish_attempt_ms": 208.8
+          },
+          "spitze": {
+            "offered": 120,
+            "completed": 120,
+            "rejected": 0,
+            "p95_due_to_claim_attempt_ms": 2261.5,
+            "p95_due_to_finish_attempt_ms": 2281.6
+          },
+          "nach": {
+            "offered": 48,
+            "completed": 48,
+            "rejected": 0,
+            "p95_due_to_claim_attempt_ms": 2579.2,
+            "p95_due_to_finish_attempt_ms": 2599.3
+          }
+        }
+      },
+      {
+        "workers": 4,
+        "cap_pending_plus_running": null,
+        "max_pending_plus_running_at_admission": 77,
+        "producer_p95_lag_ms": 0.1,
+        "phases": {
+          "vor": {
+            "offered": 48,
+            "completed": 48,
+            "rejected": 0,
+            "p95_due_to_claim_attempt_ms": 0.7,
+            "p95_due_to_finish_attempt_ms": 20.8
+          },
+          "spitze": {
+            "offered": 120,
+            "completed": 120,
+            "rejected": 0,
+            "p95_due_to_claim_attempt_ms": 341.5,
+            "p95_due_to_finish_attempt_ms": 361.6
+          },
+          "nach": {
+            "offered": 48,
+            "completed": 48,
+            "rejected": 0,
+            "p95_due_to_claim_attempt_ms": 337.9,
+            "p95_due_to_finish_attempt_ms": 358.1
+          }
+        }
+      },
+      {
+        "workers": 4,
+        "cap_pending_plus_running": 12,
+        "max_pending_plus_running_at_admission": 12,
+        "producer_p95_lag_ms": 0.1,
+        "phases": {
+          "vor": {
+            "offered": 48,
+            "completed": 48,
+            "rejected": 0,
+            "p95_due_to_claim_attempt_ms": 1,
+            "p95_due_to_finish_attempt_ms": 21.1
+          },
+          "spitze": {
+            "offered": 120,
+            "completed": 56,
+            "rejected": 64,
+            "p95_due_to_claim_attempt_ms": 40.3,
+            "p95_due_to_finish_attempt_ms": 60.4
+          },
+          "nach": {
+            "offered": 48,
+            "completed": 47,
+            "rejected": 1,
+            "p95_due_to_claim_attempt_ms": 0.9,
+            "p95_due_to_finish_attempt_ms": 21.1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "python": "3.12.16",
+    "sqlite": "3.53.1",
+    "service_ms": 20,
+    "cases": [
+      {
+        "workers": 1,
+        "cap_pending_plus_running": null,
+        "max_pending_plus_running_at_admission": 129,
+        "producer_p95_lag_ms": 0.1,
+        "phases": {
+          "vor": {
+            "offered": 48,
+            "completed": 48,
+            "rejected": 0,
+            "p95_due_to_claim_attempt_ms": 189.9,
+            "p95_due_to_finish_attempt_ms": 210
+          },
+          "spitze": {
+            "offered": 120,
+            "completed": 120,
+            "rejected": 0,
+            "p95_due_to_claim_attempt_ms": 2261.3,
+            "p95_due_to_finish_attempt_ms": 2281.4
+          },
+          "nach": {
+            "offered": 48,
+            "completed": 48,
+            "rejected": 0,
+            "p95_due_to_claim_attempt_ms": 2578.1,
+            "p95_due_to_finish_attempt_ms": 2598.2
+          }
+        }
+      },
+      {
+        "workers": 4,
+        "cap_pending_plus_running": null,
+        "max_pending_plus_running_at_admission": 77,
+        "producer_p95_lag_ms": 0.1,
+        "phases": {
+          "vor": {
+            "offered": 48,
+            "completed": 48,
+            "rejected": 0,
+            "p95_due_to_claim_attempt_ms": 0.8,
+            "p95_due_to_finish_attempt_ms": 21
+          },
+          "spitze": {
+            "offered": 120,
+            "completed": 120,
+            "rejected": 0,
+            "p95_due_to_claim_attempt_ms": 342,
+            "p95_due_to_finish_attempt_ms": 362.1
+          },
+          "nach": {
+            "offered": 48,
+            "completed": 48,
+            "rejected": 0,
+            "p95_due_to_claim_attempt_ms": 337.5,
+            "p95_due_to_finish_attempt_ms": 357.7
+          }
+        }
+      },
+      {
+        "workers": 4,
+        "cap_pending_plus_running": 12,
+        "max_pending_plus_running_at_admission": 12,
+        "producer_p95_lag_ms": 0.1,
+        "phases": {
+          "vor": {
+            "offered": 48,
+            "completed": 48,
+            "rejected": 0,
+            "p95_due_to_claim_attempt_ms": 0.7,
+            "p95_due_to_finish_attempt_ms": 20.8
+          },
+          "spitze": {
+            "offered": 120,
+            "completed": 56,
+            "rejected": 64,
+            "p95_due_to_claim_attempt_ms": 40.3,
+            "p95_due_to_finish_attempt_ms": 60.5
+          },
+          "nach": {
+            "offered": 48,
+            "completed": 47,
+            "rejected": 1,
+            "p95_due_to_claim_attempt_ms": 1.9,
+            "p95_due_to_finish_attempt_ms": 22
+          }
+        }
+      }
+    ]
+  }
+]

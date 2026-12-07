@@ -122,6 +122,24 @@ p50/p95 sind jeweils Median der fünf individuellen Laufquantile, **keine Einzel
 
 **Primärquellen:** [SQLite: ein gleichzeitiger Writer und BEGIN IMMEDIATE](https://www.sqlite.org/lang_transaction.html#deferred_immediate_and_exclusive_transactions), [WAL: Parallelität und BUSY](https://www.sqlite.org/wal.html), [PRAGMA synchronous](https://www.sqlite.org/pragma.html#pragma_synchronous), [SQLite-Lizenz](https://www.sqlite.org/copyright.html). [Handbuch Kap. 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) diskutiert Persistenzaufwand und fachliche Zustandsgrenzen; der hier gemessene Durchsatz ist eine separate Frage.
 
+## Praxisprobe: Ein Admission-Limit tauscht Wartezeit gegen Ablehnungen
+
+Die vorige Batch-Probe startet mit gefüllter Queue. Hier bietet ein Producer dieselben **216 synthetischen Aufträge nach festen Fälligkeitszeiten** an, ohne auf einen vorherigen Abschluss zu warten: 48 im 16-ms-Takt, 120 im 2-ms-Takt und erneut 48 im 16-ms-Takt. Verglichen werden ein Worker ohne Limit, vier ohne Limit und vier mit einem vorab festgelegten Budget von **12 wartenden plus laufenden Aufträgen**. Ein voller Eingang lehnt explizit ab und legt keine Taskzeile an; kein Retry. Kapazitätsprüfung und INSERT liegen in derselben kurzen Schreibtransaktion. Worker simulieren 20 ms Wartearbeit nach dem Claim-Commit, nicht CPU-Arbeit oder Inferenz.
+
+**Gemessen am 07.12.2026:** [Skript](../../beispiele/wiederanlauf/worker-benchmark/queue_burst.py) und [beide Rohmessungen](../../beispiele/wiederanlauf/worker-benchmark/queue-burst-ergebnis.json), Linux x86_64/ext4, Python 3.12.16, SQLite 3.53.1, WAL und `synchronous=FULL`, frische DB je Variante. Der Producer begann seine Eingangsversuche in beiden Durchläufen mit p95 0,1 ms Abweichung gegenüber der Sollspur. p95 unten ist **Sollankunft bis Beginn des Claim-Updates**, nur für tatsächlich erledigte Aufträge (Nearest Rank); Abschlussversuch liegt separat im JSON und ist kein Commit-Zeitstempel. Spannweiten zeigen genau zwei Läufe, keine statistische Unsicherheitsschätzung.
+
+| Variante | Spitze: erledigt / abgelehnt von 120 | p95 bis Claim in der Spitze | p95 bis Claim danach | Größter offener Bestand |
+| --- | ---: | ---: | ---: | ---: |
+| 1 Worker, unbegrenzt | 120 / 0 | 2261,3–2261,5 ms | 2578,1–2579,2 ms | 129 |
+| 4 Worker, unbegrenzt | 120 / 0 | 341,5–342,0 ms | 337,5–337,9 ms | 77 |
+| 4 Worker, Budget 12 | 56 / 64 | 40,3 ms | 0,9–1,9 ms | 12 |
+
+Bei Budget 12 wurden **nach** der Spitze 47/48 erledigt, einer noch abgelehnt; vor der Spitze erledigten alle Varianten 48/48. Ein unabhängiger Readback über eine frische Verbindung verglich angebotene und angenommene IDs mit gespeicherten Abschlüssen. Entfernen der Admission-Bedingung in einer Scratch-Kopie ließ das vorab festgelegte Kapazitätsorakel `ADMISSION-CAP` fehlschlagen. Ausführen: `python3 beispiele/wiederanlauf/worker-benchmark/queue_burst.py`.
+
+**Entscheidung:** Vier Worker können Last nach der Spitze nicht sofort abbauen. Die niedrigere p95 mit Budget ist **kein kostenloser Geschwindigkeitsgewinn**: Sie gilt für die 56 angenommenen Fälle, die 64 Ablehnungen verschwinden aus dem Nenner. Für einen Orchestrator Annahmerate und p95 gemeinsam pro Klasse berichten, Überlast als eigenen Status zurückgeben und nach Bedarf eine begrenzte Retry-/Aufschubregel entwerfen. Bereits angenommene dauerhafte Arbeit niemals durch Überlast still verwerfen. Ein Count-Scan über die Tabelle ist nur die kleine Fixture; Parallelität mehrerer Producer, Fairness, anhaltende Überlast, Rückstaus vor dem Producer, produktive Speicher-/CPU-/Modelllast und echte Service-Level-Grenzen sind hier nicht geprüft.
+
+Quellen: [SQLite WAL: Schreibkonkurrenz](https://sqlite.org/wal.html#concurrency), [Transaktionsmodi](https://www.sqlite.org/lang_transaction.html#deferred_immediate_and_exclusive_transactions). [Handbuch Kap. 7.3: Software Factories](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/03_Software_Factories.md) liefert den organisatorischen Rahmen; die Last- und Abnahmegrenzen dieser Probe sind eine separate Vertiefung, nicht aus dem Handbuch abgeleitet.
+
 ## Quellen
 
 - [Microsoft Agent Framework: Überblick](https://learn.microsoft.com/agent-framework/overview/)
