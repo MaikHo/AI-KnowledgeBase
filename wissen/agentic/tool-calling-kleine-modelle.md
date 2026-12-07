@@ -1,7 +1,7 @@
 ---
 title: "Tool Calling mit kleinen lokalen Modellen: Werkzeugverträge und Fehlergrenzen"
 kind: guide
-updated: 2026-12-05
+updated: 2026-12-07
 tags: [agentic-ai, orchestration, tool-calling, json-schema, local-llm, ollama]
 ---
 
@@ -100,6 +100,16 @@ Beim isolierten Review desselben Stacks entstand eine ähnliche Trennung zwische
 ## Versionshinweis: Provider-Ziel explizit setzen
 
 [OpenCode 2.4.5](https://github.com/anomalyco/opencode/releases/tag/v2.4.5) enthält einen Fix im OpenAI-kompatiblen Provider: Fehlt die `baseURL`, schlagen jetzt auch Bild-, Embedding- und Decision-Anfragen fehl, statt an ein anderes Ziel zu gehen. Laut [Upstream-Änderung](https://github.com/anomalyco/opencode/pull/68174) setzt der Core bereits einen Endpunkt, und der gepinnte [OpenCodeBuch-Test](https://github.com/MaikHo/OpenCodeBuch/blob/31d13fc0170b21d39ed130043f6cc5055c752082/Template/examples/task-admin/test_model.py) setzt `settings.baseURL` explizit. Daraus folgt kein Hinweis auf eine Schlüsselweitergabe im beschriebenen Versuch. Für eigene Orchestratoren: Ziel vor Credential-Bindung validieren und auf allen API-Pfaden dieselbe Zielregel durchsetzen; keinen stillen Anbieter-Fallback zulassen. Der Fix ist eine Quellenprüfung, kein eigener Lauf mit 2.4.5. Die Modellbefunde bleiben an 2.4.4 gebunden.
+
+## Praxisprobe: Ein Streamfragment ist noch kein Werkzeugkandidat
+
+**Fakten.** Die native Ollama-API nutzt für Streaming NDJSON. Ein Fehlerobjekt im laufenden Stream ändert einen bereits gesendeten HTTP-Status nicht. Deshalb bedeuten weder `200 OK`, noch ein syntaktisch vollständiger Tool-Vorschlag in einem Zwischenframe, noch Verbindungsende automatisch „Turn abgeschlossen“. Das unterscheidet den Turn vom **schon ausgeführten externen Effekt**: Ein späterer Antwortabbruch sagt dort nichts über die Zielwirkung. [Ollama Streaming](https://docs.ollama.com/api/streaming) · [Ollama Fehlervertrag](https://docs.ollama.com/api/errors).
+
+**Praxischeck.** Das [C#-Labor](../../beispiele/ollama-stream-abschluss/README.md) lässt den Host bei sauberem Abschluss genau einen Vorschlag weiterreichen, in neun Fehler-/Abbruchfällen keinen. Linux x64, SDK 10.0.404, zwei bytegleiche Ausgaben mit je 10/10 Fällen. Eine absichtliche Mutation „EOF = Erfolg“ gab in zwei abbrechenden Fällen den Vorschlag frei und schlug im Test fehl. Der Test verwendet nur synthetische Streams und keine Modell- oder Tool-Ausführung. `done_reason=stop` ist die gewählte Labor-Policy, **keine** Aussage, dass jede Ollama-Version, jedes Modell und jeder Adapter denselben Abschluss meldet.
+
+**Einordnung.** Vorschläge bis zum dokumentierten providerspezifischen Abschluss puffern und begrenzen. Eine akzeptierte Antwort liefert dann nur einen **Kandidaten** für Registry-, Schema-, Domänen-, Scope- und Freigabeprüfung. Teiltext darf als vorläufige UI-Anzeige sichtbar sein und muss bei Fehler als solcher erkennbar bleiben. `HttpCompletionOption.ResponseHeadersRead` erfordert ein gesondertes Budget für das Lesen des Response-Bodys; eine vorliegende Antwort ist kein Beleg dafür, dass der Body gelesen oder der Host den Auftrag abgenommen hat. [Microsoft .NET: CompletionOption](https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httpcompletionoption?view=net-10.0).
+
+Das [Handbuch Kap. 6.1](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/01_Function_Calling.md) trennt Werkzeugvorschlag, Validierung und Ausführung. Das zugehörige [Ollama-Beispiel](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Beispiele/ollama-chat.sh) arbeitet bewusst mit `stream:false`. Die Probe ergänzt die vorherliegende Transportabnahme für native Streams, ohne den nicht-streamenden Pfad als fehlerhaft einzustufen.
 
 ## Quellen
 
