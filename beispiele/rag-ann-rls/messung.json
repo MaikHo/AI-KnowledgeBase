@@ -1,0 +1,107 @@
+{
+  "version": {
+    "pg": "19.0",
+    "vector": "0.8.7"
+  },
+  "queries": 12,
+  "k": 10,
+  "result": [
+    {
+      "scope": 1,
+      "sichtbareZeilen": 50,
+      "exakteTreffer": 120,
+      "plans": {
+        "exact": [
+          "Limit",
+          "Sort",
+          "Seq Scan"
+        ],
+        "hnsw": [
+          "Limit",
+          "Index Scan"
+        ],
+        "iterative": [
+          "Limit",
+          "Index Scan"
+        ]
+      },
+      "hnsw": {
+        "Treffer": 4,
+        "Unterfuellt": 12,
+        "Unzulaessig": 0,
+        "RecallAt10": 0.03333333333333333
+      },
+      "iterative": {
+        "Treffer": 120,
+        "Unterfuellt": 0,
+        "Unzulaessig": 0,
+        "RecallAt10": 1
+      }
+    },
+    {
+      "scope": 10,
+      "sichtbareZeilen": 500,
+      "exakteTreffer": 120,
+      "plans": {
+        "exact": [
+          "Limit",
+          "Sort",
+          "Seq Scan"
+        ],
+        "hnsw": [
+          "Limit",
+          "Index Scan"
+        ],
+        "iterative": [
+          "Limit",
+          "Index Scan"
+        ]
+      },
+      "hnsw": {
+        "Treffer": 56,
+        "Unterfuellt": 11,
+        "Unzulaessig": 0,
+        "RecallAt10": 0.4666666666666667
+      },
+      "iterative": {
+        "Treffer": 120,
+        "Unterfuellt": 0,
+        "Unzulaessig": 0,
+        "RecallAt10": 1
+      }
+    },
+    {
+      "scope": 50,
+      "sichtbareZeilen": 2500,
+      "exakteTreffer": 120,
+      "plans": {
+        "exact": [
+          "Limit",
+          "Sort",
+          "Seq Scan"
+        ],
+        "hnsw": [
+          "Limit",
+          "Index Scan"
+        ],
+        "iterative": [
+          "Limit",
+          "Index Scan"
+        ]
+      },
+      "hnsw": {
+        "Treffer": 120,
+        "Unterfuellt": 0,
+        "Unzulaessig": 0,
+        "RecallAt10": 1
+      },
+      "iterative": {
+        "Treffer": 120,
+        "Unterfuellt": 0,
+        "Unzulaessig": 0,
+        "RecallAt10": 1
+      }
+    }
+  ],
+  "Negativkontrolle": 10
+}

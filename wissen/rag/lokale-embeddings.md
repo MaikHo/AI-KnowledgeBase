@@ -29,6 +29,22 @@ Ein Retrieval-Index ist kein vollständiges Agentengedächtnis: Für langlebige 
 Das [Handbuchlabor](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Beispiele/vector_search.py) filtert vor der exakten Suche. Bei [pgvector mit ANN](https://github.com/pgvector/pgvector#filtering) kann ein restriktiver Filter nach dem Indexscan dazu führen, dass weniger als k zulässige Kandidaten übrig bleiben. Iterative Scans können zusätzliche Kandidaten sammeln. Sie sind kein Ersatz für Zugriffskontrolle: Die Datenbankabfrage muss die zulässigen Dokumente begrenzen, bevor Ergebnisse an einen Reranker oder ein Modell gehen. Als Baseline exakte Suche derselben zulässigen Teilmenge verwenden, nicht globale Nachbarn. Miss Recall, p95 und zu kurze Trefferlisten; **unzulässige Treffer sind ein separates Fail-Kriterium**. Details im [Quellenreview](../agentic/handbuch-quellenreview.md#stichprobe-2-exakte-acl-suche-ist-keine-garantie-für-ann-recall).
 
 
+## Praxisprobe: RLS schützt Zeilen, aber nicht den ANN-Recall
+
+**Gemessen am 07.12.2026:** [Ausführbares Labor](../../beispiele/rag-ann-rls/README.md), 5.000 synthetische dreidimensionale Vektoren, zwölf feste Suchvektoren, k=10. Linux x86_64, Node 24.22.3, PGlite 0.6.1 (eingebettetes PostgreSQL/WASM, gemeldete Serverversion `19.0`) und pgvector-Erweiterung `0.8.7` aus `@electric-sql/pglite-pgvector@0.1.1`. Kein nativer PostgreSQL-Server oder Embedding-Dienst. Zwei frische Datenbanken und ein zusätzlicher Lauf nach frischem `npm ci --offline` lieferten dieselbe Ergebnisdatei.
+
+Dieselbe nicht privilegierte Rolle führt exakte Suche, HNSW mit `ef_search=40` und HNSW mit `iterative_scan=strict_order` aus. Nur RLS setzt den Scope der Abfrage. Das Labor prüft exemplarisch pro Modus und Scope den Plan: `Seq Scan` plus Sortierung für exakt, `Index Scan` auf dem HNSW-Index für beide ANN-Pfade. Die genaue Referenz liefert in jeder der 36 Scope/Query-Kombinationen zehn zulässige IDs. Recall@10 ist der Anteil dieser Referenz-IDs, die ANN zurückgibt. Unterfüllung zählt separat, weil die Referenz in jedem Fall zehn Treffer liefern konnte.
+
+| Sichtbarer Bestand | HNSW Recall@10, zu kurze Listen | Iterativer HNSW Recall@10, zu kurze Listen |
+| --- | --- | --- |
+| 1 % (50 Zeilen) | 3,3 %, 12/12 | 100 %, 0/12 |
+| 10 % (500 Zeilen) | 46,7 %, 11/12 | 100 %, 0/12 |
+| 50 % (2.500 Zeilen) | 100 %, 0/12 | 100 %, 0/12 |
+
+**Separater Zugriffstest:** Keine der ausgegebenen IDs lag außerhalb ihres Scopes. Eine vierte Rolle ohne zulässige Zeilen erhielt null Treffer. Deaktivierte RLS innerhalb einer zurückgerollten Transaktion im synthetischen Test zeigte für diese Rolle zehn unerlaubte Treffer; nach Rollback wieder null. Das bestätigt die Empfindlichkeit des Orakels, nicht die Sicherheit einer realen Anwendungs-/Identitätskette.
+
+**Folgerung:** Bei kleiner zulässiger Teilmenge zuerst exakte Suche messen; nicht von „keine fremden Zeilen“ auf gute Treffermenge schließen. Der iterative Scan verbesserte Recall in dieser Fixture, ersetzt aber weder RLS noch die Prüfung des tatsächlich gewählten Query-Plans. Hier wurden angeforderte Pläne erzwungen und anschließend geprüft; keine Aussage zur Planner-Auswahl im realen Betrieb. Der nächste Schritt ist ein nativer Serverlauf mit realistischeren Dimensionen, Datenverteilungen, kaltem/warmem Cache und p95. Aus diesen WASM-Läufen keine Latenz-, Durchsatz- oder Produktionszusagen ableiten. Mechanismen: [pgvector Filtering](https://github.com/pgvector/pgvector#filtering), [PostgreSQL RLS](https://www.postgresql.org/docs/18/ddl-rowsecurity.html) und [EXPLAIN](https://www.postgresql.org/docs/18/using-explain.html).
+
 ## Praxisprobe: Git-Zitat ist nicht automatisch aktuell
 
 Ein Index kann Text finden, den es in der aktuellen Quelle nicht mehr gibt. [Kap. 8.5 des Handbuchs](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/08_Memory_RAG_und_Domain_Knowledge/05_Hybrid_Search_und_Reranking.md) trennt Rangqualität von Aktualität. Die Probe macht diese Grenze an zwei realen Adaptern messbar: [SQLite FTS5](https://www.sqlite.org/fts5.html) liefert Kandidaten, [Git `<revision>:<path>`](https://git-scm.com/docs/gitrevisions) bestimmt die vorhandene Datei im vom Host gewählten Snapshot.

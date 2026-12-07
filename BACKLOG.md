@@ -19,7 +19,7 @@ Keine Aufgabenliste für ein bestimmtes Produkt. Neue Fragen aufnehmen, wenn sie
 
 ## Handbuchvertiefungen
 
-- **Gefilterte Vektorsuche:** Mit synthetischen Testdaten exakte Suche gegen ANN bei 1 %, 10 % und 50 % erlaubten Kandidaten messen. Recall und p95 erfassen, Zugriffsverstöße als separates Fehlkriterium. [Ausgangsbefund](wissen/agentic/handbuch-quellenreview.md#stichprobe-2-exakte-acl-suche-ist-keine-garantie-für-ann-recall)
+- **Gefilterte Vektorsuche:** [RLS/HNSW-Labor auf PGlite](wissen/rag/lokale-embeddings.md#praxisprobe-rls-schützt-zeilen-aber-nicht-den-ann-recall) misst Recall und Unterfüllung bei 1 %, 10 % und 50 % getrennt von Zugriffsverstößen. Nächster Schritt: nativer PostgreSQL-Server, realistischere Dimension und Verteilung, p95 bei kaltem und warmem Cache. [Ausgangsbefund](wissen/agentic/handbuch-quellenreview.md#stichprobe-2-exakte-acl-suche-ist-keine-garantie-für-ann-recall)
 - **Protokollkompatibilität:** MCP-Client, SDK, Revision und Transport als getrennte Angaben erfassen. Legacy-Modus und 2026-07-28 mit demselben kleinen Testtool ausdrücklich getrennt prüfen. [Ausgangsbefund](wissen/mcp/protokoll-2026-07-28.md#zwei-bedeutungen-von-stateless)
 
 ## Machine Learning mit C#
