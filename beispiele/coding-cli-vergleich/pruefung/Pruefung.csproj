@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(CandidateFile)" Link="Candidate.cs" />
+  </ItemGroup>
+  <Target Name="VerifyCandidateFile" BeforeTargets="CoreCompile">
+    <Error Condition="'$(CandidateFile)' == ''" Text="CandidateFile muss auf die zu prüfende C#-Datei zeigen." />
+    <Error Condition="'$(CandidateFile)' != '' and !Exists('$(CandidateFile)')" Text="Die Kandidatendatei wurde nicht gefunden." />
+  </Target>
+</Project>
