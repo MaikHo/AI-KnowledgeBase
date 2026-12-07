@@ -16,7 +16,7 @@
 | Human in the Loop, Scope und Wiederanlauf | [Menschliche Freigaben einmalig einlösen (.NET)](wissen/agentic/freigaben-einmalig-dotnet.md) |
 | C#/.NET, AvaloniaUI, Softwarearchitektur und Clean Code | [UI-Tests ohne sichtbares Fenster](wissen/dotnet/avalonia-headless.md) · [.NET-Publish: Paket-Lock, Dateiinventar und native Abnahme](wissen/dotnet/dotnet-publish-artefaktnachweis.md) |
 | Machine Learning mit C# | [Eigener ML.NET-Klassifikator mit Testdaten](wissen/dotnet/mlnet-klassifikation.md) |
-| Lokale LLMs, Ollama, LM Studio, RAG und persistentes Agentengedächtnis | [Embeddings austauschbar machen](wissen/rag/lokale-embeddings.md), [.NET-PDF-Suche mit Seitenherkunft](wissen/rag/dotnet-pdf-inhaltssuche.md), [Prefill und KV-Budget](wissen/dotnet/lokale-inferenz-prefill-und-kv-cache.md) |
+| Lokale LLMs, Ollama, LM Studio, RAG und persistentes Agentengedächtnis | [Embeddings austauschbar machen](wissen/rag/lokale-embeddings.md), [.NET-PDF-Suche mit Seitenherkunft](wissen/rag/dotnet-pdf-inhaltssuche.md), [Prefill und KV-Budget](wissen/dotnet/lokale-inferenz-prefill-und-kv-cache.md), [OpenEuroLLM Prelude 9B](wissen/lokal/openeurollm-prelude-9b.md) |
 | Lokale Inferenz direkt in C# | [LLamaSharp: In-Process, Worker oder Modellserver?](wissen/dotnet/llamasharp-lokale-inferenz.md) |
 | Open WebUI und Ollama | [Release-Notiz und Update-Prüfplan](wissen/lokal/releases-2026-12-04.md) |
 | Model Context Protocol | [MCP 2026-07-28: Folgen für bestehende Integrationen](wissen/mcp/protokoll-2026-07-28.md) |
