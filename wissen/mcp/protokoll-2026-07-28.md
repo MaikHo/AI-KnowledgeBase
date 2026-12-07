@@ -1,7 +1,7 @@
 ---
 title: "MCP 2026-07-28: Protokollzustand und Anwendungszustand trennen"
 kind: guide
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [mcp, tool-use, architecture, authorization]
 ---
 
@@ -50,6 +50,33 @@ dotnet new/bin/Release/net10.0/Probe.dll writes
 ~~~
 
 **Konsequenz:** Bei einem Versionswechsel nicht bei „MCP verbunden“ oder „Tool aufrufbar“ stehen bleiben. Separat Transport/Revision, angekündigtes Output-Schema und konkrete Wire-Payload prüfen. Tests für fehlend, explizit `null` und konkreten Wert getrennt schreiben; ein erfolgreich deserialisiertes C#-Objekt kann diesen Unterschied verdecken. Entferne einen lokalen Null-Workaround erst, nachdem die echten Tool-JSONs dessen Zwecklosigkeit zeigen; wenn ein Schlüssel absichtlich optional ist, müssen Serializer und veröffentlichtes Schema dieselbe Absicht ausdrücken. HTTP, Legacy-Verhandlung, gemischte SDK-Paare und fremde Clients bleiben offen.
+
+## Praxisprobe: Ein veröffentlichtes Tool-Schema setzt sich nicht selbst durch
+
+**Befund:** Im C# SDK 2.4.1 liefern zwei Tools bei `tools/list` dasselbe geschlossene Input-Schema (`additionalProperties: false`, Pflichtfelder `query` und `limit`, Limit 1–50). Trotzdem akzeptiert der gewöhnliche SDK-Bindepfad im Versuch einen unnötigen Schlüssel. Ein Fehlerobjekt, das der Handler nur als **Text** zurückgibt, erscheint außerdem als erfolgreicher Toolaufruf. Weder Verhalten bedeutet, dass zusätzliche Angaben zu einer Berechtigung werden; der Server muss den tatsächlichen Vertrag durchsetzen.
+
+**Ausgeführter Vergleich:** Reales `ModelContextProtocol.Core` 2.4.1, Linux x64, .NET SDK 10.0.404, Python 3.12.16; Revision 2026-07-28 bei jeder Anfrage, kein Modell und kein Netzwerk. Ein unabhängiger Client kontrolliert die JSON-RPC-STDIO-Pipe ohne vorgezogene Schema-Validierung. `schema_only` bindet eine normale C#-Funktion; `host_checked` prüft die tatsächliche Argumentliste in einem `DelegatingMcpServerTool`, bevor es den Handler ausführt. Beide schreiben nur feste synthetische Antworten.
+
+| Fall | Nur veröffentlichtes Schema | Explizite Hostprüfung |
+| --- | --- | --- |
+| Gültiges `query`, `limit: 10` | `fixture-ok` | `fixture-ok` |
+| Zusätzlicher unbekannter Schlüssel | Aufruf erfolgreich, Schlüssel ignoriert | Tool-Fehler, `isError: true` |
+| `limit: 51` | JSON-Fehlertext im **erfolgreichen** Toolresultat | Tool-Fehler, `isError: true` |
+| `limit` fehlt | SDK-Binder meldet generischen Tool-Fehler | Tool-Fehler mit festem, hilfreichem Hinweis |
+
+Ein Request ohne Protokollrevision scheitert separat auf JSON-RPC-Ebene (`-32602`), nicht als Tool-Fehler. STDIO beendet sich nach EOF mit Exitcode 0; das isolierte Arbeitsverzeichnis blieb leer. Zwei Durchläufe und der Lauf nach Rücknahme einer Fehlmutation lieferten [byteidentische Ergebnisse](../../beispiele/mcp-werkzeugvertrag/erwartet.json), SHA-256 `77deff3ddd7ca73a69967617aff04a4ae55660d9b8d5a8b4a0006732968de0da`. Beim Entfernen der Prüfung auf zusätzliche Schlüssel schlug das Orakel fehl. Locked Restore mit strengem transitivem Audit und Release Build ohne Warnungen ausgeführt. Nur diese SDK-/Transport-Kombination geprüft; keine allgemeine Aussage über Schema-Validatoren, JSON-Zahlenkonvertierung, Rechte, Modellqualität oder produktive Isolation.
+
+**Konsequenz:** Drei Dinge separat abnehmen: publiziertes Schema, tatsächliche Annahme durch den Adapter und Fehler auf dem Draht. Bei einem Fehler in vom Modell korrigierbaren Argumenten `isError: true` samt begrenztem Hinweis statt verschachteltem Erfolgstext verwenden; Protokollfehler bleiben davon getrennt. Das Schema hilft Client und Modell bei der Eingabe, ist aber keine serverseitige Policy. Host oder Anwendungsdienst prüfen Rechte und Zustandsübergänge weiterhin unabhängig. Der eng zugeschnittene Argument-Guard ist kein generischer JSON-Schema-Validator; mit vielen Tools stattdessen eine gemeinsame, getestete Validierungsgrenze verwenden.
+
+[Quellcode](../../beispiele/mcp-werkzeugvertrag/Program.cs) · [Drahtprotokoll-Prüfung](../../beispiele/mcp-werkzeugvertrag/probe.py) · [MCP 2026-07-28: Error Handling](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#error-handling) · [C# SDK 2.4.1: Tool-Bindung](https://github.com/modelcontextprotocol/csharp-sdk/blob/v2.4.1/src/ModelContextProtocol.Core/Server/McpServerTool.cs) · [Handbuch Kap. 6.3: Adapter validiert vor Fachlogik](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/03_C%23-Server.md).
+
+```sh
+cd beispiele/mcp-werkzeugvertrag
+dotnet restore --locked-mode
+dotnet build -c Release --no-restore -warnaserror
+python3 probe.py "$(command -v dotnet)" > beobachtet.json
+diff -u erwartet.json beobachtet.json
+```
 
 ## Quellen
 

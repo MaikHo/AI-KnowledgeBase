@@ -1,0 +1,53 @@
+{
+  "cases": [
+    {
+      "case": "normal",
+      "classification": "tool_ok",
+      "payload": "fixture-ok",
+      "tool": "schema_only"
+    },
+    {
+      "case": "extra",
+      "classification": "tool_ok",
+      "payload": "fixture-ok",
+      "tool": "schema_only"
+    },
+    {
+      "case": "limit",
+      "classification": "tool_ok",
+      "payload": "{\"error\":\"Ungültiges Limit\"}",
+      "tool": "schema_only"
+    },
+    {
+      "case": "missing",
+      "classification": "tool_error",
+      "payload": "An error occurred invoking 'schema_only'.",
+      "tool": "schema_only"
+    },
+    {
+      "case": "normal",
+      "classification": "tool_ok",
+      "payload": "fixture-ok",
+      "tool": "host_checked"
+    },
+    {
+      "case": "extra",
+      "classification": "tool_error",
+      "payload": "Erwartet: query (Text) und limit (1–50).",
+      "tool": "host_checked"
+    },
+    {
+      "case": "limit",
+      "classification": "tool_error",
+      "payload": "Erwartet: query (Text) und limit (1–50).",
+      "tool": "host_checked"
+    },
+    {
+      "case": "missing",
+      "classification": "tool_error",
+      "payload": "Erwartet: query (Text) und limit (1–50).",
+      "tool": "host_checked"
+    }
+  ],
+  "missingRevisionError": -32602
+}
