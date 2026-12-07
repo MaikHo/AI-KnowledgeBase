@@ -1,0 +1,53 @@
+{
+  "cases": [
+    {
+      "clientRevision": "2026-07-28",
+      "firstRequest": "tools/list",
+      "invalidArgumentRejected": true,
+      "outcome": "tool_ok",
+      "server": "modern",
+      "tool": "host_checked"
+    },
+    {
+      "clientRevision": "2025-11-25",
+      "code": -32022,
+      "firstRequest": "initialize",
+      "outcome": "protocol_error",
+      "server": "modern"
+    },
+    {
+      "clientRevision": "2026-07-28",
+      "code": -32022,
+      "firstRequest": "tools/list",
+      "outcome": "protocol_error",
+      "server": "legacy"
+    },
+    {
+      "clientRevision": "2025-11-25",
+      "firstRequest": "initialize",
+      "invalidArgumentRejected": true,
+      "negotiated": "2025-11-25",
+      "outcome": "tool_ok",
+      "server": "legacy",
+      "tool": "host_checked"
+    },
+    {
+      "clientRevision": "2026-07-28",
+      "firstRequest": "tools/list",
+      "invalidArgumentRejected": true,
+      "outcome": "tool_ok",
+      "server": "dual",
+      "tool": "host_checked"
+    },
+    {
+      "clientRevision": "2025-11-25",
+      "firstRequest": "initialize",
+      "invalidArgumentRejected": true,
+      "negotiated": "2025-11-25",
+      "outcome": "tool_ok",
+      "server": "dual",
+      "tool": "host_checked"
+    }
+  ],
+  "sameInputSchema": true
+}

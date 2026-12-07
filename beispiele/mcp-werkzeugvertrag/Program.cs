@@ -21,7 +21,16 @@ guarded.ProtocolTool.InputSchema = schema.RootElement.Clone();
 tools.Add(schemaOnly);
 tools.Add(guarded);
 
-var options = new McpServerOptions { ToolCollection = tools, ProtocolVersion = "2026-07-28" };
+// Erst die serverseitige Policy auswählen, dann den Prozess starten.
+// Ein Client-Fehler darf diese Policy nicht verändern.
+string? protocol = args switch
+{
+    [] or ["modern"] => "2026-07-28",
+    ["legacy"] => "2025-11-25",
+    ["dual"] => null,
+    _ => throw new ArgumentException("expected modern, legacy, or dual")
+};
+var options = new McpServerOptions { ToolCollection = tools, ProtocolVersion = protocol };
 await using var server = McpServer.Create(new StdioServerTransport(options), options);
 using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(15));
 await server.RunAsync(budget.Token);
