@@ -84,6 +84,18 @@ Für kleine Änderungen genügt etwa: Ein Mensch definiert Auftrag und Abnahme, 
 
 Im B-Studio-Experiment legt der Product Owner die Kriterien fest, Codex implementiert, Dot koordiniert und prüft Code, Tests und CI, und ChatGPT liefert eine zusätzliche Review-Perspektive. Das ist eine mögliche Arbeitsteilung, keine Voraussetzung für kontrollierte Delegation. [Anthropic](https://www.anthropic.com/research/building-effective-agents) beschreibt einfache Agent-Loops und Orchestrator-Worker als unterschiedliche Muster. [SWE-agent](https://arxiv.org/abs/2405.15793v3) untersucht die Wirkung der Werkzeugschnittstelle in Benchmarks; die Studie belegt weder langfristige Wartbarkeit noch die Überlegenheit dieses Rollenmodells.
 
+## Ein kleiner KI-Pilot braucht eine Stoppregel
+
+**Praxisvorschlag, kein universeller Ablauf:** Vorhandenen Prozess verbessern, nicht bloß ein Modell einführen. Beispiel: Aus synthetischen Schemaänderungen einen **prüfbaren Dokumentationsentwurf** erzeugen lassen. Kein direkter Schreibzugriff auf die Quelle, keine automatische Veröffentlichung. Eine fachlich zuständige Person prüft am Originalbeleg, eine technisch zuständige Person betreut den Ablauf. Klärt vorab auch, wer den Pilot bei einem Fehler stoppen kann, wer entscheidet und welche manuelle Alternative dann weiterläuft.
+
+| Entscheidung | Vor Beginn vereinbaren | Was als Beleg zählt |
+| --- | --- | --- |
+| Nutzen | Dieselben Fälle manuell und mit Assistenz bearbeiten; auch unklare oder fehlende Belege aufnehmen. | Fachlich akzeptierte Fälle, offene Aussagen und Nettozeit inklusive Prüfung, Korrektur und Nacharbeit. Nutzung allein ist kein Nutzen. |
+| Freigabe und Fehler | Zulässige Daten, Werkzeuge, Zielsysteme und menschliche Kontrolle festlegen. Bei unzulässigem Zugriff oder falscher Veröffentlichung stoppen und den manuellen Weg nutzen. | Zuständigkeit plus nachweisbare Ablehnung und Rückweg. Das Modell darf weder Freigabe erteilen noch einen Fehler nur durch eine Meldung als erledigt erklären. |
+| Änderung am Modell | Modell-/Providerrevision, Prompt/Template und Tool-Schema gemeinsam versionieren. Eine kleine repräsentative Stichprobe und die Negativfälle vor einem Wechsel wiederholen. | Akzeptanzkriterien und unbeabsichtigte Effekte gegen dieselbe Baseline prüfen. Bei Regression auf die zuletzt geprüfte Konfiguration zurück; Code, Prompt und Berechtigung nicht still gleichzeitig ändern. |
+
+**Einordnung:** Wenige entscheidungsrelevante Metriken sind hilfreicher als Vollerfassung. Eine fachliche Daten- oder Rechtefrage muss vor dem Pilot geklärt sein; Lernschleifen, Messung und bessere Nutzerführung laufen innerhalb dieser Grenze parallel. Das [DORA AI Capabilities Model](https://dora.dev/ai/) liefert Befunde aus der Softwareentwicklung zu klaren Regeln und kleinen Schritten, keine universelle Erfolgszusage. Das [NIST GenAI-Profil, insbesondere MANAGE 4.1](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf#page=48) begründet Überwachung, menschliche Eingriffsmöglichkeiten, Behandlung von Vorfällen und Änderungen; es ist keine rechtliche Freigabe. Für die technische Wiederholung siehe [feste Eval-Fixtures und getrenntes Host-Orakel](agenten-evals-tracing-dotnet.md).
+
 ## Quellen und Handbuchbezug
 
 - [SWE-agent, Yang et al., Version 3](https://arxiv.org/abs/2405.15793v3): tatsächliche Schnittstelle für Werkzeuge und Feedback; die veröffentlichten Benchmarkwerte sind kein Nachweis für eigene Projektqualität.
