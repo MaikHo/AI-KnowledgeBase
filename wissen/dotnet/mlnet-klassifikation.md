@@ -177,6 +177,36 @@ dotnet build -c Release --no-restore -warnaserror
 dotnet run -c Release --no-build -- gruppen-zeit-split
 ```
 
+## Folgeversuch: Schattenbetrieb nach Gruppen und Label-Reife bewerten
+
+**Beobachtung:** Ein nahezu gleiches Gesamtergebnis verdeckt, dass das Modell im selben Versuch für bekannte Gruppen vier Störungen mehr und für neue Gruppen fünf weniger erkennt als die Fachregel. Direkt am Ende des Auswertungsfensters sieht sogar der Vergleich für die bekannten Gruppen anders aus: Einige positive Rückmeldungen fehlen zu diesem Zeitpunkt noch.
+
+**Aufbau:** Das ML.NET-Labor simuliert 40 bereits gesehene und 20 strikt zurückgehaltene Gruppen, mit 1.200 Trainingsfällen (Wellen 0–29), 400 Validierungsfällen (35–44) und 720 späteren Beobachtungen (50–61). Ein Seed (1207) und eine bisher ungesehene Gruppe sind unterschiedliche Dinge. Die synthetische Wirkung der Queue-Wartezeit wird bei neuen Gruppen absichtlich verändert; der Test schätzt **keine reale Drift**. Gruppen-ID, Welle, Label und Zeitpunkt der Rückmeldung sind keine Modellmerkmale. Zum Score kommen nur die zu diesem Zeitpunkt beobachtbaren Dateien, Wiederholungen und Queue-Minuten. Die Regel bleibt der primäre Prüfhinweis (`Dateien >= 19 || Versuche >= 3`); der ML-Score ändert ihn nicht. Beide bewerten denselben Job. Es gibt keine externen Wirkungen, keine echte Live-Auslastung und keine Cloud.
+
+Die ML.NET-Pipeline wird einschließlich Normalisierung einmal auf alten Gruppen trainiert (SDCA, ein Thread, 50 Iterationen). Aus 19 Schwellen wird **nur** auf den bekannten Validierungsgruppen die mit den meisten richtigen Hinweisen gewählt, unter der Nebenbedingung höchstens so viele Hinweise wie die Fachregel; bei Gleichstand weniger Fehlalarme, dann höhere Schwelle. Ergebnis: Schwelle 0,45, 226 statt 248 Validierungshinweise. Die Testschwelle bleibt unverändert. Das ist eine Budgetgrenze auf der Validierung, kein nachträgliches Angleichen der Hinweismengen im Test.
+
+| Testgruppe, Labels vollständig | Fälle / Störungen | Fachregel: Treffer / Fehlalarme / übersehen | ML.NET: Treffer / Fehlalarme / übersehen | Von Störungen erkannt: Regel → ML.NET |
+| --- | ---: | ---: | ---: | ---: |
+| Bekannt | 480 / 208 | 160 / 138 / 48 | 164 / 117 / 44 | 76,9 % → 78,8 % |
+| Neu | 240 / 39 | 32 / 109 / 7 | 27 / 100 / 12 | 82,1 % → 69,2 % |
+| Beide | 720 / 247 | 192 / 247 / 55 | 191 / 217 / 56 | 77,7 % → 77,3 % |
+
+**Reife und Paarung:** Eine negative Rückmeldung erscheint im Fixture nach einer Welle, eine positive nach vier. Bei der Zwischenbilanz (Welle 61) sind nur 386/480 bekannte und 210/240 neue Fälle beschriftet. Bei den bekannten Fällen erscheinen bis dahin 103 Regel- und 102 Modelltreffer; erst vollständig ausgereift sind es 160 und 164. `Noch unbeobachtet` ist nicht `negativ`. Die vollständig bewerteten Zeilen zeigen bei bekannten Gruppen 26 nur von der Regel und 30 nur vom Modell erkannte Störungen (bei neuen 7 bzw. 2). Berichte also auch, **wo** sich Entscheidungen unterscheiden und wie viele Labels noch fehlen. Ein vollständig reifes synthetisches Fenster akzeptiert keine Aussage über dauerhaft fehlende Rückmeldungen im Betrieb.
+
+**Architekturfolge:** Primärentscheidung, unverbindliche Modellbewertung und spätere Zielbeobachtung separat führen. Für einen echten lokalen Schattenbetrieb pro Vorgang opake ID, Entscheidungszeit, Merkmalsvertrag, Versionen von Regel/Modell/Schwelle und Zeitpunkt der fachlichen Bestätigung festhalten. Kein Umschalten allein anhand eines Aggregats; vorher pro Kohorte Fehlalarmbudget, Mindest-Recall und Beobachtungsfenster festlegen. [Kapitel 11.5 des technischen Handbuchs](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md) fordert die getrennte Bewertung unterschiedlicher Aufgabenarten; hier sind das Gruppen und Reifezustände. Als Muster für die Entkopplung, nicht als Dienstempfehlung: [Microsofts Dokumentation zu Traffic Mirroring](https://learn.microsoft.com/en-us/azure/machine-learning/how-to-safely-rollout-online-endpoints). Im Versuch wurde kein Azure-Dienst genutzt.
+
+**Eigenständig ausgeführt:** Linux x64, .NET SDK 10.0.404, [ML.NET 5.0.0 (MIT)](https://github.com/dotnet/machinelearning/releases/tag/v5.0.0), Locked Restore mit strengem transitivem Audit, Release Build. Wiederholungen und Lauf nach Rücknahme einer Fehlmutation hatten [denselben Ausgabetext](../../beispiele/mlnet-klassifikation/schattenbetrieb-erwartet.txt) (SHA-256 `d7396beedea4831211f6ff59afef7affffc72c52515da76ca261e384d18ceb25`). Die Mutation, die alle Labels bereits beim Zwischenstand mitzählt, brach am Reifeorakel ab. Andere Laufzeit/Architektur, echte Last, Inferenzlatenz und Ergebnisverhalten mit fehlenden Labels wurden nicht geprüft.
+
+```sh
+cd beispiele/mlnet-klassifikation
+dotnet restore --locked-mode
+dotnet build -c Release --no-restore
+dotnet run -c Release --no-build -- schattenbetrieb > beobachtet.txt
+diff -u schattenbetrieb-erwartet.txt beobachtet.txt
+```
+
+[Quellcode der Schattenprobe](../../beispiele/mlnet-klassifikation/Schattenbetrieb.cs).
+
 ## Primärquellen
 
 - [Microsoft Learn: Trainieren und auswerten](https://learn.microsoft.com/en-us/dotnet/machine-learning/how-to-guides/train-machine-learning-model-ml-net), [binäre Metriken](https://learn.microsoft.com/en-us/dotnet/machine-learning/resources/metrics) und [Modell speichern und laden](https://learn.microsoft.com/en-us/dotnet/machine-learning/how-to-guides/save-load-machine-learning-models-ml-net).

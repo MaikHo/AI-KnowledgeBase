@@ -1,0 +1,9 @@
+Train=1200; Val=400; Test=720; Grenze=0.45; Val-Budget=248; Val-Hinweise-Modell=226
+bekannt t=61: reif=386/480; ausstehend=94; Hinweise Regel/ML=298/281
+  Regel TP/FP/TN/FN=103/130/124/29; ML TP/FP/TN/FN=102/111/143/30; Positiv nur Regel/ML=16/15
+bekannt t=65: reif=480/480; ausstehend=0; Hinweise Regel/ML=298/281
+  Regel TP/FP/TN/FN=160/138/134/48; ML TP/FP/TN/FN=164/117/155/44; Positiv nur Regel/ML=26/30
+neu t=61: reif=210/240; ausstehend=30; Hinweise Regel/ML=141/127
+  Regel TP/FP/TN/FN=21/101/84/4; ML TP/FP/TN/FN=16/95/90/9; Positiv nur Regel/ML=6/1
+neu t=65: reif=240/240; ausstehend=0; Hinweise Regel/ML=141/127
+  Regel TP/FP/TN/FN=32/109/92/7; ML TP/FP/TN/FN=27/100/101/12; Positiv nur Regel/ML=7/2

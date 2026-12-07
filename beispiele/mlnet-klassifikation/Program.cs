@@ -21,6 +21,8 @@ static int Start(string[] args)
         return GruppenSplit.Ausfuehren();
     if (args is ["zeit-split"])
         return ZeitSplit.Ausfuehren();
+    if (args is ["schattenbetrieb"])
+        return Schattenbetrieb.Ausfuehren();
     if (args is ["gruppen-zeit-split"])
         return GruppenZeitSplit.Ausfuehren();
 
@@ -29,7 +31,7 @@ static int Start(string[] args)
 
     if (args.Length != 2 || (args[0] != "trainieren" && args[0] != "vorhersagen"))
     {
-        Console.Error.WriteLine("Aufruf: trainieren|vorhersagen <Artefaktordner> oder vergleichen <1|4> oder gruppen-split|zeit-split|gruppen-zeit-split");
+        Console.Error.WriteLine("Aufruf: trainieren|vorhersagen <Artefaktordner> oder vergleichen <1|4> oder gruppen-split|zeit-split|gruppen-zeit-split|schattenbetrieb");
         return 2;
     }
 
