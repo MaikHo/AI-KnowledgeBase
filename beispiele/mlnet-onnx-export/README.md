@@ -9,3 +9,5 @@ dotnet run -c Release --no-build
 ```
 
 Referenz: Linux x64, CPU, .NET SDK 10.0.404. [Sollausgabe](erwartet.txt) dokumentiert einen Lauf auf dieser Umgebung. Der Test im Programm prüft numerische Toleranzen, nicht bitgenaue Float-Gleichheit auf anderen Plattformen. Negativkontrollen: beim dritten Export wieder `training` als Eingabeschema verwenden (`SERVING-SCHEMA`) oder nur beim ONNX-Binding `A` um 2 erhöhen (`SERVING-PARITY`).
+
+Die Folgeprobe prüft zusätzlich die fachliche Schwelle an benachbarten `float`-Werten, ungültige Wahrscheinlichkeiten und einen absichtlich konstruierten Grenzfall zwischen der ML.NET- und der ONNX-Runtime-Wahrscheinlichkeit. `Review` ist ein expliziter Demo-Status, keine Empfehlung für Bandbreite oder Kalibrierung.

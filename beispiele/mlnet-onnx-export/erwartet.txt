@@ -7,3 +7,5 @@ selected outputs PredictedLabel.output, Score.output, Probability.output
 1 ML.NET 2.0570686 0.8866599 True / ONNX 2.0570686 0.88665986 True
 2 ML.NET -0.4917875 0.37947258 False / ONNX -0.4917875 0.37947258 False
 3 ML.NET -0.98496735 0.27190727 False / ONNX -0.98496735 0.27190727 False
+fixed threshold 0.5: below=0.49999997 equal=0.5 above=0.50000006; 9 policy checks
+witness threshold 0.8866599: delta=5.9604645E-08; ML.NET=True; ONNX=False; guarded=Review/Review

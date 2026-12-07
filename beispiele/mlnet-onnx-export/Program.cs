@@ -32,6 +32,7 @@ if (!minimal.InputMetadata.Keys.Order().SequenceEqual(new[] { "A", "B" }))
 Console.WriteLine("selected outputs " + string.Join(", ",minimal.OutputMetadata.Keys));
 var serving = new[] { new Row { A=4, B=float.NaN }, new Row { A=10, B=8 }, new Row { A=3, B=1 }, new Row { A=1, B=0 } };
 var baseline = ml.Data.CreateEnumerable<ScoreRow>(model.Transform(ml.Data.LoadFromEnumerable(serving)),false).ToArray();
+var onnxProbabilities = new float[serving.Length];
 for (var i=0;i<serving.Length;i++)
 {
     var row=serving[i];
@@ -41,11 +42,57 @@ for (var i=0;i<serving.Length;i++)
     using var result=minimal.Run(input);
     var score=result.Single(v=>v.Name=="Score.output").AsTensor<float>().First();
     var prob=result.Single(v=>v.Name=="Probability.output").AsTensor<float>().First();
+    onnxProbabilities[i] = prob;
     var flag=result.Single(v=>v.Name=="PredictedLabel.output").AsTensor<bool>().First();
     Console.WriteLine(FormattableString.Invariant($"{i} ML.NET {baseline[i].Score} {baseline[i].Probability} {baseline[i].PredictedLabel} / ONNX {score} {prob} {flag}"));
     if (!float.IsFinite(score) || !float.IsFinite(prob) || Math.Abs(score-baseline[i].Score)>1e-5f || Math.Abs(prob-baseline[i].Probability)>1e-6f || flag!=baseline[i].PredictedLabel)
         throw new InvalidOperationException("SERVING-PARITY");
 }
+// Fachvertrag außerhalb des exportierten Modells. Das Band ist nur eine Demo.
+const float threshold = 0.5f;
+const float band = 0.000001f;
+float below = MathF.BitDecrement(threshold);
+float above = MathF.BitIncrement(threshold);
+if (MeetsThreshold(below, threshold) || !MeetsThreshold(threshold, threshold) || !MeetsThreshold(above, threshold))
+    throw new InvalidOperationException("EXACT-COMPARATOR");
+if (Classify(below, threshold, band) != Decision.Review ||
+    Classify(threshold, threshold, band) != Decision.Review ||
+    Classify(above, threshold, band) != Decision.Review ||
+    Classify(0.49f, threshold, band) != Decision.NoHint ||
+    Classify(0.51f, threshold, band) != Decision.Hint ||
+    Classify(float.NaN, threshold, band) != Decision.Invalid ||
+    Classify(float.PositiveInfinity, threshold, band) != Decision.Invalid ||
+    Classify(1.01f, threshold, band) != Decision.Invalid ||
+    Classify(-0.01f, threshold, band) != Decision.Invalid)
+    throw new InvalidOperationException("BUSINESS-BOUNDARY");
+Console.WriteLine(FormattableString.Invariant(
+    $"fixed threshold {threshold:R}: below={below:R} equal={threshold:R} above={above:R}; 9 policy checks"));
+
+// Bewusst nachträglich konstruierter Gegenfall, keine Kalibrierung:
+float mlProb = baseline[1].Probability;
+float ortProb = onnxProbabilities[1];
+float witnessThreshold = MathF.Max(mlProb, ortProb);
+bool mlHint = MeetsThreshold(mlProb, witnessThreshold);
+bool ortHint = MeetsThreshold(ortProb, witnessThreshold);
+var mlDecision = Classify(mlProb, witnessThreshold, band);
+var ortDecision = Classify(ortProb, witnessThreshold, band);
+Console.WriteLine(FormattableString.Invariant(
+    $"witness threshold {witnessThreshold:R}: delta={MathF.Abs(mlProb-ortProb):R}; ML.NET={mlHint}; ONNX={ortHint}; guarded={mlDecision}/{ortDecision}"));
+if (mlProb != ortProb && (mlHint == ortHint || mlDecision != Decision.Review || ortDecision != Decision.Review))
+    throw new InvalidOperationException("RUNTIME-WITNESS");
+
+static bool MeetsThreshold(float probability, float threshold) => probability >= threshold;
+
+static Decision Classify(float probability, float threshold, float band)
+{
+    if (!float.IsFinite(probability) || probability < 0f || probability > 1f)
+        return Decision.Invalid;
+    if (MathF.Abs(probability - threshold) <= band)
+        return Decision.Review;
+    return MeetsThreshold(probability, threshold) ? Decision.Hint : Decision.NoHint;
+}
+
+public enum Decision { NoHint, Review, Hint, Invalid }
 public class Row { public float A {get;set;} public float B {get;set;} public bool Label {get;set;} }
 
 public class ScoreRow { public float Score {get;set;} public float Probability {get;set;} public bool PredictedLabel {get;set;} }
