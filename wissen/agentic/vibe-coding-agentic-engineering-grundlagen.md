@@ -96,6 +96,20 @@ Im B-Studio-Experiment legt der Product Owner die Kriterien fest, Codex implemen
 
 **Einordnung:** Wenige entscheidungsrelevante Metriken sind hilfreicher als Vollerfassung. Eine fachliche Daten- oder Rechtefrage muss vor dem Pilot geklärt sein; Lernschleifen, Messung und bessere Nutzerführung laufen innerhalb dieser Grenze parallel. Das [DORA AI Capabilities Model](https://dora.dev/ai/) liefert Befunde aus der Softwareentwicklung zu klaren Regeln und kleinen Schritten, keine universelle Erfolgszusage. Das [NIST GenAI-Profil, insbesondere MANAGE 4.1](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf#page=48) begründet Überwachung, menschliche Eingriffsmöglichkeiten, Behandlung von Vorfällen und Änderungen; es ist keine rechtliche Freigabe. Für die technische Wiederholung siehe [feste Eval-Fixtures und getrenntes Host-Orakel](agenten-evals-tracing-dotnet.md).
 
+### Ein guter Anwendungsfall ist nicht automatisch bereit für einen Pilot
+
+Im [Praxisbericht des Anthropic-Deployment-Teams vom 7. Dezember 2026](https://claude.com/de/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents) sind fachliche Eignung und Bereitschaft zwei verschiedene Entscheidungen. Ein Ablauf kann Modellurteil sinnvoll nutzen und trotzdem warten müssen: etwa wenn niemand Grenzfälle fachlich abnehmen kann, der Rechteumfang ungeklärt ist oder kein manueller Rückfall feststeht. Das ist ein Erfahrungsbericht eines Anbieters, kein unabhängiger Vergleich und keine Quelle für eigene Kosten-, Zeit- oder Erfolgsprognosen.
+
+**Konkrete Anwendung auf das synthetische Dokumentationsbeispiel:** Ein deterministischer Schema-Diff liefert die technische Faktenbasis. Nur das Erklären und Einordnen delegieren. Vor einem Freigabeversuch jeweils die Revision des Prüfsatzes, der Kriterien und der Konfiguration festhalten. Ein dokumentiertes Votum benennt diese Revisionen, die beurteilte Ausgabe und die zuständige Person. Werden neue Fehlerfälle entdeckt, dürfen sie den nächsten Prüfsatz verbessern; sie ändern nicht rückwirkend, wofür das alte Votum galt.
+
+| Prüfstufe | Grenze und Beleg |
+| --- | --- |
+| Synthetischer Vergleich | Gleiche Fixture für Handarbeit, Skript und Agent, inklusive fehlender Fundstelle. Prüft den Vergleichsvertrag, erlaubt noch keinen echten Datenzugriff. |
+| Schattenbetrieb, nur separat freigegeben | Der bisherige Prozess bleibt maßgeblich; der Agent erzeugt parallel einen Entwurf ohne produktive Schreibwirkung. Daten lesen und in Modellkontext oder Logs übernehmen ist trotzdem eine Verarbeitung und braucht einen eigenen erlaubten Scope. |
+| Produktive Wirkung | Separate Freigabe mit fester Abnahmegrenze, benanntem Betriebsverantwortlichen und geübtem Rückfall. Gute mittlere Qualität verrechnet keine verbotene Aktion. |
+
+Das ist ein Entwurf, kein hier ausgeführter Pilot. Für den getrennten Zustands- und Wirkungsnachweis siehe [Auftragsquittung und Checkpoints](workflow-checkpoints.md); für Replays und feste Prüforakel [das .NET-Eval-Labor](agenten-evals-tracing-dotnet.md).
+
 ## Quellen und Handbuchbezug
 
 - [SWE-agent, Yang et al., Version 3](https://arxiv.org/abs/2405.15793v3): tatsächliche Schnittstelle für Werkzeuge und Feedback; die veröffentlichten Benchmarkwerte sind kein Nachweis für eigene Projektqualität.
