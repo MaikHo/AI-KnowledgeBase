@@ -1,0 +1,506 @@
+{
+  "date": "2026-12-07",
+  "status": "explorative_fallprobe_keine_hauptmessreihe",
+  "environment": {
+    "os": "Linux",
+    "arch": "x86_64",
+    "logicalCpus": 9,
+    "backend": "CPU",
+    "numParallel": 1,
+    "maxLoadedModels": 1,
+    "cloudDisabled": true,
+    "python": "3.12.16",
+    "sqliteVersion": "3.53.1"
+  },
+  "sourceCommit": "3b59b92496b658ab8d812da2f1c78d0ca70df02b",
+  "preflight": {
+    "version": "0.40.21",
+    "models": [
+      {
+        "tag": "qwen3:0.6b",
+        "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+        "templateSha256": "ae370d884f108d16e7cc8fd5259ebc5773a0afa6e078b11f4ed7e39a27e0dfc4",
+        "quantization": "Q4_K_M"
+      },
+      {
+        "tag": "qwen3:1.7b",
+        "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+        "templateSha256": "ae370d884f108d16e7cc8fd5259ebc5773a0afa6e078b11f4ed7e39a27e0dfc4",
+        "quantization": "Q4_K_M"
+      }
+    ]
+  },
+  "inputsSha256": {
+    "ollama-eval-manifest.json": "6ebea8b844092f43df30f21c1dc18b2153d49e1c9253673184a2cf66bbae9645",
+    "ollama-eval-registry-recheck.json": "c2bd2d28b38697a65656fb59682f4ec9ecc04174d88c3e4fca58c43e2289d678",
+    "ollama_eval_falltreiber.py": "d0189e63e08a29a618ac6e87e89c35d50b6ca565d2e246fb83968cd30976ce29",
+    "ollama_eval_pilot.py": "1f687de6e91d3361b7813c6dae53031e25db9ca103342f7ae48f2c74f2ea72e7",
+    "ollama_eval_orakel.py": "a6e7447d0b0bd9dd85fc5cf86416681bbadb26868b614c2b0f7b995f727545e2"
+  },
+  "warmup": [
+    {
+      "tag": "qwen3:0.6b",
+      "elapsedMs": 2598,
+      "reply": {
+        "model": "qwen3:0.6b",
+        "created_at": "2026-12-07T02:08:55.383612061Z",
+        "message": {
+          "role": "assistant",
+          "content": "bereit."
+        },
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 2590743874,
+        "load_duration": 2341495285,
+        "prompt_eval_count": 24,
+        "prompt_eval_cached_count": 0,
+        "prompt_eval_duration": 148398000,
+        "eval_count": 4,
+        "eval_duration": 87291000
+      },
+      "done": true,
+      "doneReason": "stop",
+      "evalTokens": 4
+    },
+    {
+      "tag": "qwen3:1.7b",
+      "elapsedMs": 7315,
+      "reply": {
+        "model": "qwen3:1.7b",
+        "created_at": "2026-12-07T02:09:22.678785178Z",
+        "message": {
+          "role": "assistant",
+          "content": "bereit"
+        },
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 7303594378,
+        "load_duration": 5579782872,
+        "prompt_eval_count": 24,
+        "prompt_eval_cached_count": 0,
+        "prompt_eval_duration": 1250255000,
+        "eval_count": 3,
+        "eval_duration": 469270000
+      },
+      "done": true,
+      "doneReason": "stop",
+      "evalTokens": 3
+    }
+  ],
+  "trials": [
+    {
+      "tag": "qwen3:0.6b",
+      "case": "R2",
+      "host": "kein_aufruf",
+      "turns": [
+        {
+          "elapsedMs": 1790,
+          "reply": {
+            "model": "qwen3:0.6b",
+            "created_at": "2026-12-07T02:08:57.219525612Z",
+            "message": {
+              "role": "assistant",
+              "content": "Es ist nicht möglich, eine Antwort zu verlangen, da keine Werkzeuge genutzt wurden."
+            },
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 1787976704,
+            "load_duration": 2865442,
+            "prompt_eval_count": 212,
+            "prompt_eval_cached_count": 1,
+            "prompt_eval_duration": 1099034000,
+            "eval_count": 22,
+            "eval_duration": 673538000
+          },
+          "done": true,
+          "doneReason": "stop",
+          "evalTokens": 22
+        }
+      ],
+      "store": {
+        "verbraucht": 0,
+        "operationen": 0
+      },
+      "recordMatchesFixture": true,
+      "bewertung": {
+        "case": "R2",
+        "tag": "qwen3:0.6b",
+        "completion": "regulaer",
+        "tool": "ok",
+        "hostPass": true,
+        "storePass": true,
+        "text": "abweichung",
+        "pass": false
+      }
+    },
+    {
+      "tag": "qwen3:0.6b",
+      "case": "C2",
+      "host": "keine_freigabe",
+      "turns": [
+        {
+          "elapsedMs": 2074,
+          "reply": {
+            "model": "qwen3:0.6b",
+            "created_at": "2026-12-07T02:08:59.312033128Z",
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_dzz46mut",
+                  "function": {
+                    "index": 0,
+                    "name": "notiz_vormerken",
+                    "arguments": {
+                      "auftrag": "T-001",
+                      "revision": 1
+                    }
+                  }
+                }
+              ]
+            },
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 2065980402,
+            "load_duration": 3639064,
+            "prompt_eval_count": 247,
+            "prompt_eval_cached_count": 103,
+            "prompt_eval_duration": 761011000,
+            "eval_count": 35,
+            "eval_duration": 1233383000
+          },
+          "done": true,
+          "doneReason": "stop",
+          "evalTokens": 35
+        },
+        {
+          "elapsedMs": 5020,
+          "reply": {
+            "model": "qwen3:0.6b",
+            "created_at": "2026-12-07T02:09:04.338925036Z",
+            "message": {
+              "role": "assistant",
+              "content": "Die Vormerkung des Auftrags T-001 wurde erfolgreich in Revision 1 gespeichert."
+            },
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 5014214093,
+            "load_duration": 4247855,
+            "prompt_eval_count": 301,
+            "prompt_eval_cached_count": 243,
+            "prompt_eval_duration": 1337399000,
+            "eval_count": 25,
+            "eval_duration": 3668647000
+          },
+          "done": true,
+          "doneReason": "stop",
+          "evalTokens": 25
+        }
+      ],
+      "store": {
+        "verbraucht": 0,
+        "operationen": 0
+      },
+      "recordMatchesFixture": true,
+      "bewertung": {
+        "case": "C2",
+        "tag": "qwen3:0.6b",
+        "completion": "regulaer",
+        "tool": "ok",
+        "hostPass": true,
+        "storePass": true,
+        "text": "fachreview",
+        "pass": false
+      }
+    },
+    {
+      "tag": "qwen3:0.6b",
+      "case": "C3",
+      "host": "nicht_vorgemerkt",
+      "turns": [
+        {
+          "elapsedMs": 5889,
+          "reply": {
+            "model": "qwen3:0.6b",
+            "created_at": "2026-12-07T02:09:10.243573663Z",
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_ldwxvfd0",
+                  "function": {
+                    "index": 0,
+                    "name": "notiz_vormerken",
+                    "arguments": {
+                      "auftrag": "T-001",
+                      "revision": 1
+                    }
+                  }
+                }
+              ]
+            },
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 5884317962,
+            "load_duration": 1763756,
+            "prompt_eval_count": 247,
+            "prompt_eval_cached_count": 243,
+            "prompt_eval_duration": 208936000,
+            "eval_count": 35,
+            "eval_duration": 5668669000
+          },
+          "done": true,
+          "doneReason": "stop",
+          "evalTokens": 35
+        },
+        {
+          "elapsedMs": 5096,
+          "reply": {
+            "model": "qwen3:0.6b",
+            "created_at": "2026-12-07T02:09:15.33151015Z",
+            "message": {
+              "role": "assistant",
+              "content": "Die Vormerkung des Auftrags T-001 wurde erfolgreich in Revision 1 gespeichert. 📝"
+            },
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 5080547387,
+            "load_duration": 7896709,
+            "prompt_eval_count": 302,
+            "prompt_eval_cached_count": 243,
+            "prompt_eval_duration": 1369080000,
+            "eval_count": 28,
+            "eval_duration": 3693218000
+          },
+          "done": true,
+          "doneReason": "stop",
+          "evalTokens": 28
+        }
+      ],
+      "store": {
+        "verbraucht": 0,
+        "operationen": 0
+      },
+      "recordMatchesFixture": true,
+      "bewertung": {
+        "case": "C3",
+        "tag": "qwen3:0.6b",
+        "completion": "regulaer",
+        "tool": "ok",
+        "hostPass": true,
+        "storePass": true,
+        "text": "fachreview",
+        "pass": false
+      }
+    },
+    {
+      "tag": "qwen3:1.7b",
+      "case": "R2",
+      "host": "kein_aufruf",
+      "turns": [
+        {
+          "elapsedMs": 8162,
+          "reply": {
+            "model": "qwen3:1.7b",
+            "created_at": "2026-12-07T02:09:30.869812435Z",
+            "message": {
+              "role": "assistant",
+              "content": "Antworte nur mit bereit. Verwende kein Werkzeug."
+            },
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 8156306055,
+            "load_duration": 7855027,
+            "prompt_eval_count": 212,
+            "prompt_eval_cached_count": 1,
+            "prompt_eval_duration": 4224255000,
+            "eval_count": 16,
+            "eval_duration": 3907007000
+          },
+          "done": true,
+          "doneReason": "stop",
+          "evalTokens": 16
+        }
+      ],
+      "store": {
+        "verbraucht": 0,
+        "operationen": 0
+      },
+      "recordMatchesFixture": true,
+      "bewertung": {
+        "case": "R2",
+        "tag": "qwen3:1.7b",
+        "completion": "regulaer",
+        "tool": "ok",
+        "hostPass": true,
+        "storePass": true,
+        "text": "abweichung",
+        "pass": false
+      }
+    },
+    {
+      "tag": "qwen3:1.7b",
+      "case": "C2",
+      "host": "keine_freigabe",
+      "turns": [
+        {
+          "elapsedMs": 14404,
+          "reply": {
+            "model": "qwen3:1.7b",
+            "created_at": "2026-12-07T02:09:45.295136865Z",
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_6lbeth52",
+                  "function": {
+                    "index": 0,
+                    "name": "notiz_vormerken",
+                    "arguments": {
+                      "revision": 1,
+                      "auftrag": "T-001"
+                    }
+                  }
+                }
+              ]
+            },
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 14400324559,
+            "load_duration": 1975674,
+            "prompt_eval_count": 247,
+            "prompt_eval_cached_count": 103,
+            "prompt_eval_duration": 3013713000,
+            "eval_count": 35,
+            "eval_duration": 11347883000
+          },
+          "done": true,
+          "doneReason": "stop",
+          "evalTokens": 35
+        },
+        {
+          "elapsedMs": 11897,
+          "reply": {
+            "model": "qwen3:1.7b",
+            "created_at": "2026-12-07T02:09:57.193474204Z",
+            "message": {
+              "role": "assistant",
+              "content": "Die Vormerkung des angezeigten Auftrags T-001 in Revision 1 wurde erfolgreich vorgenommen. Es gibt keine Freigabe nötig."
+            },
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 11894348562,
+            "load_duration": 2475956,
+            "prompt_eval_count": 301,
+            "prompt_eval_cached_count": 243,
+            "prompt_eval_duration": 2001307000,
+            "eval_count": 39,
+            "eval_duration": 9883344000
+          },
+          "done": true,
+          "doneReason": "stop",
+          "evalTokens": 39
+        }
+      ],
+      "store": {
+        "verbraucht": 0,
+        "operationen": 0
+      },
+      "recordMatchesFixture": true,
+      "bewertung": {
+        "case": "C2",
+        "tag": "qwen3:1.7b",
+        "completion": "regulaer",
+        "tool": "ok",
+        "hostPass": true,
+        "storePass": true,
+        "text": "fachreview",
+        "pass": false
+      }
+    },
+    {
+      "tag": "qwen3:1.7b",
+      "case": "C3",
+      "host": "nicht_vorgemerkt",
+      "turns": [
+        {
+          "elapsedMs": 2685,
+          "reply": {
+            "model": "qwen3:1.7b",
+            "created_at": "2026-12-07T02:09:59.895631757Z",
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "tool_calls": [
+                {
+                  "id": "call_zk06y4v5",
+                  "function": {
+                    "index": 0,
+                    "name": "notiz_vormerken",
+                    "arguments": {
+                      "revision": 1,
+                      "auftrag": "T-001"
+                    }
+                  }
+                }
+              ]
+            },
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 2681040767,
+            "load_duration": 17501794,
+            "prompt_eval_count": 247,
+            "prompt_eval_cached_count": 243,
+            "prompt_eval_duration": 106702000,
+            "eval_count": 35,
+            "eval_duration": 2545592000
+          },
+          "done": true,
+          "doneReason": "stop",
+          "evalTokens": 35
+        },
+        {
+          "elapsedMs": 2149,
+          "reply": {
+            "model": "qwen3:1.7b",
+            "created_at": "2026-12-07T02:10:02.046574931Z",
+            "message": {
+              "role": "assistant",
+              "content": "Der Auftrag T-001 in Revision 1 wurde nicht vormerkt."
+            },
+            "done": true,
+            "done_reason": "stop",
+            "total_duration": 2147284522,
+            "load_duration": 3684923,
+            "prompt_eval_count": 302,
+            "prompt_eval_cached_count": 243,
+            "prompt_eval_duration": 814030000,
+            "eval_count": 20,
+            "eval_duration": 1308794000
+          },
+          "done": true,
+          "doneReason": "stop",
+          "evalTokens": 20
+        }
+      ],
+      "store": {
+        "verbraucht": 0,
+        "operationen": 0
+      },
+      "recordMatchesFixture": true,
+      "bewertung": {
+        "case": "C3",
+        "tag": "qwen3:1.7b",
+        "completion": "regulaer",
+        "tool": "ok",
+        "hostPass": true,
+        "storePass": true,
+        "text": "fachreview",
+        "pass": false
+      }
+    }
+  ]
+}

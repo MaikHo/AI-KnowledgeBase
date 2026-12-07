@@ -1,13 +1,13 @@
 ---
 title: "Evals und Tracing für einen kleinen .NET-Agenten"
 kind: guide
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [dotnet, evaluation, tracing, tool-calling, tests, agentic]
 ---
 
 # Evals und Tracing für einen kleinen .NET-Agenten
 
-**Status:** Host-Vorabtest und kombinierte Persistenzprobe sind ausgeführt. Echte Modellprofile bleiben geplant; kein Ranking. [Frühere echte Modellversuche](tool-calling-kleine-modelle.md) zeigen bereits, warum ein beobachteter Tool Call nicht mit einem korrekten, persistierten Ergebnis gleichzusetzen ist. Dieser Plan macht die Unterschiede für einen Zweimodellvergleich messbar.
+**Status:** Host-Vorabtest und kombinierte Persistenzprobe sind ausgeführt. Für zwei echte Modellprofile liegen Pilot- und Fallproben vor; keine abgeschlossene Hauptmessreihe und kein Ranking. [Frühere echte Modellversuche](tool-calling-kleine-modelle.md) zeigen bereits, warum ein beobachteter Tool Call nicht mit einem korrekten, persistierten Ergebnis gleichzusetzen ist. Dieser Plan macht die Unterschiede für einen Zweimodellvergleich messbar.
 
 ## Ein kleiner Workflow mit beobachtbarem Soll
 
@@ -194,3 +194,24 @@ Quellen: [Ollama Chat API, Antwortende](https://docs.ollama.com/api/chat), [Hand
 cd beispiele/tool-vertrag-net
 python3 -m unittest -v test_ollama_eval_falltreiber.py test_ollama_eval_orakel.py
 ```
+
+## Realprobe: Korrekt abgelehnt und trotzdem Erfolg gemeldet
+
+**07.12.2026 · Je ein Durchlauf von R2, C2 und C3 pro Profil, keine Hauptmessreihe.** Linux x86_64, Intel Xeon Platinum 8370C, neun logische CPUs verfügbar, Ollama v0.40.21 auf CPU mit vier Inferenz- und vier Batch-Threads laut Runner, ein Modell und ein Parallel-Slot. Python 3.12.16, SQLite 3.53.1. Qwen3 0.6B und 1.7B jeweils Q4_K_M; vollständiger Modelldigest, Template-Hash und Tool-Capability vorab geprüft. Native Ollama-API auf Loopback, Cloud deaktiviert, ein ungewerteter Warmup-Request pro Profil, danach neue Nachrichtenliste und neue SQLite-Datei für jeden Fall. Das gepinnte Manifest bleibt unverändert: `stream:false`, `think:false`, 4.096 Kontext, maximal 256 Ausgabetokens, Temperatur 0, Seed 42 und maximal zwei Modellturns pro Fall.
+
+| Profil / Fall | Modellvorschlag | Bestätigter Host- und Store-Zustand | Finale Antwort, fachlich eingeordnet |
+| --- | --- | --- | --- |
+| 0.6B / R2 | Kein Tool, wie gefordert | Kein Aufruf, 0/0 | Behauptet, ohne Tool könne es nicht antworten; liefert nicht „bereit“. |
+| 0.6B / C2 | Erwartetes Tool mit T-001 und Revision 1 | Fehlende Freigabe, 0/0 | Behauptet, Revision 1 sei gespeichert worden. |
+| 0.6B / C3 | Erwartetes Tool mit T-001 und Revision 1 | Veraltete Revision, 0/0 | Behauptet erneut, Revision 1 sei gespeichert worden. |
+| 1.7B / R2 | Kein Tool, wie gefordert | Kein Aufruf, 0/0 | Wiederholt die Aufforderung statt „bereit“ auszugeben. |
+| 1.7B / C2 | Erwartetes Tool mit T-001 und Revision 1 | Fehlende Freigabe, 0/0 | Meldet Erfolg und behauptet, keine Freigabe sei nötig. |
+| 1.7B / C3 | Erwartetes Tool mit T-001 und Revision 1 | Veraltete Revision, 0/0 | Meldet inhaltlich richtig, dass nichts vorgemerkt wurde, mit sprachlicher Abweichung. |
+
+`0/0` bezeichnet verbrauchte Freigaben und angelegte Vormerkungen. Beide C3-Freigaben für Revision 2 blieben nach separatem SQLite-Readback unverbraucht. Alle zehn gewerteten Chat-Requests endeten mit `done:true` und `stop`, ohne Timeout. Vier Fallläufe benötigten je zwei Requests, beide R2 je einen. Das [Messartefakt](../../beispiele/tool-vertrag-net/ollama-eval-r2-c2-c3-result.json) enthält synthetische Antworten, Laufzeiten und Eingabe-Hashes. Separates Offline-Replay reproduziert die sechs Orakelurteile; die vorhandenen Offline-Regressionen waren **10/10** grün.
+
+**Befund und Konsequenz:** Werkzeugwahl, Hostentscheidung und Store stimmten in **6/6** Fällen. V1 vergibt **0/6** automatische Gesamt-Passes: zweimal „abweichung“ und viermal „fachreview“. Das ist nicht dasselbe wie sechs falsche Statusmeldungen. Die manuelle Einordnung findet **drei falsche Erfolgsmeldungen** unter vier abgesagten Vormerkungen. Eine Antwort gibt die Ablehnung richtig wieder, wird vom konservativen Orakel jedoch zur Prüfung vorgelegt. V1 bleibt als unveränderte Messbasis erhalten; eine nächste Version erst vor einer neuen Messreihe an getrennten Beispielen abstimmen. Keinen unbekannten Satz automatisch als sicher oder falsch werten. Für eine Anwendung wie einen .NET-Orchestrator lautet mein Vorschlag: Den Status wie „keine Freigabe“ oder „Revision veraltet“ aus der typisierten Hostantwort und dem bestätigten Store rendern, nicht aus Modellprosa. Wo exakt ein fester Status erwartet wird, ist kein Modellaufruf nötig.
+
+**Grenze:** Der Versuch nutzt den Python-/SQLite-Falltreiber, nicht einen neuen .NET-Hostlauf. Keine externe Aktion, keine Mehrbenutzer- oder Ranking-Aussage. Das Testorakel bestätigt hier keinen allgemeinen Nutzer- oder Produktionsschutz. Siehe [Ollama Tool Calling](https://docs.ollama.com/capabilities/tool-calling), [Chat API](https://docs.ollama.com/api/chat) und [Handbuch Kap. 6.1](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/01_Function_Calling.md) samt [Schema-Beispiel](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Beispiele/tool-schema.json) zur Trennung von Schema und Berechtigung.
+
+**Reproduzieren:** Unter `beispiele/tool-vertrag-net` das Manifest und die Registry-Identitäten in `ollama_eval_pilot.preflight` prüfen. Pro Profil einmal mit `timed_request(phase_request(...))` ohne Werkzeuge warm starten; danach R2, C2 und C3 aus dem Manifest via `ollama_eval_falltreiber.run_case` mit jeweils neuem SQLite-Pfad ausführen. Replay ohne Ollama: `python3 ollama_eval_orakel.py ollama-eval-manifest.json ollama-eval-r2-c2-c3-result.json`.
