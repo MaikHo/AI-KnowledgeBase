@@ -1,7 +1,7 @@
 ---
 title: "Agent Loop oder Workflow? Checkpoints in .NET"
 kind: guide
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [agentic-ai, orchestration, dotnet, microsoft-agent-framework]
 ---
 
@@ -84,6 +84,23 @@ Für den Schritt vor der Zieloperation siehe das [Freigabelabor in .NET](freigab
 **Ausgeführt:** Linux x86_64, GCC 14.2.0 mit C99, Warnungen als Fehler; Python 3.12.16 als Treiber. Zwei Durchläufe, jeweils frisches synthetisches Git-Repository mit zwei Worktrees. Es gab eine freie und eine davon abhängige Aufgabe. Zwei parallele CLI-Aufrufe bekamen zusammen **genau einen Claim**. Die abhängige Aufgabe blieb bis zum Abschluss der ersten blockiert und war danach aus dem anderen Worktree verfügbar. Ticketdateien lagen nur im Haupt-Checkout. Kein Modell, keine Skill-Installation, keine verteilte Ausführung, kein Test der Upstream-40er-Suite oder von macOS/Windows. [Versuchstreiber](../../beispiele/agenticket-worktrees/probe.py): gepinnte `agenticket.c` mit `cc -std=c99 -O2 -Wall -Wextra -Werror -pedantic agenticket.c -o agenticket` kompilieren, dann den Treiber aus demselben Verzeichnis mit `python3` ausführen.
 
 **Einordnung:** Für mehrere vertrauenswürdige Coding-Agenten auf einem Rechner ist das ein schlanker lokaler Arbeitsvorrat. Ein Claim ist weder Benutzerberechtigung noch Freigabe zur Umsetzung oder zum Merge. Der Lease koordiniert Ticketzustand; bereits begonnene Schreibvorgänge am Code oder externe Effekte stoppt er nicht. Detaildaten eines laufenden Claims gehören nicht ungeprüft in öffentliche Git-Historie. Für mehrere Rechner oder getrennte Cloud-Runner eine gemeinsame autoritative Queue wählen; Git-Issues bleiben der Auftragseingang, Freigabe und idempotente Wirkung bleiben getrennte Verträge. An vorhandenen Projekten oder Ledgers wurde nichts umgestellt.
+
+## Praxisprobe: Ein Claim ist erst nach Commit gültig
+
+**Frage:** Lohnt sich ein zweiter Worker schon mit einer lokalen SQLite-Queue? Zwei Worker können ihre eigentliche Arbeit überlappen, aber sie können auf dieselbe SQLite-Datei nicht gleichzeitig schreiben. Für den Entwurf ist entscheidend, **wann** der erste Worker die Schreibtransaktion freigibt.
+
+**Primärquellen:** [SQLite: Isolation und WAL](https://www.sqlite.org/isolation.html), [Transaktionsmodi und `BEGIN IMMEDIATE`](https://www.sqlite.org/lang_transaction.html#deferred_immediate_and_exclusive_transactions), [`RETURNING` und ACID](https://www.sqlite.org/lang_returning.html#acid_changes). Ein `RETURNING`-Ergebnis aus einer offenen Transaktion ist kein Nachweis für deren Commit. Die [Handbuchprobe zu Checkpoints](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Beispiele/checkpoints.py) reserviert bereits mit einem bedingten UPDATE, prüft aber einen konkreten Task sequenziell. Dieses Labor prüft die Auswahl des nächsten Tasks bei überlappenden Transaktionen.
+
+**Gemessen am 07.12.2026:** [SQLite-Queue-Labor](../../beispiele/wiederanlauf/test_queue_claim.py), Linux x86_64, Python 3.12.16, SQLite 3.53.1, WAL, zwei unabhängige Verbindungen und zwei synthetische Jobs. Die Testreihenfolge steuert die Überlappung ohne Threads und ohne Sleeps. Timeout 0 macht die Sperre sichtbar; er ist keine Produktionsempfehlung. Zwei unveränderte Läufe bestanden je 4/4. Entfernt man den Filter für freie Jobs, schlagen zwei Regressionen fehl: B reserviert Job 1 erneut statt Job 2.
+
+| Probe | Beobachtung |
+|---|---|
+| A hat `UPDATE … RETURNING` ausgeführt, aber noch nicht committet | Die zweite Verbindung sieht beide Jobs als frei. Nach Rollback kann B Job 1 reservieren. |
+| A hält die Schreibtransaktion offen, B versucht einen Claim | B erhält `SQLITE_BUSY`, obwohl noch ein zweiter Job frei ist. Ein Leseschritt aus B bleibt möglich. |
+| A committet und schließt Job 1 noch nicht ab | B reserviert Job 2; ein weiterer Claim liefert keinen Job. Das Labor prüft die Freigabe der Schreibsperre, nicht Ausführungsdurchsatz. |
+| Getrenntes SELECT, danach unbedingtes UPDATE | A und B wählen Job 1. Beide Schreibvorgänge melden eine geänderte Zeile; B überschreibt A. |
+
+**Entscheidung für den Orchestrator:** Reservierung in einer kurzen Transaktion abschließen und den Worker erst nach erfolgreichem Commit starten. Inferenz, Tool-Ausführung und Wartezeiten gehören nicht in die Schreibtransaktion. `SQLITE_BUSY` als vorübergehende Konkurrenz behandeln, nicht als leere Queue; Wiederholungen begrenzen und getrennt von der fachlichen Auftragsausführung erfassen. Das Labor hat weder Lease-Übernahme noch Fencing oder Ziel-Deduplizierung neu getestet; dafür gilt das [Crash-Labor](#ausgeführtes-crash-labor-zwei-verschiedene-zusagen). Keine Aussage zu Multi-Host, .NET-Providern oder Durchsatz. Vor einem Broker-Wechsel bei gleicher synthetischer Last Queue-Wartezeit (p50/p95), Durchsatz und Busy-Konflikte für ein und mehrere Worker vergleichen.
 
 ## Quellen
 
