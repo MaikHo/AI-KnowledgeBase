@@ -80,6 +80,8 @@ Doppelte Abschnittstitel im selben Markdown zeigen, warum eine Überschrift alle
 
 [Reproduktionscode](../../beispiele/rag-git-zitate/test_rag_grants.py): vom Repository-Stamm `python3 beispiele/rag-git-zitate/test_rag_grants.py -v`.
 
+Eine konkrete .NET-Referenz für OCR-Fallback, Indexgeneration und Seitenanker ist die [PDF-Inhaltssuche am Jellyfin-Beispiel](dotnet-pdf-inhaltssuche.md).
+
 ## Quellen
 
 - [Ollama: Generate embeddings](https://docs.ollama.com/api/embed)
