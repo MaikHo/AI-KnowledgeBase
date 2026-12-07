@@ -1,0 +1,9 @@
+inputs A:-1,1, B:-1,1, Label:-1,1
+outputs A.output:-1,1, B.output:-1,1, Label.output:-1,1, CleanB.output:-1,1, Features.output:-1,2, mlnet.Features.unusedOutput:1,1, PredictedLabel.output:-1,1, Score.output:-1,1, Probability.output:-1,1
+training-schema with selected outputs A, B, Label
+selected inputs A, B
+selected outputs PredictedLabel.output, Score.output, Probability.output
+0 ML.NET 0.2753029 0.5683943 True / ONNX 0.2753029 0.5683943 True
+1 ML.NET 2.0570686 0.8866599 True / ONNX 2.0570686 0.88665986 True
+2 ML.NET -0.4917875 0.37947258 False / ONNX -0.4917875 0.37947258 False
+3 ML.NET -0.98496735 0.27190727 False / ONNX -0.98496735 0.27190727 False
