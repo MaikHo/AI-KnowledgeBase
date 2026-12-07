@@ -1,7 +1,7 @@
 ---
 title: "Lokale Embeddings mit Ollama und LM Studio wechseln"
 kind: guide
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [rag, embeddings, ollama, lm-studio, postgresql, pgvector]
 ---
 
@@ -46,6 +46,24 @@ Doppelte Abschnittstitel im selben Markdown zeigen, warum eine Überschrift alle
 **Grenze:** Der Blobvergleich ist ein konservativer Frischecheck auf Dateiebene, kein Autorisierungsnachweis, kein semantischer Abschnittsvergleich und keine Verfolgung von Umbenennungen. Er kennt nicht den Inhalt noch nicht indexierter Dateien und sagt nichts über Änderungen nach Wahl des Snapshots. Ein produktiver Adapter muss Grant und Scope unabhängig prüfen; historische Inhalte nur bei ausdrücklich historischer Anfrage und zulässigem Zugriff verwenden. Kein Embedding, Reranker, Modell oder ANN in diesem Versuch ausgeführt.
 
 [Reproduktionscode](../../beispiele/rag-git-zitate/test_git_citations.py): vom Repository-Stamm `python3 beispiele/rag-git-zitate/test_git_citations.py -v`.
+## Praxisprobe: Ein Widerruf darf nicht auf den Reindex warten
+
+**Ausgeführt am 07.12.2026:** Zwei Läufe mit jeweils **5/5 Tests** auf Linux x86_64, Python 3.12.16 und SQLite 3.53.1 mit FTS5 und WAL. Zwei synthetische Dokumente und zwei getrennte Identitäten. Der Retrieval-Adapter filtert mit einem Join gegen die Freigabe und gibt nur Referenzen mit Freigabegeneration aus. Der Context Builder prüft Identität, Freigabe und Generation erneut, bevor er Text übernimmt. Zwei Verbindungen und explizite Transaktionsgrenzen legen die Reihenfolge fest; kein Sleep, kein Modell.
+
+| Fall | Beobachtung |
+| --- | --- |
+| Freigabe unverändert | Jede Identität findet ihr Dokument. Der Context Builder verwirft die Referenz der anderen Identität. |
+| Widerruf vor der Suche | Der Rohindex liefert weiterhin 2 Treffer. Die betroffene Identität erhält keinen Kandidaten, die andere weiterhin ihren Text. |
+| Widerruf nach der Suche | Der zuvor zulässige Kandidat enthält nur eine Referenz. Die aktuelle Prüfung liefert keinen Text. |
+| Erneute Prüfung in derselben offenen Lesetransaktion | Der alte WAL-Snapshot sieht die alte Freigabe auch nach dem Commit des Widerrufs. Die Prüfung über eine frische Verbindung verwirft dieselbe Referenz. |
+| Widerruf und Wiederfreigabe | Die Referenz aus Generation 1 bleibt unbrauchbar; eine neue Suche liefert Generation 3. Ohne Generationsvergleich schlug diese Regression wie erwartet fehl. |
+
+**Einordnung:** [Kap. 8.4 mit dem Vektorlabor](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/08_Memory_RAG_und_Domain_Knowledge/04_Vektordatenbanken.md) begrenzt Kandidaten bereits im Retrieval. Das bleibt nötig; die Probe ergänzt die Prüfung in einer späteren Pipeline-Stufe. Sie bestätigt die dokumentierte [Snapshot-Isolation in SQLite](https://www.sqlite.org/isolation.html) für dieses Fixture. Eine frische Verbindung ist hier nur das Mittel für einen frischen Lesestand, keine allgemeine Sicherheitsanforderung an Connection Pooling. In einer verteilten Architektur genügt ein neuer Read auf einer verzögerten Replica oder einem alten Cache nicht. Prüfe vor jedem externen Reranker oder Modell, der den Text zu sehen bekommt; auch eine Wiedervorlage aus Cache oder Queue muss erneut geprüft werden.
+
+**Grenze:** Der Versuch belegt die Sequenz bis zum Lesen des Texts, nicht das Rennen zwischen letzter Prüfung und tatsächlichem Versand. Dafür braucht ein Produkt eine explizite Zusage, ab welchem bestätigten Zeitpunkt ein Widerruf für laufende Auslieferungen gilt, und einen passenden Test am echten Gateway. Bereits gesendete Inhalte werden nicht zurückgerufen. Kein ANN, keine Netzwerkauslieferung, kein gemessener Recall während eines Reindex. FTS-Treffer, Zugriff und Reindex damit getrennt bewerten.
+
+[Reproduktionscode](../../beispiele/rag-git-zitate/test_rag_grants.py): vom Repository-Stamm `python3 beispiele/rag-git-zitate/test_rag_grants.py -v`.
+
 ## Quellen
 
 - [Ollama: Generate embeddings](https://docs.ollama.com/api/embed)
