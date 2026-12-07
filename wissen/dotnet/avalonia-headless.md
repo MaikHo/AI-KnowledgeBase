@@ -1,7 +1,7 @@
 ---
 title: "AvaloniaUI: Headless-Tests als Feedback für Coding-Agenten"
 kind: guide
-updated: 2026-12-06
+updated: 2026-12-07
 tags: [avalonia, dotnet, xunit, testing]
 ---
 
@@ -45,6 +45,22 @@ dotnet test new/Probe.csproj -c Release --no-restore
 # Absichtlich rot: genau ein Test scheitert, der Getter bleibt grün.
 DROP_STATUS_NOTIFICATION=1 dotnet test new/Probe.csproj -c Release --no-build
 ~~~
+
+## Praxisprobe: Idle ist noch keine Command-Bereitschaft
+
+**Übertragbarer Befund aus dem [öffentlichen B-Studio-Experiment](https://github.com/MaikHo/MaiksB-Studio/blob/60a96c6d93c3948da3f71a77ed98b13a67e7d34d/docs/offline-explorer-nachpruefung-v1.md#linux-headless-warum-kann-canexecute-noch-false-sein), 07.12.2026.** Linux x64, SDK 10.0.404, Avalonia 11.3.9 und ReactiveUI 20.1.1. Keine neue Testausführung für diese Notiz. Das Experiment reproduzierte einen kontrollierten Zwischenzustand, nicht zwangsläufig das exakte Scheduling eines früheren sporadischen Fehlers.
+
+[ReactiveUI 20.1.1](https://github.com/reactiveui/ReactiveUI/blob/20.1.1/src/ReactiveUI/ReactiveCommand/ReactiveCommand.cs#L725-L762) kombiniert die fachliche Zulässigkeit des Commands mit seinem eigenen `!IsExecuting`. Die [Ende-Meldung an seinen Scheduler](https://github.com/reactiveui/ReactiveUI/blob/20.1.1/src/ReactiveUI/ReactiveCommand/ReactiveCommand.cs#L820-L845) ist getrennt von dem Ergebnis, das die Testmethode mit `ToTask` beobachtet. Ein `await` wartet hier also nicht auf alle UI-Beobachter. Auf Avalonia 11.3.9 kann der [UI-Scheduler](https://github.com/AvaloniaUI/Avalonia/blob/11.3.9/src/Avalonia.ReactiveUI/AvaloniaScheduler.cs#L36-L72) an `Background` zustellen; [`RunJobs(Loaded)`](https://github.com/AvaloniaUI/Avalonia/blob/11.3.9/src/Avalonia.Base/Threading/Dispatcher.Queue.cs#L48-L69) garantiert nicht, diese niedrigere Priorität zu verarbeiten.
+
+| Synchronisationspunkt | Beobachteter Zustand |
+| --- | --- |
+| Erste Operation beendet, Ausgabe-Scheduler kontrolliert angehalten | Host ist idle, der zweite Kandidat ist im ViewModel und als Buttonparameter gesetzt. `IsExecuting == true`, `CanExecute(second) == false`. |
+| Nur die ausstehende Scheduler-Zustellung freigegeben | `IsExecuting == false`, `CanExecute(second) == true`. Der zweite Inhalt lässt sich öffnen und erscheint in der sichtbaren Vorschau. |
+| Negative Kontrolle bei angehaltener Zustellung | Eine sofortige positive `CanExecute`-Assertion schlägt am vorgesehenen Punkt fehl. Nach Rücknahme ist der fokussierte Test grün. |
+
+**Für eigene Tests:** Erst prüfen, dass die erwartete Auswahl und der Parameter tatsächlich gebunden sind. Dann auf das nächste erwartete `CanExecute` im passenden Ausführungskontext mit begrenzter Wartezeit synchronisieren, die Aktion auslösen und ihr konkretes Ergebnis am Control prüfen. Ein pauschaler Sleep oder großzügigeres Dispatcher-Draining überprüft den Vertrag nicht. Ebenso reicht ein beliebiges `true` nicht, wenn es noch zum vorherigen Kandidaten gehören könnte. Fachliche Zulässigkeit, Command-Ausführbarkeit und sichtbares Ergebnis bleiben verschiedene Assertions.
+
+[Reproduktionsquelltext und red/green-Prüfung](https://github.com/MaikHo/MaiksB-Studio/pull/74#issuecomment-7475519475). Die Negativkontrolle setzt den Prüfgedanken aus [Handbuch Kap. 9.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/09_Professionelle_Softwareentwicklung/05_Tests.md) auf eine echte UI-Zustandsgrenze um. Kein Nachweis zu anderen ReactiveUI-Versionen, nativer Bedienbarkeit oder Zugriffsberechtigungen.
 
 ## Quellen
 
