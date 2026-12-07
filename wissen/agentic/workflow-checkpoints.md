@@ -102,6 +102,26 @@ Für den Schritt vor der Zieloperation siehe das [Freigabelabor in .NET](freigab
 
 **Entscheidung für den Orchestrator:** Reservierung in einer kurzen Transaktion abschließen und den Worker erst nach erfolgreichem Commit starten. Inferenz, Tool-Ausführung und Wartezeiten gehören nicht in die Schreibtransaktion. `SQLITE_BUSY` als vorübergehende Konkurrenz behandeln, nicht als leere Queue; Wiederholungen begrenzen und getrennt von der fachlichen Auftragsausführung erfassen. Das Labor hat weder Lease-Übernahme noch Fencing oder Ziel-Deduplizierung neu getestet; dafür gilt das [Crash-Labor](#ausgeführtes-crash-labor-zwei-verschiedene-zusagen). Keine Aussage zu Multi-Host, .NET-Providern oder Durchsatz. Vor einem Broker-Wechsel bei gleicher synthetischer Last Queue-Wartezeit (p50/p95), Durchsatz und Busy-Konflikte für ein und mehrere Worker vergleichen.
 
+## Praxisprobe: Wann mehr SQLite-Worker helfen
+
+**Gemessen am 07.12.2026.** Zwei frische Durchläufe, je fünf Wiederholungen pro Variante und 96 zu Beginn verfügbare synthetische Jobs pro Wiederholung. Linux x86_64, ext4, Python 3.12.16, SQLite 3.53.1, WAL und `synchronous=FULL`; ein Thread und eine eigene Verbindung pro Worker, kein geteilter Connection-Handle. Die Messuhr startet an der gemeinsamen Startbarriere, nachdem die Verbindungen offen sind. Reservierung und Abschluss sind separate `BEGIN IMMEDIATE`-Transaktionen. Bei `SQLITE_BUSY` am Transaktionsbeginn zählt das Labor den Fehlversuch und wartet 0,5 ms bis zum nächsten Versuch, mit einem Zeitbudget pro Lauf. Das ist eine sichtbare **Benchmark-Variante**, keine Produktionsvorgabe.
+
+| Worker / synthetische Arbeit | Jobs/s · Median, Lauf A / B | Batch-Wartezeit bis bestätigtem Claim p50 / p95 (ms), A → B | Beobachtete BUSY-Versuche gesamt, A / B |
+| --- | ---: | --- | ---: |
+| 1 / keine | 476 / 706 | 99 / 192 → 71 / 129 | 0 / 0 |
+| 4 / keine | 443 / 632 | 110 / 204 → 71 / 141 | 5.521 / 3.846 |
+| 1 / 2,5 ms außerhalb | 198 / 240 | 243 / 461 → 200 / 379 | 0 / 0 |
+| 4 / 2,5 ms außerhalb | 430 / 587 | 114 / 209 → 81 / 152 | 3.708 / 2.110 |
+| 4 / 2,5 ms in der Claim-Transaktion | 200 / 234 | 243 / 456 → 205 / 389 | 12.229 / 10.556 |
+
+p50/p95 sind jeweils Median der fünf individuellen Laufquantile, **keine Einzel-Request-SLOs**. Die Busy-Zahl zählt erneute Versuche (Claim und Finish) über fünf Wiederholungen; ein Job kann mehrere Versuche auslösen. In allen 50 Messungen wurden alle 96 Jobs genau einmal abgeschlossen und aus einer neuen Verbindung mit dem bestätigten Besitzer zurückgelesen. Eine synthetische falsche Besitzerbindung brach den Lauf mit `FINISH-OWNERSHIP` ab. [Code, vollständige Messdaten und Startbefehl](../../beispiele/wiederanlauf/worker-benchmark/README.md).
+
+**Einordnung:** Bei reiner SQLite-Schreibarbeit waren vier Worker in beiden Serien langsamer als einer. Bei kurzer, parallelisierbarer Wartezeit **außerhalb** der Transaktion erreichten vier Worker rund 2,2× bzw. 2,4× den Durchsatz des einzelnen Workers. Dieselbe Wartezeit **innerhalb** der Claim-Transaktion ließ diesen Vorteil verschwinden und steigerte die Anzahl der Lockkonflikte. Deshalb zuerst Transaktionsdauer und Wartestelle messen; ein Broker oder ein höheres Workerlimit löst keinen serialisierten Schreibabschnitt. Die starken absoluten Schwankungen zwischen den Serien sind ein Grund, nur die Richtung und die gemessenen Bedingungen zu übertragen.
+
+**Grenzen:** Kein Modell, keine CPU-intensive Arbeit, kein serieller Netzwerkdienst, keine Leasing-/Crash-/Multi-Host- oder PostgreSQL-Aussage. Feste Batch-Zufuhr statt offenem Ankunftsstrom; keine Lastobergrenze oder Fairnessgarantie. Das Negativszenario hält absichtlich die SQLite-Sperre mit synthetischer Wartezeit, führt aber keinen echten Zieleffekt aus.
+
+**Primärquellen:** [SQLite: ein gleichzeitiger Writer und BEGIN IMMEDIATE](https://www.sqlite.org/lang_transaction.html#deferred_immediate_and_exclusive_transactions), [WAL: Parallelität und BUSY](https://www.sqlite.org/wal.html), [PRAGMA synchronous](https://www.sqlite.org/pragma.html#pragma_synchronous), [SQLite-Lizenz](https://www.sqlite.org/copyright.html). [Handbuch Kap. 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) diskutiert Persistenzaufwand und fachliche Zustandsgrenzen; der hier gemessene Durchsatz ist eine separate Frage.
+
 ## Quellen
 
 - [Microsoft Agent Framework: Überblick](https://learn.microsoft.com/agent-framework/overview/)

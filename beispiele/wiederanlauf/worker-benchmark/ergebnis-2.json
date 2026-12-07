@@ -1,0 +1,265 @@
+{
+  "machine": "x86_64",
+  "system": "Linux",
+  "python": "3.12.16",
+  "sqlite": "3.53.1",
+  "config": {
+    "jobs": 96,
+    "repeats": 5,
+    "simulated_work_ms": 2.5,
+    "begin_busy_backoff_ms": 0.5,
+    "run_budget_s": 10
+  },
+  "trials": [
+    {
+      "workers": 1,
+      "work": "none",
+      "completed": 96,
+      "jobs_per_s": 686.3,
+      "claim_p50_ms": 70.72,
+      "claim_p95_ms": 132.65,
+      "busy_claim": 0,
+      "busy_finish": 0
+    },
+    {
+      "workers": 4,
+      "work": "none",
+      "completed": 96,
+      "jobs_per_s": 549.7,
+      "claim_p50_ms": 82.38,
+      "claim_p95_ms": 163.14,
+      "busy_claim": 404,
+      "busy_finish": 464
+    },
+    {
+      "workers": 1,
+      "work": "outside",
+      "completed": 96,
+      "jobs_per_s": 240.0,
+      "claim_p50_ms": 199.51,
+      "claim_p95_ms": 378.91,
+      "busy_claim": 0,
+      "busy_finish": 0
+    },
+    {
+      "workers": 4,
+      "work": "outside",
+      "completed": 96,
+      "jobs_per_s": 555.0,
+      "claim_p50_ms": 80.95,
+      "claim_p95_ms": 161.09,
+      "busy_claim": 24,
+      "busy_finish": 440
+    },
+    {
+      "workers": 4,
+      "work": "inside",
+      "completed": 96,
+      "jobs_per_s": 236.6,
+      "claim_p50_ms": 204.72,
+      "claim_p95_ms": 385.61,
+      "busy_claim": 1404,
+      "busy_finish": 660
+    },
+    {
+      "workers": 4,
+      "work": "none",
+      "completed": 96,
+      "jobs_per_s": 701.2,
+      "claim_p50_ms": 70.72,
+      "claim_p95_ms": 126.53,
+      "busy_claim": 559,
+      "busy_finish": 130
+    },
+    {
+      "workers": 1,
+      "work": "outside",
+      "completed": 96,
+      "jobs_per_s": 248.2,
+      "claim_p50_ms": 191.83,
+      "claim_p95_ms": 365.97,
+      "busy_claim": 0,
+      "busy_finish": 0
+    },
+    {
+      "workers": 4,
+      "work": "outside",
+      "completed": 96,
+      "jobs_per_s": 560.1,
+      "claim_p50_ms": 86.96,
+      "claim_p95_ms": 159.83,
+      "busy_claim": 42,
+      "busy_finish": 410
+    },
+    {
+      "workers": 4,
+      "work": "inside",
+      "completed": 96,
+      "jobs_per_s": 225.2,
+      "claim_p50_ms": 212.34,
+      "claim_p95_ms": 406.08,
+      "busy_claim": 1690,
+      "busy_finish": 456
+    },
+    {
+      "workers": 1,
+      "work": "none",
+      "completed": 96,
+      "jobs_per_s": 711.6,
+      "claim_p50_ms": 69.55,
+      "claim_p95_ms": 127.18,
+      "busy_claim": 0,
+      "busy_finish": 0
+    },
+    {
+      "workers": 1,
+      "work": "outside",
+      "completed": 96,
+      "jobs_per_s": 241.3,
+      "claim_p50_ms": 194.89,
+      "claim_p95_ms": 375.92,
+      "busy_claim": 0,
+      "busy_finish": 0
+    },
+    {
+      "workers": 4,
+      "work": "outside",
+      "completed": 96,
+      "jobs_per_s": 634.3,
+      "claim_p50_ms": 73.62,
+      "claim_p95_ms": 140.87,
+      "busy_claim": 33,
+      "busy_finish": 331
+    },
+    {
+      "workers": 4,
+      "work": "inside",
+      "completed": 96,
+      "jobs_per_s": 236.0,
+      "claim_p50_ms": 204.86,
+      "claim_p95_ms": 387.11,
+      "busy_claim": 1317,
+      "busy_finish": 759
+    },
+    {
+      "workers": 1,
+      "work": "none",
+      "completed": 96,
+      "jobs_per_s": 712.1,
+      "claim_p50_ms": 70.19,
+      "claim_p95_ms": 128.36,
+      "busy_claim": 0,
+      "busy_finish": 0
+    },
+    {
+      "workers": 4,
+      "work": "none",
+      "completed": 96,
+      "jobs_per_s": 684.4,
+      "claim_p50_ms": 66.9,
+      "claim_p95_ms": 132.2,
+      "busy_claim": 682,
+      "busy_finish": 25
+    },
+    {
+      "workers": 4,
+      "work": "outside",
+      "completed": 96,
+      "jobs_per_s": 596.3,
+      "claim_p50_ms": 82.76,
+      "claim_p95_ms": 150.75,
+      "busy_claim": 38,
+      "busy_finish": 380
+    },
+    {
+      "workers": 4,
+      "work": "inside",
+      "completed": 96,
+      "jobs_per_s": 234.1,
+      "claim_p50_ms": 203.17,
+      "claim_p95_ms": 388.94,
+      "busy_claim": 951,
+      "busy_finish": 1135
+    },
+    {
+      "workers": 1,
+      "work": "none",
+      "completed": 96,
+      "jobs_per_s": 706.1,
+      "claim_p50_ms": 70.79,
+      "claim_p95_ms": 129.39,
+      "busy_claim": 0,
+      "busy_finish": 0
+    },
+    {
+      "workers": 4,
+      "work": "none",
+      "completed": 96,
+      "jobs_per_s": 632.1,
+      "claim_p50_ms": 66.61,
+      "claim_p95_ms": 141.42,
+      "busy_claim": 303,
+      "busy_finish": 454
+    },
+    {
+      "workers": 1,
+      "work": "outside",
+      "completed": 96,
+      "jobs_per_s": 220.6,
+      "claim_p50_ms": 210.32,
+      "claim_p95_ms": 413.47,
+      "busy_claim": 0,
+      "busy_finish": 0
+    },
+    {
+      "workers": 4,
+      "work": "inside",
+      "completed": 96,
+      "jobs_per_s": 214.7,
+      "claim_p50_ms": 225.49,
+      "claim_p95_ms": 426.03,
+      "busy_claim": 2148,
+      "busy_finish": 36
+    },
+    {
+      "workers": 1,
+      "work": "none",
+      "completed": 96,
+      "jobs_per_s": 526.1,
+      "claim_p50_ms": 99.57,
+      "claim_p95_ms": 176.42,
+      "busy_claim": 0,
+      "busy_finish": 0
+    },
+    {
+      "workers": 4,
+      "work": "none",
+      "completed": 96,
+      "jobs_per_s": 574.2,
+      "claim_p50_ms": 80.95,
+      "claim_p95_ms": 158.28,
+      "busy_claim": 658,
+      "busy_finish": 167
+    },
+    {
+      "workers": 1,
+      "work": "outside",
+      "completed": 96,
+      "jobs_per_s": 233.3,
+      "claim_p50_ms": 205.41,
+      "claim_p95_ms": 390.73,
+      "busy_claim": 0,
+      "busy_finish": 0
+    },
+    {
+      "workers": 4,
+      "work": "outside",
+      "completed": 96,
+      "jobs_per_s": 587.0,
+      "claim_p50_ms": 79.9,
+      "claim_p95_ms": 152.18,
+      "busy_claim": 38,
+      "busy_finish": 374
+    }
+  ]
+}
