@@ -33,6 +33,7 @@ foreach (var c in cases)
     Console.WriteLine($"{(pass ? "PASS" : "FAIL")} {c.Name}: {turn.End}, proposals={accepted}");
     if (!pass) failed++;
 }
+failed += await LoopbackProbe.RunAsync(Call, Done, ReadTurnAsync);
 return failed == 0 ? 0 : 1;
 
 static string Join(params string[] lines) => string.Join("\n", lines) + "\n";

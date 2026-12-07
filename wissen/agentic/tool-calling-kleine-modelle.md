@@ -111,6 +111,13 @@ Beim isolierten Review desselben Stacks entstand eine ähnliche Trennung zwische
 
 Das [Handbuch Kap. 6.1](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/01_Function_Calling.md) trennt Werkzeugvorschlag, Validierung und Ausführung. Das zugehörige [Ollama-Beispiel](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Beispiele/ollama-chat.sh) arbeitet bewusst mit `stream:false`. Die Probe ergänzt die vorherliegende Transportabnahme für native Streams, ohne den nicht-streamenden Pfad als fehlerhaft einzustufen.
 
+
+### Folgeprobe: HTTP-Header-Timeout ist kein Body-Timeout
+
+Im selben [C#-Labor](../../beispiele/ollama-stream-abschluss/README.md) prüft ein echter Loopback-HTTP-Client den Abbruch **nach** einem vollständigen Vorschlagsframe. Der synthetische Peer hält den Abschluss zurück; die Probe wartet auf einen tatsächlich ausstehenden Socket-Read. Erst dann löst sie entweder den Aufruferabbruch oder eine eigene Body-Deadline aus. In beiden Fällen: `Canceled`, kein Kandidat. Ohne Body-Deadline bleibt der Read trotz bereits verstrichener `HttpClient.Timeout`-Dauer ausstehend und endet erst nach Freigabe des Peers erfolgreich. 14/14 Fälle unter Linux x64, SDK 10.0.404, zwei bytegleiche Ausgaben. Die Mutation, die den Abbruchtoken nicht an den ausstehenden Read weitergibt, ließ beide Abbruchfälle erwartungsgemäß fehlschlagen.
+
+**Für den Host:** Header-Budget und Budget für den gesamten Body getrennt festlegen; das Body-Budget mit dem Nutzerabbruch [verknüpfen](https://learn.microsoft.com/en-us/dotnet/api/system.threading.cancellationtokensource.createlinkedtokensource?view=net-10.0) und das Token bis zum tatsächlichen `ReadAsync` durchreichen. Timeout und Nutzerabbruch getrennt protokollieren, auch wenn beide lokal keine Kandidaten ergeben. Eine beendete Client-Lesung beweist nicht, dass die Modellinferenz oder ein früherer externer Effekt beendet wurde. Der Loopback-Versuch hat keinen Live-Provider angesprochen.
+
 ## Quellen
 
 - [OpenCodeBuch: Versuchsdokumentation, gepinnter Stand](https://github.com/MaikHo/OpenCodeBuch/blob/46bb9b86d40784b2f3c34d9f113b303b17560af0/maintainer/design-15-task-admin.md), [Echtmodell-Testskript](https://github.com/MaikHo/OpenCodeBuch/blob/46bb9b86d40784b2f3c34d9f113b303b17560af0/Template/examples/task-admin/test_model.py) und [A/B-Vergleich des Tool-Vertrags](https://github.com/MaikHo/OpenCodeBuch/compare/bc4ae732ebcffd3defdc6e9090e7038ca5db2242...ffe2fde64efc3dcfe79d32b66a85460b6c05846c).

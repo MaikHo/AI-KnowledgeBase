@@ -1,16 +1,24 @@
 # Ollama-NDJSON: Abschluss vor Werkzeugwahl
 
-Kleine Offline-Probe für C#/.NET 10.0.404:
+C#/.NET 10.0.404, ohne Zusatzpakete. Zehn Parserfälle mit `MemoryStream`, vier Fälle über echtes HTTP auf `127.0.0.1`. Der Loopback-Peer ist synthetisch und führt weder Modell noch Werkzeug aus.
 
 ```sh
 dotnet run --project OllamaStreamProbe.csproj -c Release
 ```
 
-[Erwartete Ausgabe](result.txt), SHA-256 `65f6cbbf32692bbee5d09b85f0ed5afacb30ebccfcaee750e286a2cc538a415a`. Zwei Ausführungen auf Linux x64 waren bytegleich, 10/10 Fälle; die zweite nach sauberem Build.
+[Erwartete Ausgabe](result.txt), SHA-256 `822daa79eee498315eac9b58f792f6be15d8abb05a39f2636731513e98059ec4`. Zwei Ausführungen auf Linux x64 waren bytegleich, **14/14 Fälle**. Nach Rücknahme der Socket-Mutation und sauberem Neubau blieb die Ausgabe bytegleich.
 
-- Synthetischer HTTP-Status und NDJSON-Body als MemoryStream; Lese-Buffer 7 Byte für fragmentierte Zeilen und UTF-8. Keine Pakete, kein Server, kein Modell, kein Netzwerk für den Versuch. Kein Tool wird ausgeführt.
-- Das Labor akzeptiert einen `done:true`-Frame nur mit `done_reason:stop` und ohne Fehler. EOF, Fehler trotz HTTP 200, Abbruch, falsches JSON oder Budgetüberschreitung geben keine Kandidaten weiter. Trunkierung durch `length` und Cancellation vor dem Lesen sind getrennte Fälle.
-- Rote Kontrolle: Im EOF-Zweig versuchsweise `new Turn(StreamEnd.Completed, proposals)` zurückgeben. Die beiden Fälle `clean-eof-is-not-done` und `partial-line` schlagen mit jeweils einem fälschlich weitergegebenen Kandidaten fehl (Exitcode 1). Änderung zurücknehmen und mit `dotnet clean -c Release` neu bauen.
-- Die kleinen Byte- und Mengenlimits sind Testparameter, keine Produktionsempfehlung. Das Labor geht von vollständigen Tool-Call-Objekten aus; es setzt keine OpenAI-kompatiblen SSE-/Argument-Deltas zusammen, prüft keine Argumentautorität und beweist weder live Provider-Timeouts noch während des Lesens ausgelöste Cancellation. Eine `stop`-Policy muss gegen die ausgewählte Provider-/Modellversion geprüft werden.
+## Parser
 
-[Einordnung und Primärquellen](../../wissen/agentic/tool-calling-kleine-modelle.md#praxisprobe-ein-streamfragment-ist-noch-kein-werkzeugkandidat).
+- Lese-Buffer 7 Byte für fragmentierte Zeilen und UTF-8. Nur `done:true` mit `done_reason:stop` und ohne Fehler schließt den Labor-Turn erfolgreich ab. EOF, Fehler trotz HTTP 200, Cancellation, falsches JSON, Trunkierung oder Budgetüberschreitung geben keine Kandidaten weiter.
+- Rote Kontrolle der ersten Probe: Im EOF-Zweig versuchsweise `new Turn(StreamEnd.Completed, proposals)` zurückgeben. Zwei Fälle schlagen mit je einem fälschlich weitergegebenen Kandidaten fehl (Exitcode 1).
+
+## HTTP-Body und Cancellation
+
+- Der Peer sendet `200 OK`, Ankündigung der vollständigen Länge und einen gültigen Vorschlag. Er hält den Terminalframe hinter einer Freigabe zurück. Der Beobachter signalisiert erst, wenn der erste Frame vollständig gelesen wurde und das nächste Netzwerk-`ReadAsync` tatsächlich aussteht.
+- Freigabe des Peers ergibt einen Kandidaten. Expliziter Aufruferabbruch oder Ablauf des Body-Budgets liefern je `Canceled` und **null** Kandidaten. Ein `HttpClient.Timeout` von 800 ms schützt dieses Body-Lesen nicht: Im Vergleich blieb es ohne separates Body-Budget noch während des anschließenden Beobachtungsfensters von 1100 ms offen und gelang erst nach Freigabe.
+- Rote Kontrolle: Im `ObservedBody` den Transporttoken nach dem ersten Frame durch `CancellationToken.None` ersetzen. Die beiden Abbruchfälle verfehlen die Abnahme (äußerer `TimeoutException`, Exitcode 1). Änderung zurücknehmen und mit `dotnet clean -c Release` neu bauen.
+
+Die Zeit- und Bytebudgets sind Testparameter, keine Produktionsvorgabe; das Body-Testbudget beginnt kontrolliert erst beim ausstehenden Lesen, ein gesamtes Body-Budget im Host dagegen vor dem ersten Lesen. Kein realer Provider, TLS/Proxy, SSE, Tool-Dispatch, Stoppen der Modellinferenz oder Abbruch eines bereits ausgeführten Zieleffekts getestet. Die `stop`-Policy muss gegen die ausgewählte Provider-/Modellversion geprüft werden.
+
+[Einordnung und Primärquellen](../../wissen/agentic/tool-calling-kleine-modelle.md#folgeprobe-http-header-timeout-ist-kein-body-timeout).

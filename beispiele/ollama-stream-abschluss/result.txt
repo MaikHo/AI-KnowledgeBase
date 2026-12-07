@@ -8,3 +8,7 @@ PASS invalid-json: ProtocolError, proposals=0
 PASS line-budget: Limit, proposals=0
 PASS length-is-not-stop: UnacceptedCompletion, proposals=0
 PASS cancel-before-read: Canceled, proposals=0
+PASS loopback-finish
+PASS loopback-caller-cancel
+PASS loopback-body-deadline
+PASS loopback-headers-timeout-only
