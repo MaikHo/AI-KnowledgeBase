@@ -4,7 +4,7 @@ Keine Aufgabenliste für ein bestimmtes Produkt. Neue Fragen aufnehmen, wenn sie
 
 ## Coding-Agenten
 
-- OpenCode, Qwen Code und Codex: dieselbe kleine .NET-Änderung bearbeiten lassen. Zuerst öffentlich dokumentierte CLI-Versionen, Lizenz, Projektregeln, Freigaben, Modellanbindung und nichtinteraktiven Modus erfassen. Im Versuch nur synthetischen Code verwenden. Vergleich: Diff-Größe, grüne Tests, Zahl notwendiger Eingriffe und Reproduzierbarkeit. Nicht aus einem Lauf auf Modellqualität schließen.
+- OpenCode, Qwen Code und Codex: dieselbe kleine .NET-Änderung bearbeiten lassen. [CLI-Versionen, Lizenzen und Ergebnisgrenzen](wissen/agentic/coding-harness-erinnerung-nachweis-freigabe.md#headless-clis-ergebnisevent-ist-keine-prozessquittung) sind dokumentiert; als Nächstes synthetische Fixture, effektiven Scope und gepinnte lokale Profile prüfen. Im Versuch nur synthetischen Code verwenden. Vergleich: Diff-Größe, grüne Tests, Zahl notwendiger Eingriffe und Reproduzierbarkeit. Nicht aus einem Lauf auf Modellqualität schließen.
 
 ## Agent Factories und Agentengedächtnis
 
