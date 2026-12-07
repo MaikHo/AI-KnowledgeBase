@@ -74,6 +74,8 @@ Das Beispiel startet keinen Server und lädt bewusst keine Modelle selbst. Der A
 - **Versionen und Plattform trennen.** Wrapper und Backend gemeinsam pinnen. Auf Linux, Windows und vor allem macOS nicht vom Paketnamen auf das geladene Backend schließen: Das Upstream-README nennt Metal auch unter dem Paket `Backend.Cpu`. Das tatsächlich geladene Binärartefakt gehört in den Testnachweis.
 - **Modelle wie Eingaben für nativen Code behandeln.** Vertrauenswürdige Quelle und Hash prüfen, Download aus dem normalen Startpfad heraushalten, Modellpfad und Ressourcenbudget vom Host setzen. Offline-Inferenz verhindert keine lokalen Logs, Telemetrie anderer Komponenten oder Datenzugriffe durch falsch konfigurierte Tools. In einem ausgelieferten Worker sind OS-Rechte, Ausführungskontext und Updateprozess ebenfalls relevant.
 
+Für mehrere gleichzeitige Anfragen siehe [Prefill, KV-Budget und Decode getrennt prüfen](lokale-inferenz-prefill-und-kv-cache.md).
+
 ## Quellen
 
 - [SciSharp: Release v0.30.0](https://github.com/SciSharp/LLamaSharp/releases/tag/v0.30.0), [versionsgebundenes README](https://github.com/SciSharp/LLamaSharp/blob/v0.30.0/README.md) und [Executor-Quellcode](https://github.com/SciSharp/LLamaSharp/blob/v0.30.0/LLama/LLamaStatelessExecutor.cs).
