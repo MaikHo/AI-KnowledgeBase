@@ -159,6 +159,22 @@ Zwei vollständige Läufe lieferten identische Ausgabe, jeweils **6/6 Sollfälle
 
 [Handbuch Kap. 7.6: Checkpoints und idempotente Wiederaufnahme](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) behandelt die getrennte Auftragsakte und das Crashfenster am Ziel. Die Channel-Probe ergänzt die Grenze davor: Eine erfolgreiche lokale Signalisierung ist keine dauerhafte Auftragsannahme.
 
+## Modellprobe: Aufgabenpriorität ist keine Ausführungsgarantie
+
+Zwei Entscheidungspunkte getrennt halten: **Admission** begrenzt, was aufgenommen wird; **Dispatch** wählt, welcher bereits angenommene Auftrag einen freien Worker erhält. Ein [ASP.NET-Core-Concurrency-Limit](https://learn.microsoft.com/aspnet/core/performance/rate-limit?view=aspnetcore-10.0) kann API-Anfragen begrenzen und in einer festgelegten Reihenfolge puffern. Es ersetzt weder das persistente Auftragsregister noch eine fachliche Dispatch-Regel über mehrere Klassen. [Handbuch Kap. 7.3](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/03_Software_Factories.md) empfiehlt, mit einem Task-Store und einem Worker zu beginnen. Erst beobachtete Konkurrenz rechtfertigt eine zusätzliche Auswahlregel.
+
+**Ausgeführt:** [Deterministische JS-Simulation](../../beispiele/dispatch-fairness/fairness.mjs) zweimal mit identischer Ausgabe; lokal wiederholbar mit `node beispiele/dispatch-fairness/fairness.mjs`. Ein nicht präemptiver Worker, kein I/O; drei Hintergrundaufgaben bei Tick 0 und je eine interaktive Aufgabe bei Tick 0 bis 11. Alle dauern einen Tick. Bei gleichem Eingang werden die Hintergrundeinträge zuerst eingereiht. Gemessen wird Start minus Ankunft, nicht Fertigstellungszeit.
+
+| Auswahl bei freiem Worker | Max. Wartezeit interaktiv | Max. Wartezeit Hintergrund | Hintergrundstarts |
+| --- | ---: | ---: | --- |
+| FIFO | 3 | 2 | 0, 1, 2 |
+| Interaktiv strikt zuerst | 0 | 14 | 12, 13, 14 |
+| Höchstens zwei interaktive Starts in Folge, dann ein wartender Hintergrundauftrag | 3 | 8 | 2, 5, 8 |
+
+Die Negativkontrolle setzt den Burst-Grenzwert von 2 auf 99; das Sollorakel erkennt die verschwundene Hintergrundbevorzugung. In einer zweiten Fixture läuft ab Tick 0 ein Hintergrundauftrag acht Ticks; die interaktive Aufgabe kommt bei Tick 1 und wartet trotz Burst-Regel sieben Ticks. **Eine Zusage über Startreihenfolgen ist keine Zeitgarantie.** Ein einzelner schon laufender Job kann die Reaktion länger verzögern als jede faire Auswahlregel am nächsten freien Slot.
+
+**Entwurfsfolge:** Messen, ob der Nachteil vom Warten vor dem Start oder von langen ununterbrechbaren Abschnitten kommt. Erst dann getrennte Admission-Budgets, kleine wiederanlaufbare Schritte oder reservierte Kapazität prüfen. Das Labor belegt die Entscheidung im Modell, nicht Fairness bei realer Parallelität, Dauerlast, Wiederholungen, variabler Joblänge oder GPU-Latenz. Nächste reale Probe: Klassen unter gleicher Last, getrennte Queue-Zeit und Ablehnungen, langer Hintergrundlauf, Wiederaufnahme ohne Doppelwirkung.
+
 ## Quellenprobe: Der nächste Termin ist keine Quittung für diesen Lauf
 
 Am 07.12.2026 im **Quellcode**, nicht als Ausfalltest, geprüft: Open WebUI [v0.13.3](https://github.com/open-webui/open-webui/blob/v0.13.3/backend/open_webui/models/automations.py#L297-L348) und [v0.13.5](https://github.com/open-webui/open-webui/blob/v0.13.5/backend/open_webui/models/automations.py#L418-L469). `claim_due` aktualisiert `last_run_at` und `next_run_at` und committet. Erst danach legt der [Scheduler v0.13.5](https://github.com/open-webui/open-webui/blob/v0.13.5/backend/open_webui/utils/automations.py#L118-L134) die asynchrone Ausführung an; die [Ausführung](https://github.com/open-webui/open-webui/blob/v0.13.5/backend/open_webui/utils/automations.py#L400-L445) prüft den aktuellen Besitzer erst später. `last_run_at` belegt an dieser Stelle den Claim, nicht Start, Ende oder fachliche Wirkung.
