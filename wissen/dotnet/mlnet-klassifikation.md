@@ -224,6 +224,22 @@ dotnet run beispiele/mlnet-klassifikation/SelectiveLabels.cs
 
 **Freigabefolge:** Auch weniger ausgelöste Alarme belegen keine Verbesserung der Fehlalarmrate. Die Schranken betreffen die Zahl der gegenüber der Regel zusätzlich erkannten Störungen **in diesem festen Fenster**, nicht Recall, Precision oder Übertragbarkeit auf künftige Fälle. Kein statistisches Konfidenzintervall, kein Training und keine Upgrade-Abnahme. Ein positives Minimum kann eine notwendige Bedingung für einen Vorteil sein, reicht aber nicht als Freigabe. Ergänzend pro Kohorte Alarmbudget und Mindestqualität vorab definieren. Unbeobachtete Konfliktfälle für einen paarweisen Vergleich gezielt nachprüfen; für absoluten Recall auch Fälle prüfen, in denen beide Verfahren still geblieben sind. Rückmeldung mit Fälligkeit, tatsächlichem Beobachtungszeitpunkt und Grund für Ausfall separat führen. Das konkretisiert die getrennte Bewertung aus [Handbuch Kap. 11.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md) für unvollständiges Feedback.
 
+## Folgeprobe: Geplante Prüfquoten statt bequemer Labels
+
+Ein Schattenbetrieb prüft Alarme oft häufiger als stille Fälle. **Gezieltes Überziehen ist auswertbar, wenn jede Einheit eine bekannte positive Auswahlwahrscheinlichkeit hat und die ausgewählten Labels verlässlich erhoben werden.** Für eine feste Grundgesamtheit ist die Summe `y / Auswahlwahrscheinlichkeit` die Horvitz–Thompson-Schätzung der Gesamtsumme; für den Anteil durch die bekannte Grundgesamtheitsgröße teilen. [Horvitz und Thompson (1952)](https://doi.org/10.1080/01621459.1952.10483446), [Statistics Canada: Survey Sampling](https://publications.gc.ca/collections/collection_2017/statcan/CS12-602-1993-eng.pdf#page=74).
+
+**Ausgeführt am 08.12.2026:** [Synthetische JavaScript-Probe](../../beispiele/ml-audit-stichprobe/stratified.mjs) im V8-Runner. Das feste Fenster enthält 4 Alarme (3 positiv) und 20 stille Ereignisse (2 positiv). Pro Gruppe werden gleichverteilt zwei ohne Zurücklegen geprüft. Ausgewählte Alarme zählen mit Gewicht 2, stille Ereignisse mit Gewicht 10. Alle 1.140 gleich wahrscheinlichen Stichproben wurden erschöpfend ausgewertet; zwei Läufe lieferten identische Ausgabe.
+
+| Ergebnis | Befund |
+|---|---:|
+| Wahrer Positivanteil im Fenster | 5 von 24 = 20,83 % |
+| Naiver Anteil in den vier geprüften Fällen, Mittel über alle Ziehungen | 42,50 % |
+| Gewichtete Schätzung, Mittel über alle Ziehungen | 20,83 % |
+| Ziehungen ganz ohne beobachteten positiven stillen Fall | 918 von 1.140 = 80,53 % |
+| Spannweite der gewichteten Schätzung über eine einzelne Ziehung | 8,33 bis 100 % |
+
+Die rote Kontrolle setzt die Gewichte zugunsten des naiven Mittels außer Kraft und scheitert am erwarteten Populationsanteil. **Erwartungstreu ist nicht präzise.** Die Gewichte korrigieren hier die Stichprobenverzerrung, ersetzen aber kein ausreichend großes Prüfbudget für seltene stille Fehler. Für eine C#-Serving-Anwendung heißt das: Modellscore unverändert als Entscheidungseingang protokollieren, Prüfziehung separat planen und die realisierte Schicht, Auswahlwahrscheinlichkeit, Labelreife und Ausfälle erfassen. Nicht geprüfte Fälle nie als negativ zählen. Wenn ausgewählte Fälle selbst systematisch ungelabelt bleiben, genügt dieser Versuchsaufbau nicht; dann gelten die Grenzen der vorherigen Probe. Kein ML.NET-Training, keine echte Labelerhebung und kein Nachweis für künftige Kohorten.
+
 ## Primärquellen
 
 **Versionssichtung 08.12.2026:** [ML.NET 6.0.0](https://github.com/dotnet/machinelearning/releases/tag/v6.0.0) ist der überprüfte stabile Upstream-Stand; die Release Notes nennen unter anderem ARM64-Unterstützung für Symbolic SGD und eine FastTree-Optimierung. Die älteren Labore bleiben bei ihren tatsächlich getesteten Versionen. Das obige Schranken-Orakel verwendet bewusst kein ML.NET-Paket.
