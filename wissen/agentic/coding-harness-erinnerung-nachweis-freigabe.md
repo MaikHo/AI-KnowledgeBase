@@ -1,7 +1,7 @@
 ---
 title: "Coding-Harness: Erinnerung, Nachweis und Freigabe trennen"
 kind: guide
-updated: 2026-12-07
+updated: 2026-12-08
 tags: [agentic, coding-agenten, opencode, evaluation, architektur]
 ---
 
@@ -114,3 +114,18 @@ Ein neues synthetisches .NET-Projekt enthält einen fehlerhaften `PortRange.Cont
 Je Kombination zuerst CLI- und Modellidentität, Endpunkt, geladene Regeln, Schreibgrenze und Tool-Fähigkeit nachweisen. Erst danach mehrere frische Runs mit demselben Basiscommit, Test-Gate, Budget und möglichst demselben Modell-Digest. Falls Provider, Templates oder effektive Tool-Mengen abweichen, Kombinationen als **Profile** vergleichen, nicht Unterschiede allein dem Harness oder Modell zuschreiben. Pro Run: erlaubte Pfade, Diff-Größe, Abnahmen, Anzahl menschlicher Eingriffe, Terminal-/Exit-Zeiten und Prüfminuten separat erfassen. Abbruch bei unerlaubtem Egress, fehlendem Scope-Nachweis oder ungültiger Ergebnisgrenze. **Noch nicht gemessen:** Modellqualität, Laufzeit, tatsächliche Einhaltung von Capabilities und Plattformparität.
 
 **Prüfbasis ausgeführt (07.12.2026):** Die [C#-Fixture und unabhängige Prüfung](../../beispiele/coding-cli-vergleich/README.md) sind vorhanden. Auf Linux mit .NET SDK 10.0.404 blieb die ursprüngliche Implementierung bei 3/6, ein einseitiger Fix und die Immer-wahr-Kontrolle jeweils bei 4/6. Der Sollpatch erreichte zweimal 6/6. Eine zusätzliche Git-Datei war getrennt vom Funktionstest als Scope-Verstoß nachweisbar. Keine CLI und kein Modell gestartet; als Nächstes die effektiven Runtime-/Scope-Grenzen der Kandidatenprofile nachweisen.
+
+
+## OpenCode: Das letzte Projekt kann den Modellstandard des nächsten beeinflussen
+
+**Quellenstand 08.12.2026, OpenCode [v2.4.5](https://github.com/anomalyco/opencode/releases/tag/v2.4.5).** Kein CLI- oder Modelllauf für diese Untersuchung. Das Release nennt die neue Default-Auflösung für `opencode run` ohne `-m` sowie ACP-/API-Aufrufe ohne Modellangabe. Der [gepinnte Model-Katalog](https://github.com/anomalyco/opencode/blob/891bb1ba27226896e237752663fa4d9e5067ed1d/packages/core/src/model.ts#L314-L335) bestätigt die konkrete Reihenfolge:
+
+1. Wenn der konfigurierte Standard im Katalog aktiviert ist, gewinnt er.
+2. Sonst wird **projektübergreifend** der neueste aktualisierte, nicht archivierte Eintrag einer Hauptsession mit gespeichertem Modell nachgeschlagen. Unteragenten und Sessions ohne gespeichertes Modell sind für diese Auswahl ausgeschlossen. Ein anderer Checkout trennt diesen Zustand bei gemeinsamem Datenstore nicht.
+3. Wenn dieser eine Treffer kein aktiviertes Modell mehr bezeichnet, fällt der Katalog auf das erste geeignete verfügbare Textmodell zurück, nicht auf die nächstältere gültige Session. Das steht nicht nur in der Implementierung (`limit(1)` vor der Prüfung): Ein [Upstream-Test](https://github.com/anomalyco/opencode/blob/891bb1ba27226896e237752663fa4d9e5067ed1d/packages/core/test/catalog.test.ts#L633-L705) erwartet genau den Katalog-Fallback, obwohl noch eine ältere gültige Session vorhanden ist. Die Tests wurden hier gelesen, nicht ausgeführt.
+
+Das ist eine Aussage über den **Default-Resolver**, nicht über jede Modellwahl pro Turn. [Die Release Notes](https://github.com/anomalyco/opencode/releases/tag/v2.4.5) unterscheiden davon die Wiederaufnahme einer vorhandenen Session, die ihr letztes Modell behält. Modellvorgaben eines Agents, Hilfsmodelle und Provider-Erreichbarkeit müssen für den konkreten Harness gesondert geprüft werden. Der Katalogstatus „aktiviert“ ist kein Erreichbarkeitsnachweis.
+
+**Konsequenz für den Vergleich:** Pro Run Modell und Provider explizit setzen, getrennte temporäre Homes **und** tatsächlich isolierte Zustandsdaten verwenden. Das verhindert unbekannte Defaults im Hauptlauf, beweist aber noch keine vollständige Ausführung auf dem erlaubten Endpoint. In einem lokalen Profil nur den erlaubten Testendpoint verfügbar machen, die am Testserver empfangenen Modellidentitäten prüfen und keinen automatischen Cloud-Fallback zulassen. Fehlendes oder nicht passend beobachtetes Profil als Preflight-Fehler behandeln. Das konkretisiert die Modellprofil-Grenze aus [Handbuch Kap. 2.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/06_Provider_und_APIs.md).
+
+**Nächste Probe, noch nicht ausgeführt:** Zwei synthetische Projekte A/B, zwei unterscheidbare Modell-IDs an einem isolierten Mock-Endpoint. Zuerst A mit Modell A ausführen, dann B ohne Modellangabe im selben Zustand; danach B in frisch isoliertem Zustand und mit expliziter ID starten. Einen nicht verfügbaren zuletzt gespeicherten Standard und einen erlaubten expliziten Run getrennt prüfen. Orakel: beobachtete Modell-ID und Ziel je Aufruf, Exitstatus, kein weiterer Endpoint und kein Projekt-Diff. Erst wenn diese Route nachgewiesen ist, lohnt der Modellvergleich mit der C#-Fixture.
