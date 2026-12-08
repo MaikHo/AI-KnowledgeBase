@@ -77,6 +77,20 @@ DROP_STATUS_NOTIFICATION=1 dotnet test new/Probe.csproj -c Release --no-build
 
 **Versionsgrenze (Quellprüfung, nicht ausgeführt):** [11.3.9](https://github.com/AvaloniaUI/Avalonia/blob/11.3.9/src/Headless/Avalonia.Headless/HeadlessWindowExtensions.cs#L17-L42) verarbeitet Dispatcher-Aufträge, stößt einen Render-Tick an und ruft anschließend den öffentlichen Getter auf, der den Zeichenstub abweist. [12.2.1](https://github.com/AvaloniaUI/Avalonia/blob/12.2.1/src/Headless/Avalonia.Headless/HeadlessWindowExtensions.cs#L19-L44) nutzt beim Capture [eine begrenzte Dispatcher-/Render-Schleife](https://github.com/AvaloniaUI/Avalonia/blob/12.2.1/src/Headless/Avalonia.Headless/HeadlessWindowExtensions.cs#L171-L196) und den internen Getter; der öffentliche Getter weist den Stub weiterhin ab. Daraus folgt nicht, dass die Rückgabe des Capture-Helpers im Fehlpfad beider Versionen identisch ist oder dass eine beliebige asynchrone Arbeit schon fertig ist. [Handbuch Kap. 9.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/09_Professionelle_Softwareentwicklung/05_Tests.md) fordert unabhängige Prüfkriterien; hier sind das getrennte Assertions für Layout und tatsächliche Ausgabe.
 
+
+## Quellennotiz: Aufräumen ist ein eigenes Prüforakel
+
+**Quellenstand 08.12.2026, nicht selbst ausgeführt.** Zwei Avalonia-Änderungen betreffen den Test-Harness, nicht die Fachlogik oder ReactiveUI-Command-Bereitschaft:
+
+| Version mit Fix | Beobachtung im Upstream-Diff | Gegenprobe im Upstream |
+| --- | --- | --- |
+| [12.1.1](https://github.com/AvaloniaUI/Avalonia/releases/tag/12.1.1), [PR #21781](https://github.com/AvaloniaUI/Avalonia/pull/21781/files) | Wirft ein Dispatcher-Auftrag beim Aufräumen, darf die Ausnahme nicht aus der Verarbeitungsschleife entweichen, bevor der wartende Aufrufer ein Ergebnis erhält. Die Änderung meldet sie dem wartenden Aufrufer und stellt den Synchronisationskontext auch auf dem Fehlerpfad wieder her. | Ein Aufräumauftrag wirft absichtlich. Der erste Dispatch muss die konkrete Ausnahme melden (nicht nur irgendwann abbrechen); der nächste Dispatch derselben Sitzung muss 42 liefern. |
+| [12.1.3](https://github.com/AvaloniaUI/Avalonia/releases/tag/12.1.3), [PR #22222](https://github.com/AvaloniaUI/Avalonia/pull/22222/files) | Das Task-Objekt wird vor dem Start zugewiesen. Beim Beenden wartet der Harness nach der Cancellation auf den Dispatcher, bevor er die Warteschlange zum Hinzufügen schließt. | Der Quelltest erzeugt und entsorgt je 10.000 Sitzungen unmittelbar, einmal synchron und einmal asynchron. Das ist eine Stressprobe, kein Beweis für alle Thread-Reihenfolgen. |
+
+**Einordnung:** Ein Timeout, ein Fehler in der Collection-Cleanup-Phase und eine rote UI-Assertion sind verschiedene Befunde. Werte in CI den Rückgabecode des gesamten Testprozesses sowie Fixture-/Cleanup-Fehler aus, nicht nur die Zahl grüner Testmethoden. Die Version allein diagnostiziert weder frühere Fehlläufe anderer Versionen noch Fehler in der Anwendung.
+
+**Nächste Probe (Entwurf):** Je ein gesperrtes Profil 12.1.0 und 12.1.1 mit identischer synthetischer Dispatcher-Fixture. Den ursprünglich geposteten Fehler und den nachfolgenden Erfolg getrennt aufzeichnen. Jedes Profil in einem eigenen Prozess mit einer begrenzten Laufzeit ausführen; eine Zeitüberschreitung gilt nur als Abbruch, nicht als Beweis einer konkreten Ursache. Für Start/Dispose stattdessen 12.1.2 gegen 12.1.3 prüfen und Ergebnisse getrennt erfassen. Keine zusätzlichen Sleeps oder pauschalen Wiederholungen in Anwendungstests. Das ist eine Spezialanwendung der getrennten Prüfkriterien aus [Handbuch Kap. 9.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/09_Professionelle_Softwareentwicklung/05_Tests.md).
+
 ## Quellen
 
 - [Avalonia: Headless Testing with xUnit](https://docs.avaloniaui.net/docs/testing/headless-xunit)
