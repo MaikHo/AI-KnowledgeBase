@@ -104,3 +104,12 @@ Eine Suche nach einer bekannten Ticket-ID, einem Fehlercode oder einem Symbol ha
 - [Ollama: Generate embeddings](https://docs.ollama.com/api/embed)
 - [LM Studio: Embeddings](https://lmstudio.ai/docs/developer/openai-compat/embeddings)
 - [pgvector: Indexing und Lizenzhinweise](https://github.com/pgvector/pgvector#indexing)
+
+
+## Quellennotiz: Backup-Vollständigkeit ist eine andere Abnahme als RLS
+
+**Dokumentierter Mechanismus (.NET-unabhängig, PostgreSQL 18):** `pg_dump` setzt standardmäßig `row_security=off`. Das schaltet RLS für eine eingeschränkte Rolle nicht aus. PostgreSQL meldet einen Fehler, wenn eine Policy Zeilen filtern würde. `--enable-row-security` erlaubt dagegen bewusst einen Dump mit dem für die Rolle sichtbaren Ausschnitt. Bei Datenwiederherstellung unter RLS sind `COPY FROM` und `INSERT` nicht austauschbar. Siehe [RLS-Referenz](https://www.postgresql.org/docs/18/ddl-rowsecurity.html), [pg_dump](https://www.postgresql.org/docs/18/app-pgdump.html) und [pg_restore](https://www.postgresql.org/docs/18/app-pgrestore.html).
+
+**Konsequenz für einen mandantenfähigen RAG-Index:** Plattform-Backup und einzelner Mandantenexport als verschiedene Artefakte benennen. Für das Plattform-Backup eine getrennte, kontrollierte Backup-Rolle und ein unverwechselbares Restore-Testziel vorsehen; der Retriever behält die eingeschränkte Anwendungsrolle. Kein automatischer Wechsel auf einen gefilterten Dump, wenn das Vollbackup scheitert. Ein grüner Export beweist weder, dass alle Mandanten enthalten sind, noch dass die Zielrechte nach dem Restore stimmen.
+
+**Vorgesehene Abnahme, nicht ausgeführt:** Zwei isolierte synthetische Mandanten mit disjunkten Referenz-IDs. Den Standard-Dump mit der eingeschränkten Rolle als kontrollierte Ablehnung erwarten; einen absichtlichen Mandantenexport nach Restore auf genau dessen Referenz-IDs prüfen. Den getrennten Voll-Dump in einer zweiten Zielumgebung prüfen: beide ID-Mengen samt Zuordnungen vorhanden, die ursprünglichen Anwendungsrollen sehen jeweils weiterhin nur ihren Scope. Exitcode und Vollständigkeit sind verschiedene Prüfschritte. [Handbuch Kap. 8.4](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/08_Memory_RAG_und_Domain_Knowledge/04_Vektordatenbanken.md) benennt Backups als eigene Betriebsdimension; das Vektorlabor prüft diese nicht.
