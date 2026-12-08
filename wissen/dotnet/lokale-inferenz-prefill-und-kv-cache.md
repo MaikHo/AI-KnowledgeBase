@@ -1,7 +1,7 @@
 ---
 title: "Lokale Inferenz: KV-Budget, Prefill und Decode getrennt planen"
 kind: guide
-updated: 2026-12-07
+updated: 2026-12-08
 tags: [lokale-llms, ollama, prefill, kv-cache, benchmark, orchestrierung]
 ---
 
@@ -16,6 +16,14 @@ tags: [lokale-llms, ollama, prefill, kv-cache, benchmark, orchestrierung]
 3. **Decode:** Gesamtdurchsatz über dieselbe Wandzeit als Summe der erzeugten Tokens geteilt durch Dauer berechnen. Daneben Latenz und Rate je Request ausweisen. Mehr Parallelität kann Gesamtdurchsatz steigern und gleichzeitig einzelne Nutzer ausbremsen. Laufende Hintergrundaufträge dürfen nicht deshalb bevorzugt werden, weil sie mehr gleichzeitig erzeugte Tokens liefern.
 
 Die [Ollama-API für Chat](https://docs.ollama.com/api/chat) dokumentiert `load_duration`, `prompt_eval_count`, `prompt_eval_duration`, `eval_count` und `eval_duration`. Diese Runtime-Werte sind nicht die aus Sicht des Clients gemessene TTFT. Wird nur am Client gemessen, lässt sich die reine Queueing-Zeit nicht aus der Differenz zu einer einzelnen Runtime-Metrik ableiten. Die [Ollama-FAQ](https://docs.ollama.com/faq#how-does-ollama-handle-concurrent-requests) beschreibt zudem eigenen Queue-/Parallelitäts- und Speicherbedarf. Apple Unified Memory und dedizierte GPU-VRAM sind kein direkt übertragbares Kapazitätsmodell.
+
+## .NET-Praxisprobe: Thinking ist kein erstes sichtbares Token
+
+Die native Ollama-API liefert [NDJSON](https://docs.ollama.com/api/streaming). In [Chat-Antworten](https://docs.ollama.com/api/chat) können Thinking, Tool-Aufrufe und Antworttext auseinanderfallen; ein [Fehler mitten im Stream](https://docs.ollama.com/api/errors#errors-that-occur-while-streaming) ändert den bereits gesendeten HTTP-Status nicht. Deshalb im Messclient drei optionale Zeitpunkte getrennt erfassen: erster Thinking-Text, erster Tool-Vorschlag und erstes nichtleeres `message.content`. Ein Tool-only-Turn hat **keine Text-TTFT**. Die hier gemeinte TTFT ist der Zeitpunkt eines vollständigen NDJSON-Frames mit Text am Client, nicht der erste Decoder-Token und nicht die Bildschirmdarstellung. UI-Rendering, Segmentierung und gegebenenfalls Leerraumfilter sind gesonderte Messentscheidungen.
+
+[Ausgeführte C#-Probe](../../beispiele/ollama-stream-abschluss/README.md#zeitpunkte-und-abschlussstatus): .NET SDK 10.0.404, Linux x64, synthetische Nachrichten und injizierte Tickfolge. Thinking bei Tick 1, leerer Text bei Tick 2 und sichtbarer Text bei Tick 3; eine absichtlich falsche Zuordnung von Thinking als Inhalt meldet 1 statt 3 und fällt durch. Text vor einem Streamfehler bleibt als **vorläufige Beobachtung** registriert, zählt aber nicht als abgeschlossener Request; `eval_count` kommt in dieser Probe nur aus einem akzeptierten Terminalframe. Das ist eine Host-Regel für die Testfixture, kein allgemeines Urteil über das Ende `length`. Zwei gleiche Läufe mit je 18/18 Fällen, darunter die vier bestehenden echten HTTP-Loopback-Fälle. Die vier neuen Messfälle verwenden einen MemoryStream, keine echte Uhr und kein Modell.
+
+**Für die Lastmessung:** Client-Stopwatch ab Versand der Anfrage; Zeitpunkte bei vollständigen Frames erfassen. Abschlussquote und Fehler getrennt von TTFT-Quantilen ausweisen, damit Teilantworten und Tool-only-Turns die Kennzahl nicht schönrechnen. Text- und Thinking-Inhalte für diese Metrik nicht loggen. [Handbuch Kap. 2.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/06_Provider_und_APIs.md) unterscheidet Transportfragmente, Tool-Vorschläge und Providerfehler.
 
 ## Kleines Versuchsdesign für ein konkretes Ollama-Profil
 

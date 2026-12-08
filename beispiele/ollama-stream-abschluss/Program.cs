@@ -33,14 +33,37 @@ foreach (var c in cases)
     Console.WriteLine($"{(pass ? "PASS" : "FAIL")} {c.Name}: {turn.End}, proposals={accepted}");
     if (!pass) failed++;
 }
-failed += await LoopbackProbe.RunAsync(Call, Done, ReadTurnAsync);
+failed += await LoopbackProbe.RunAsync(Call, Done, (code, body, ct) => ReadTurnAsync(code, body, ct));
+failed += await Measure("thinking-then-text", Join(
+    """{"done":false,"message":{"thinking":"Zwischenstand"}}""",
+    """{"done":false,"message":{"content":""}}""",
+    """{"done":false,"message":{"content":"Grün"}}""",
+    """{"done":true,"done_reason":"stop","eval_count":9}"""), new(1, null, 3, 9), StreamEnd.Completed);
+failed += await Measure("tool-only-no-text", Join(Call, Done), new(null, 1, null, null), StreamEnd.Completed);
+failed += await Measure("partial-text-then-error",
+    Join("""{"done":false,"message":{"content":"Grün"}}""", Error),
+    new(null, null, 1, null), StreamEnd.ProviderError);
+failed += await Measure("unaccepted-usage",
+    Join("""{"done":true,"done_reason":"length","eval_count":9}"""),
+    new(null, null, null, null), StreamEnd.UnacceptedCompletion);
 return failed == 0 ? 0 : 1;
+
+static async Task<int> Measure(string name, string wire, Sample expected, StreamEnd status)
+{
+    using var body = new MemoryStream(Encoding.UTF8.GetBytes(wire));
+    long ticks = 0;
+    var meter = new FrameMeter(() => ++ticks);
+    var turn = await ReadTurnAsync(HttpStatusCode.OK, body, CancellationToken.None, meter);
+    bool pass = turn.End == status && meter.Value == expected;
+    Console.WriteLine($"{(pass ? "PASS" : "FAIL")} {name}: {turn.End}, {meter.Value}");
+    return pass ? 0 : 1;
+}
 
 static string Join(params string[] lines) => string.Join("\n", lines) + "\n";
 
 // Begrenzte NDJSON-Testimplementierung für vollständige Tool-Call-Objekte,
 // ohne Anbieter-SDK, Netzbetrieb oder eigentliche Tool-Ausführung.
-static async Task<Turn> ReadTurnAsync(HttpStatusCode code, Stream body, CancellationToken ct)
+static async Task<Turn> ReadTurnAsync(HttpStatusCode code, Stream body, CancellationToken ct, FrameMeter? meter = null)
 {
     if ((int)code is < 200 or >= 300) return Reject(StreamEnd.HttpFailure);
     var chunk = new byte[7]; // Bewusst klein: Zeilen und UTF-8 können fragmentiert sein.
@@ -75,6 +98,7 @@ static async Task<Turn> ReadTurnAsync(HttpStatusCode code, Stream body, Cancella
                 if (!frame.TryGetProperty("done", out var done) ||
                     done.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                     return Reject(StreamEnd.ProtocolError);
+                var observedAt = meter?.Timestamp();
                 if (frame.TryGetProperty("message", out var message))
                 {
                     if (message.ValueKind != JsonValueKind.Object) return Reject(StreamEnd.ProtocolError);
@@ -89,11 +113,13 @@ static async Task<Turn> ReadTurnAsync(HttpStatusCode code, Stream body, Cancella
                         }
                     }
                 }
+                if (observedAt is long stamp) meter!.Observe(frame, stamp);
                 if (done.GetBoolean())
                 {
                     if (!frame.TryGetProperty("done_reason", out var reason) ||
                         reason.ValueKind != JsonValueKind.String || reason.GetString() != "stop")
                         return Reject(StreamEnd.UnacceptedCompletion);
+                    meter?.Complete(frame);
                     return new Turn(StreamEnd.Completed, proposals);
                 }
             }

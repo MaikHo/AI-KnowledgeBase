@@ -1,12 +1,12 @@
 # Ollama-NDJSON: Abschluss vor Werkzeugwahl
 
-C#/.NET 10.0.404, ohne Zusatzpakete. Zehn Parserfälle mit `MemoryStream`, vier Fälle über echtes HTTP auf `127.0.0.1`. Der Loopback-Peer ist synthetisch und führt weder Modell noch Werkzeug aus.
+C#/.NET 10.0.404, ohne Zusatzpakete. Zehn Parserfälle und vier Messfälle mit `MemoryStream`, vier Fälle über echtes HTTP auf `127.0.0.1`. Der Loopback-Peer ist synthetisch und führt weder Modell noch Werkzeug aus.
 
 ```sh
 dotnet run --project OllamaStreamProbe.csproj -c Release
 ```
 
-[Erwartete Ausgabe](result.txt), SHA-256 `822daa79eee498315eac9b58f792f6be15d8abb05a39f2636731513e98059ec4`. Zwei Ausführungen auf Linux x64 waren bytegleich, **14/14 Fälle**. Nach Rücknahme der Socket-Mutation und sauberem Neubau blieb die Ausgabe bytegleich.
+[Erwartete Ausgabe](result.txt), SHA-256 `b9a6f18cbf0671d9744fd81bacc743155d71246910828e85aacc6e2e5660f285`. Zwei Läufe mit .NET SDK 10.0.404 auf Linux x64 waren bytegleich, **18/18 Fälle** (14 bisherige und vier Messfälle).
 
 ## Parser
 
@@ -22,3 +22,9 @@ dotnet run --project OllamaStreamProbe.csproj -c Release
 Die Zeit- und Bytebudgets sind Testparameter, keine Produktionsvorgabe; das Body-Testbudget beginnt kontrolliert erst beim ausstehenden Lesen, ein gesamtes Body-Budget im Host dagegen vor dem ersten Lesen. Kein realer Provider, TLS/Proxy, SSE, Tool-Dispatch, Stoppen der Modellinferenz oder Abbruch eines bereits ausgeführten Zieleffekts getestet. Die `stop`-Policy muss gegen die ausgewählte Provider-/Modellversion geprüft werden.
 
 [Einordnung und Primärquellen](../../wissen/agentic/tool-calling-kleine-modelle.md#folgeprobe-http-header-timeout-ist-kein-body-timeout).
+
+## Zeitpunkte und Abschlussstatus
+
+Vier zusätzliche Fälle verwenden eine synthetische Uhr, die pro beobachtetem Frame um einen Tick weiterläuft. Thinking bei 1, leerer Text bei 2 und nichtleerer Text bei 3 müssen unterscheidbar bleiben. Tool-only hat keinen Textzeitpunkt. Ein Streamfehler nach Text belässt den vorläufigen Textzeitpunkt, liefert aber keinen erfolgreichen Abschluss und keine Usage. Ein für diese Probe nicht akzeptiertes `length`-Ende liefert ebenfalls keine Usage. In einem Produktionsclient wäre die Uhr monoton ab Request-Beginn zu messen und der Ausgang unabhängig von den Zeitmarken zu erfassen.
+
+Rote Kontrolle: Im `Text`-Zweig von `FrameMeter.Observe` vorübergehend `HasText(message, "content")` durch `HasText(message, "thinking")` ersetzen. Die Probe meldet fälschlich Text bei Tick 1 statt 3 und endet mit Exitcode 1. Diese vier Tests messen Parser- und Metrik-Semantik; sie erzeugen keine reale TTFT oder Lastmessung. [Einordnung](../../wissen/dotnet/lokale-inferenz-prefill-und-kv-cache.md#net-praxisprobe-thinking-ist-kein-erstes-sichtbares-token).

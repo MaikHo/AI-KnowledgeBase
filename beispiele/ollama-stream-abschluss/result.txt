@@ -12,3 +12,7 @@ PASS loopback-finish
 PASS loopback-caller-cancel
 PASS loopback-body-deadline
 PASS loopback-headers-timeout-only
+PASS thinking-then-text: Completed, Sample { Thinking = 1, Tool = , Text = 3, Usage = 9 }
+PASS tool-only-no-text: Completed, Sample { Thinking = , Tool = 1, Text = , Usage =  }
+PASS partial-text-then-error: ProviderError, Sample { Thinking = , Tool = , Text = 1, Usage =  }
+PASS unaccepted-usage: UnacceptedCompletion, Sample { Thinking = , Tool = , Text = , Usage =  }
