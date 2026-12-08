@@ -1,0 +1,10 @@
+SQLite 3.53.3
+OK FTS Wort: [exact,spaces,unicode]
+OK FTS Phrase: [exact,spaces,unicode]
+OK FTS Bindestrich als Tokenbestandteil: [exact]
+OK FTS Wort mit geändertem Tokenizer: [spaces,unicode]
+OK ID in Team A: [exact]
+OK Gleiche ID in Team B: [foreign]
+OK Andere Schreibweise ohne Bindestrich: []
+OK Keine ID aus typografischem Bindestrich: []
+OK MATCH-Parameter ohne Phrasenquotierung: SQLite-Fehler

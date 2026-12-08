@@ -1,7 +1,7 @@
 ---
 title: "Lokale Embeddings mit Ollama und LM Studio wechseln"
 kind: guide
-updated: 2026-12-07
+updated: 2026-12-08
 tags: [rag, embeddings, ollama, lm-studio, postgresql, pgvector]
 ---
 
@@ -81,6 +81,23 @@ Doppelte Abschnittstitel im selben Markdown zeigen, warum eine Überschrift alle
 [Reproduktionscode](../../beispiele/rag-git-zitate/test_rag_grants.py): vom Repository-Stamm `python3 beispiele/rag-git-zitate/test_rag_grants.py -v`.
 
 Eine konkrete .NET-Referenz für OCR-Fallback, Indexgeneration und Seitenanker ist die [PDF-Inhaltssuche am Jellyfin-Beispiel](dotnet-pdf-inhaltssuche.md).
+
+## .NET-Praxisprobe: Volltextphrase ist keine exakte ID-Suche
+
+Eine Suche nach einer bekannten Ticket-ID, einem Fehlercode oder einem Symbol hat eine andere Erfolgsbedingung als Volltext. [FTS5-Phrasen](https://sqlite.org/fts5.html#fts5_phrases) vergleichen Folgen von Tokens, nicht die ursprüngliche Zeichenfolge. Nach den [Regeln von unicode61](https://sqlite.org/fts5.html#unicode61_tokenizer) sind Satzzeichen standardmäßig Trennzeichen. Der SQL-Parameter bindet einen Wert, verhindert aber nicht, dass `MATCH` diesen Wert als eigene Suchsprache auswertet. Erst die [FTS5-Quotierung](https://sqlite.org/fts5.html#fts5_strings) macht aus den betreffenden Zeichen eine Phrase; auch das macht aus FTS keine Feldgleichheit.
+
+**Ausgeführt:** Linux x86_64, .NET SDK 10.0.404, Microsoft.Data.Sqlite 10.0.15 und native SQLite 3.53.3. Vier synthetische Dokumente: `OPS-17`, `OPS 17` und `OPS‑17` in Team A, zusätzlich dieselbe echte ID in Team B. Der dritte Text nutzt einen geschützten Bindestrich (U+2011). Die Proben verwenden immer den angegebenen Team-Scope; das ist kein Nachweis einer Benutzerautorisierung.
+
+| Abfrage in Team A | Beobachtetes Ergebnis |
+| --- | --- |
+| Gebundener MATCH-Wert `OPS-17` ohne FTS-Quotierung | SQLite meldet einen Fehler in der Match-Auswertung. |
+| Phrase `"OPS-17"` mit Standard-Tokenizer | Alle drei Schreibweisen erscheinen. |
+| Dieselbe Phrase mit ASCII-Bindestrich als Tokenbestandteil | Nur `OPS-17` erscheint. Aber die Wortsuche nach `OPS` findet dieses Dokument dann nicht mehr. |
+| Typisierter ID-Lookup nach `ops-17` (ASCII-Regel und Großschreibung) | Genau das gewünschte Objekt. Dieselbe ID ist in Team B ein anderes Objekt. |
+
+[Fixture, Lockfile und Ergebnis](../../beispiele/fts5-identifikatoren/README.md): neun Prüfungen zweimal mit identischer Ausgabe; die Negativkontrolle ersetzt den expliziten Lookup durch die Volltextphrase und scheitert an drei statt einem Treffer. Kein Modell, kein Ranking- oder Geschwindigkeitstest.
+
+**Entscheidung:** Bekannte IDs als typisierte Schlüssel im autorisierten Namensraum nachschlagen. Volltext für Wörter und Phrasen, Embeddings für Bedeutung nutzen. Treffer erst auf Dokumentrevision und Scope prüfen, dann fusionieren; ein optionaler lexikalischer Treffer ist kein Ersatz, wenn eine exakte ID angefragt war. Ob Leerzeichen, führende Nullen, Großschreibung oder Unicode-Striche gleich sind, legt das Fachschema fest, nicht der Tokenizer. [Handbuch Kap. 8.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/08_Memory_RAG_und_Domain_Knowledge/05_Hybrid_Search_und_Reranking.md) empfiehlt lexikalische Suche für Kennungen; diese Probe ergänzt die Grenze zwischen lexikalischem Signal und verbindlicher Identität.
 
 ## Quellen
 
