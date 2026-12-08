@@ -1,7 +1,7 @@
 ---
 title: "Vibe Coding oder Agentic Software Engineering? Der Unterschied liegt im Entwicklungsprozess"
 kind: guide
-updated: 2026-12-06
+updated: 2026-12-08
 tags: [agentic-ai, coding-agents, vibe-coding, software-engineering, tests]
 ---
 
@@ -16,6 +16,8 @@ Ein Agent baut einen CSV-Import. Du ziehst deine Beispieldatei hinein, die Vorsc
 - **Kontrollierte agentische Entwicklung:** Du delegierst einen abgegrenzten Auftrag. Der Agent entscheidet innerhalb seiner Grenzen selbst, welche Dateien er untersucht, wo er den Code ändert und welche Prüfungen er ergänzend ausführt. Ziel, Grenzen und Freigabe bleiben beim verantwortlichen Menschen. Eigenständigkeit allein sagt noch nichts über die Güte der Prüfung aus.
 
 Beim Import legst du **vorher** fest: Feldinhalte mit Kommas, Anführungszeichen und Zeilenumbrüchen erhalten; keine Kundendaten in der Fixture. **Währenddessen** kann der Agent selbst Lösungen vergleichen und testen. **Danach** prüfst du den Diff und den Testnachweis des konkreten Commits. Für einen kleinen Auftrag reicht ein Agent; ein Orchestrator ist nicht Pflicht.
+
+**Das Fundament entsteht vor dem ersten Commit.** Die KI braucht den fachlichen Zweck, repräsentative Beispiele, klare Grenzen und einen Maßstab, an dem das Ergebnis scheitern kann. Fehlt Fachwissen, soll sie den konkreten offenen Punkt sichtbar machen, nicht still eine Geschäftsregel erfinden. Das muss nicht alles im Prompt stehen: Eine gepflegte Spezifikation, belegte Projektdokumentation oder eine Auskunft vom Fachteam ist oft die bessere Quelle. Ein plausibles Ergebnis und ein grüner Build ersetzen weder diese Grundlage noch die Abnahme.
 
 ## Das eine Komma, das die grüne Demo nicht geprüft hat
 

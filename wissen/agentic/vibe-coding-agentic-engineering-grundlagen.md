@@ -40,6 +40,8 @@ Die Trennung ist eine Arbeitsarchitektur, keine Zertifizierung. [Anthropics Übe
 
 Ein brauchbares Abnahmeprotokoll nennt mindestens: **Task-ID → Basis-SHA → Kandidaten-SHA → Testbefehl und Ergebnis → offene Grenzen → Freigabe.** Nach einer Unterbrechung kann ein neuer Worker damit weiterarbeiten, ohne zu raten, was im Chat gemeint war. Für viele Aufgaben lohnt sich ggf. ein persistenter Auftragsspeicher; für eine einfache Änderung reichen das Issue, der Git-Branch und die PR-Prüfungen.
 
+**Klärungsregel für fehlendes Fachwissen:** Der Agent kann bekannte Regeln aus autorisierten Quellen sammeln, Widersprüche benennen und überprüfbare Kriterien vorschlagen. Wenn aber eine verbindliche Regel fehlt, bleibt der betroffene Schritt offen: etwa ob mehrdeutige Beträge abgewiesen oder als Entwurf zur Korrektur angeboten werden. Die Fachseite beantwortet diese Frage, nicht die Wahl von Parser, OCR oder Modell. Im Zweifel nur ein klar gekennzeichneter, reversibler Entwurf; Prüfdaten und Abnahme müssen die kritische Regel unabhängig abdecken.
+
 ## Mini-Labor: Warum ein grüner Smoke-Test nicht reicht
 
 **Fakten:** [Quellcode](../../beispiele/csv-abnahme/Program.cs), Linux x64, .NET SDK 10.0.404, Strict Release-Build ohne Warnungen oder Fehler. Keine externen Pakete. Zwei getrennte Prozessstarts lieferten identische Ergebnisse. Vier synthetische Eingaben, überprüft gegen erwartete **Feldwerte und Feldzahl**; beim Parser zusätzlich auf vollständigen Verbrauch geprüft.
