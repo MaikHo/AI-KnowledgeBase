@@ -1,7 +1,7 @@
 ---
 title: "AvaloniaUI: Headless-Tests als Feedback für Coding-Agenten"
 kind: guide
-updated: 2026-12-07
+updated: 2026-12-08
 tags: [avalonia, dotnet, xunit, testing]
 ---
 
@@ -61,6 +61,21 @@ DROP_STATUS_NOTIFICATION=1 dotnet test new/Probe.csproj -c Release --no-build
 **Für eigene Tests:** Erst prüfen, dass die erwartete Auswahl und der Parameter tatsächlich gebunden sind. Dann auf das nächste erwartete `CanExecute` im passenden Ausführungskontext mit begrenzter Wartezeit synchronisieren, die Aktion auslösen und ihr konkretes Ergebnis am Control prüfen. Ein pauschaler Sleep oder großzügigeres Dispatcher-Draining überprüft den Vertrag nicht. Ebenso reicht ein beliebiges `true` nicht, wenn es noch zum vorherigen Kandidaten gehören könnte. Fachliche Zulässigkeit, Command-Ausführbarkeit und sichtbares Ergebnis bleiben verschiedene Assertions.
 
 [Reproduktionsquelltext und red/green-Prüfung](https://github.com/MaikHo/MaiksB-Studio/pull/74#issuecomment-7475519475). Die Negativkontrolle setzt den Prüfgedanken aus [Handbuch Kap. 9.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/09_Professionelle_Softwareentwicklung/05_Tests.md) auf eine echte UI-Zustandsgrenze um. Kein Nachweis zu anderen ReactiveUI-Versionen, nativer Bedienbarkeit oder Zugriffsberechtigungen.
+
+## Praxisprobe: Ein grüner Layouttest belegt noch keine Pixel
+
+**Ausgeführt:** Synthetisches 48×32-Fenster auf Linux x86_64, .NET SDK 10.0.404, Avalonia 11.3.9 (Headless.XUnit, FluentTheme und Skia), SkiaSharp 2.88.9. Derselbe Testaufbau hat zwei Modi: Headless-Standard mit Zeichenstub und Headless mit dem echten Skia-Zeichenbackend (`.UseSkia()` und `UseHeadlessDrawing = false`).
+
+| Probe | Layout-Assertion | Pixel-Assertion bzw. Backend-Nachweis |
+| --- | --- | --- |
+| Standard-Headless | 48×32 bestätigt | `GetLastRenderedFrame()` wirft wie erwartet `NotSupportedException`; kein Pixeltest |
+| Skia-Headless | 48×32 bestätigt | `CaptureRenderedFrame()` liefert 48×32 Pixel; Mitte ist rot |
+| Skia, nur Hintergrundfarbe auf Blau geändert | weiter grün | rot erwartet, blau gelesen; genau ein Test scheitert |
+| Ohne Mutation wiederholt | grün | grün |
+
+[Reproduzierbares Beispiel mit Lockfile](../../beispiele/avalonia-headless-render/README.md). Der Test liest den Mittelpunkt direkt aus dem Framebuffer. Er hängt damit für diese Frage weder von Schriftarten noch von einem Vollbild-Snapshot ab. Für ein Render-Review würde ich ein kleines, stabiles Pixel- oder Geometrie-Orakel ergänzen, aber nicht pauschal jede UI-Aktion in einen Screenshot-Test verwandeln. Native Fensterdekoration, Accessibility, GPU-Effekte und plattformspezifische Darstellung bleiben eigene Prüfungen.
+
+**Versionsgrenze (Quellprüfung, nicht ausgeführt):** [11.3.9](https://github.com/AvaloniaUI/Avalonia/blob/11.3.9/src/Headless/Avalonia.Headless/HeadlessWindowExtensions.cs#L17-L42) verarbeitet Dispatcher-Aufträge, stößt einen Render-Tick an und ruft anschließend den öffentlichen Getter auf, der den Zeichenstub abweist. [12.2.1](https://github.com/AvaloniaUI/Avalonia/blob/12.2.1/src/Headless/Avalonia.Headless/HeadlessWindowExtensions.cs#L19-L44) nutzt beim Capture [eine begrenzte Dispatcher-/Render-Schleife](https://github.com/AvaloniaUI/Avalonia/blob/12.2.1/src/Headless/Avalonia.Headless/HeadlessWindowExtensions.cs#L171-L196) und den internen Getter; der öffentliche Getter weist den Stub weiterhin ab. Daraus folgt nicht, dass die Rückgabe des Capture-Helpers im Fehlpfad beider Versionen identisch ist oder dass eine beliebige asynchrone Arbeit schon fertig ist. [Handbuch Kap. 9.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/09_Professionelle_Softwareentwicklung/05_Tests.md) fordert unabhängige Prüfkriterien; hier sind das getrennte Assertions für Layout und tatsächliche Ausgabe.
 
 ## Quellen
 
