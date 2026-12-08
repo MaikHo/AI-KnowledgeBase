@@ -1,7 +1,7 @@
 ---
 title: ".NET-Dokumentenpipeline: PDF-Suche mit prüfbarer Seitenherkunft"
 kind: guide
-updated: 2026-12-07
+updated: 2026-12-08
 tags: [dotnet, rag, pdf, embeddings, retrieval, provenienz]
 ---
 
@@ -35,8 +35,14 @@ Die Längenregel schickt hier eine korrekte kurze Seite unnötig zur OCR und lä
 
 Die technische Trennung ist unabhängig von der Sprache des Hosts. [PdfPig beschreibt Grenzen von Content Order und Alternativen zur Layoutanalyse](https://github.com/UglyToad/PdfPig#extract-text); [pypdf beschreibt fehlerhafte OCR-Hintergrundebenen](https://pypdf.readthedocs.io/en/7.0.0/user/extract-text.html). Gemessen wurden Poppler, Tesseract und SQLite auf Linux, **nicht** PdfPig/.NET, Modell-Vision, Rankingqualität oder Leistung. Ein über zwei Seiten laufender Abschnitt, Indexgenerationen und dokumentbezogene Zugriffsrechte bleiben eigene Abnahmen.
 
+## .NET-Folgeprobe: Ein Logo macht eine Textseite nicht zum Scan
+
+**Gemessen am 08.12.2026:** [Ausführbare Folgeprobe](../../beispiele/pdf-ocr-routing/README.md#net-folgeprobe-digitaltext-neben-einem-dekorativen-bild) mit gelocktem PdfPig 0.1.16 unter .NET 10 auf Linux. Auf Seite 4 steht ein digitaler Titel neben einem Rasterlogo (1,39 % der Seitenfläche). Die Regel „jedes Bild“ rastert drei Seiten und verliert den Titel in dieser Fixture, weil sie den Parsertext durch das OCR-Ergebnis ersetzt. „Größtes Bildrechteck ≥ 50 %“ rastert nur die zwei Vollbildseiten und liefert alle vier sichtbaren Sollbegriffe auf der richtigen physischen Seite. Der absichtlich falsche Begriff aus der versteckten Textebene ist in beiden OCR-Spuren nicht mehr im Index. Reine Parserextraktion liefert 2/4 sichtbare Begriffe und den falschen Treffer.
+
+**Folgerung:** OCR-Routing und Wahl der Indexquelle getrennt bewerten. Dass OCR aufgerufen wurde, bedeutet nicht, dass ihr Ergebnis einen guten Parsertext ersetzen sollte. Halte Kandidaten samt Extraktionsprofil und Konfliktstatus pro Seite getrennt, und prüfe sowohl fehlende echte als auch falsche Treffer vor Freigabe einer Indexgeneration. Die Bildfläche ist hier nur ein Testsignal, kein allgemein gültiger Schwellwert. Das ergänzt die getrennte Prüfung von Kandidaten und Ranking aus [Handbuch Kap. 8.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/08_Memory_RAG_und_Domain_Knowledge/05_Hybrid_Search_und_Reranking.md): Ein Ranking kann keinen Text wiederherstellen, den die Extraktion bereits verworfen hat.
+
 ## Kleinster sinnvoller Folgeversuch
 
-**Weiter offen:** Der Routing-Vorabtest oben deckt noch keinen PdfPig-, Vision- oder Indexwechsel ab. Geplant sind drei synthetische PDFs: Textseite, Bildscan ohne Textlayer und gemischtes Dokument (mit kurzen normalen Seiten sowie einem Abschnitt über eine Seitengrenze). Gleiche Fragen mit bekannten Seitenankern in zwei Spuren ausführen: PdfPig plus exakte Textsuche gegen PdfPig mit selektivem lokalem OCR/Vision und semantischer Suche. Geplante Beobachtungen: Modellaufrufe und Fehlklassifikationen je Seite, korrekte Quellenanker, Recall@k gegen bekannte erlaubte Treffer, und null nicht freigegebene Texte im tatsächlichen Kontext. Bei gleicher Datei Extraktionsparameter ändern und Teilindex simulieren: richtige Generation neu aufbauen, alten Index erst bei vollständig geprüftem Ersatz umschalten. Keine Cloud-Ersatzroute und keine echten Dokumente.
+**Weiter offen:** PdfPig mit lokaler OCR ist für die synthetischen Einzelseiten geprüft; Modell-Vision, Chunks über Seitengrenzen und der Wechsel der Indexgeneration sind noch offen. Geplant sind drei synthetische PDFs: Textseite, Bildscan ohne Textlayer und gemischtes Dokument (mit kurzen normalen Seiten sowie einem Abschnitt über eine Seitengrenze). Gleiche Fragen mit bekannten Seitenankern in zwei Spuren ausführen: PdfPig plus exakte Textsuche gegen PdfPig mit selektivem lokalem OCR/Vision und semantischer Suche. Geplante Beobachtungen: Modellaufrufe und Fehlklassifikationen je Seite, korrekte Quellenanker, Recall@k gegen bekannte erlaubte Treffer, und null nicht freigegebene Texte im tatsächlichen Kontext. Bei gleicher Datei Extraktionsparameter ändern und Teilindex simulieren: richtige Generation neu aufbauen, alten Index erst bei vollständig geprüftem Ersatz umschalten. Keine Cloud-Ersatzroute und keine echten Dokumente.
 
 Weiterführend: [ACL und Recall getrennt messen](lokale-embeddings.md#gefilterte-suche-zugriff-und-recall-getrennt-messen) und [Handbuch Kap. 8.3 zu Chunking und Quellenposition](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/08_Memory_RAG_und_Domain_Knowledge/03_Chunking.md). Für ein kleines Projekt würde ich erst den Quellenanker und die FTS-Baseline bauen. Einen eigenen Suchdienst erst hinzufügen, wenn die OCR-Abhängigkeiten, gemeinsame Nutzung oder Isolationsgrenze ihn rechtfertigen.

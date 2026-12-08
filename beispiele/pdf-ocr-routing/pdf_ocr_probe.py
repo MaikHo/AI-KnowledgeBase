@@ -18,7 +18,7 @@ def run(*args):
     return subprocess.run(args, check=True, capture_output=True, timeout=30).stdout.decode()
 
 
-def fixture(path):
+def fixture(path, include_logo=False):
     pdf = Canvas(str(path), pagesize=(504, 144), invariant=1)
     pdf.setFont("Helvetica", 26)
     pdf.drawString(30, 75, VISIBLE[1])
@@ -34,6 +34,13 @@ def fixture(path):
             hidden.setTextRenderMode(3)
             hidden.textLine(f"{FALSE_TERM} from an intentionally incorrect hidden layer")
             pdf.drawText(hidden)
+        pdf.showPage()
+    if include_logo:
+        # Seite 4: Text plus dekoratives 42×24-pt-Rasterbild.
+        pdf.setFont("Helvetica", 26)
+        pdf.drawString(30, 75, "HARBORSIDE")
+        logo = Image.new("RGB", (84, 48), "navy")
+        pdf.drawImage(ImageReader(logo), 430, 20, width=42, height=24)
         pdf.showPage()
     pdf.save()
 
@@ -102,3 +109,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
