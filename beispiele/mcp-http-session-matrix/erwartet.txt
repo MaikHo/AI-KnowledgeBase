@@ -1,0 +1,9 @@
+Stateless: legacy -> 2025-11-25, Session=False, fixture-ok
+Stateless: modern -> 2026-07-28, Session=False, fixture-ok
+Stateless: auto -> 2026-07-28, Session=False, fixture-ok
+Stateful: legacy -> 2025-11-25, Session=True, fixture-ok
+Stateful: modern -> abgelehnt (Revision nicht unterstuetzt)
+Stateful: auto -> 2025-11-25, Session=True, fixture-ok
+StatefulForInitializeClients: legacy -> 2025-11-25, Session=True, fixture-ok
+StatefulForInitializeClients: modern -> 2026-07-28, Session=False, fixture-ok
+StatefulForInitializeClients: auto -> 2026-07-28, Session=False, fixture-ok
