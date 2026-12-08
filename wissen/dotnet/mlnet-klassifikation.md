@@ -1,7 +1,7 @@
 ---
 title: "Machine Learning in C#: Ein Klassifikator mit ML.NET"
 kind: guide
-updated: 2026-12-07
+updated: 2026-12-08
 tags: [dotnet, csharp, machine-learning, mlnet, classification, evaluation]
 ---
 
@@ -207,7 +207,26 @@ diff -u schattenbetrieb-erwartet.txt beobachtet.txt
 
 [Quellcode der Schattenprobe](../../beispiele/mlnet-klassifikation/Schattenbetrieb.cs).
 
+## Folgeprobe: Dauerhaft fehlende Labels können den Modellgewinn umkehren
+
+**Gemessen am 08.12.2026:** [C#-Auswertung](../../beispiele/mlnet-klassifikation/SelectiveLabels.cs) ohne Daten oder Modellpakete; Linux x64, SDK 10.0.404. Zwei Kohorten enthalten vorab feststehende, paarweise Regel- und Modellentscheidungen. Die synthetische Wahrheit ist im Fixture bekannt, wird für die Schrankenschätzung aber nicht verwendet. Einige Rückmeldungen fehlen dauerhaft; der Ausfall konzentriert sich in der neuen Kohorte bewusst auf Fälle, bei denen nur die Regel Alarm ausgelöst hätte. Das ist ein Gegenbeispiel, keine Schätzung einer realen Ausfallrate. Eine ähnliche Grundfrage untersucht [Lakkaraju et al., KDD 2017, The Selective Labels Problem](https://www.cs.cornell.edu/home/kleinber/kdd17-selective.pdf); die folgende arithmetische Probe implementiert nicht deren Verfahren.
+
+| Kohorte | Rückmeldungen / Fälle | Alarme Regel / Modell | Mehr erkannte Störungen laut beobachteten Labels | Möglicher Bereich bei allen Label-Zuweisungen | Tatsächliche Differenz im Fixture |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Bekannt | 46 / 53 | 28 / 30 | +3 | +1 bis +5 | +3 |
+| Neu | 43 / 58 | 33 / 30 | +4 | −6 bis +6 | −3 |
+
+**Paarweises Orakel:** Bei gleicher Entscheidung beider Systeme ändert ein unbekanntes Label die Treffer**differenz** nicht. Jeder unbeobachtete `nur Regel`-Fall kann sie um 1 senken, jeder `nur Modell`-Fall um 1 erhöhen. Daher: Untergrenze = beobachtete Differenz minus unbekannte Nur-Regel-Fälle; Obergrenze = beobachtete Differenz plus unbekannte Nur-Modell-Fälle. Für die neue Kohorte sind das `4−10 = −6` und `4+2 = 6`. Der Code prüft die Grenzen zusätzlich durch Enumeration aller binären Zuweisungen der unbekannten Konfliktfälle (16 bzw. 4.096). Zwei Läufe lieferten identische Ausgabe (SHA-256 `e26a47d41851fcfa52a6311176501efb0ec8eb7ac16228b5a1621d98409e7c24`). Ohne den Abzug für fehlende Nur-Regel-Labels wird das Orakel rot.
+
+```sh
+dotnet run beispiele/mlnet-klassifikation/SelectiveLabels.cs
+```
+
+**Freigabefolge:** Auch weniger ausgelöste Alarme belegen keine Verbesserung der Fehlalarmrate. Die Schranken betreffen die Zahl der gegenüber der Regel zusätzlich erkannten Störungen **in diesem festen Fenster**, nicht Recall, Precision oder Übertragbarkeit auf künftige Fälle. Kein statistisches Konfidenzintervall, kein Training und keine Upgrade-Abnahme. Ein positives Minimum kann eine notwendige Bedingung für einen Vorteil sein, reicht aber nicht als Freigabe. Ergänzend pro Kohorte Alarmbudget und Mindestqualität vorab definieren. Unbeobachtete Konfliktfälle für einen paarweisen Vergleich gezielt nachprüfen; für absoluten Recall auch Fälle prüfen, in denen beide Verfahren still geblieben sind. Rückmeldung mit Fälligkeit, tatsächlichem Beobachtungszeitpunkt und Grund für Ausfall separat führen. Das konkretisiert die getrennte Bewertung aus [Handbuch Kap. 11.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md) für unvollständiges Feedback.
+
 ## Primärquellen
+
+**Versionssichtung 08.12.2026:** [ML.NET 6.0.0](https://github.com/dotnet/machinelearning/releases/tag/v6.0.0) ist der überprüfte stabile Upstream-Stand; die Release Notes nennen unter anderem ARM64-Unterstützung für Symbolic SGD und eine FastTree-Optimierung. Die älteren Labore bleiben bei ihren tatsächlich getesteten Versionen. Das obige Schranken-Orakel verwendet bewusst kein ML.NET-Paket.
 
 - [Microsoft Learn: Trainieren und auswerten](https://learn.microsoft.com/en-us/dotnet/machine-learning/how-to-guides/train-machine-learning-model-ml-net), [binäre Metriken](https://learn.microsoft.com/en-us/dotnet/machine-learning/resources/metrics) und [Modell speichern und laden](https://learn.microsoft.com/en-us/dotnet/machine-learning/how-to-guides/save-load-machine-learning-models-ml-net).
 - [NuGet: Microsoft.ML 5.0.0](https://www.nuget.org/packages/Microsoft.ML/5.0.0), [ML.NET-Lizenz](https://github.com/dotnet/machinelearning/blob/main/LICENSE) und [PredictionEngine-API](https://learn.microsoft.com/en-us/dotnet/api/microsoft.ml.predictionengine-2).
