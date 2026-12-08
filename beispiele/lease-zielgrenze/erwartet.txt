@@ -1,0 +1,6 @@
+SQLite 3.53.1
+nur-ledger-wechsel: Ziel vor neuem Effekt = old
+PASS nur-ledger-wechsel: alter Effekt angenommen
+PASS neuer-effekt-zuerst: alter Effekt abgewiesen
+ziel-fence-zuerst: Ziel vor neuem Effekt = initial
+PASS ziel-fence-zuerst: alter Effekt abgewiesen

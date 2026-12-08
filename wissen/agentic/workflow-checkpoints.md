@@ -1,7 +1,7 @@
 ---
 title: "Agent Loop oder Workflow? Checkpoints in .NET"
 kind: guide
-updated: 2026-12-07
+updated: 2026-12-08
 tags: [agentic-ai, orchestration, dotnet, microsoft-agent-framework]
 ---
 
@@ -174,6 +174,22 @@ Zwei Entscheidungspunkte getrennt halten: **Admission** begrenzt, was aufgenomme
 Die Negativkontrolle setzt den Burst-Grenzwert von 2 auf 99; das Sollorakel erkennt die verschwundene Hintergrundbevorzugung. In einer zweiten Fixture läuft ab Tick 0 ein Hintergrundauftrag acht Ticks; die interaktive Aufgabe kommt bei Tick 1 und wartet trotz Burst-Regel sieben Ticks. **Eine Zusage über Startreihenfolgen ist keine Zeitgarantie.** Ein einzelner schon laufender Job kann die Reaktion länger verzögern als jede faire Auswahlregel am nächsten freien Slot.
 
 **Entwurfsfolge:** Messen, ob der Nachteil vom Warten vor dem Start oder von langen ununterbrechbaren Abschnitten kommt. Erst dann getrennte Admission-Budgets, kleine wiederanlaufbare Schritte oder reservierte Kapazität prüfen. Das Labor belegt die Entscheidung im Modell, nicht Fairness bei realer Parallelität, Dauerlast, Wiederholungen, variabler Joblänge oder GPU-Latenz. Nächste reale Probe: Klassen unter gleicher Last, getrennte Queue-Zeit und Ablehnungen, langer Hintergrundlauf, Wiederaufnahme ohne Doppelwirkung.
+
+## Praxisprobe: Ein Lease-Wechsel ist am Ziel nicht sofort wirksam
+
+Ein Fencing Token ist eine fortlaufende Generation. Ein Ziel, das nur die höchste **bei sich** bekannte Generation speichert, kann eine spätere Anfrage mit niedrigerer Generation abweisen. Daraus folgt nicht, dass es eine neue Generation sofort kennt, sobald sie der Task-Store vergibt. [Chubby §2.4](https://static.usenix.org/events/osdi06/tech/full_papers/burrows/burrows_html/) beschreibt dafür prüfbare Sequencer mit Lock-Generation; entscheidend ist die Validierung durch den Empfänger. Das hiesige Experiment ist kein Nachbau des Chubby-Protokolls.
+
+**Ausgeführt:** [Zwei unabhängige SQLite-In-Memory-Datenbanken](../../beispiele/lease-zielgrenze/README.md), Python 3.12.16/SQLite 3.53.1, Linux x86_64. Alle SQL-Anweisungen einzeln im Autocommit. Das Ledger vergibt immer zuerst Generation 2. Der Zielschreibzugriff vergleicht und aktualisiert seine Generation atomar mit dem Nutzwert. Danach variiert ausschließlich die Aufrufreihenfolge:
+
+| Reihenfolge nach dem Ledger-Wechsel | Versuch von Generation 1 | Ziel am Ende |
+| --- | --- | --- |
+| Alter Effekt zuerst, dann neuer Effekt | angenommen, alter Wert zwischenzeitlich sichtbar | Generation 2, neuer Wert |
+| Neuer Effekt zuerst, dann alter Effekt | abgewiesen, Ziel kennt Generation 2 | Generation 2, neuer Wert |
+| Generation 2 im Ziel bestätigt, dann alter und neuer Effekt | abgewiesen, vor dem neuen Effekt bleibt der Ausgangswert sichtbar | Generation 2, neuer Wert |
+
+Ein Test, der nur den Endwert prüft, lässt in allen drei Fällen denselben Zustand durch. Die Probe wertet deshalb jeden Schreibstatus und den Zwischenwert aus. Zwei identische Ausführungen mit 3/3 Reihenfolgen; ohne den separaten Ziel-Fence scheitert der dritte Fall, obwohl sein Endwert unverändert korrekt aussieht. Ein zweites Objekt bleibt in allen Spuren unverändert. Kein verteiltes Timing, HTTP-Dienst, Stromausfall oder Duplikatverhalten geprüft.
+
+**Konsequenz:** Bei einem Ziel, das diese Semantik unterstützt, „Handover aktiv“ erst nach bestätigter Zielgeneration melden. Bei unklarer Bestätigung zunächst den Zustand des Ziels prüfen. Vor diesem Zeitpunkt kann die alte Generation dort noch wirken; die Aktivierung macht keinen bereits eingetretenen Effekt rückgängig. Ohne überprüfbare, atomare Schranke am Ziel darf der Host seine eigene Versionsprüfung nicht als Garantie für externe Schreibvorgänge ausgeben. Die [stabile Operations-ID aus Handbuch Kap. 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) beantwortet weiterhin eine andere Frage: ob derselbe fachliche Auftrag bei einer Wiederholung erneut wirkt.
 
 ## Quellenprobe: Der nächste Termin ist keine Quittung für diesen Lauf
 
