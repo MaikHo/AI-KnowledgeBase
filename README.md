@@ -27,6 +27,8 @@
 - [Offene Fragen](BACKLOG.md): Was als Nächstes untersucht werden sollte.
 - [Redaktionsregeln](AGENTS.md): Quellen, Deduplizierung und Dokumentformat für Menschen und Agenten.
 
+[Lokaler Sprachkanal für Agenten: Push-to-talk vor Echtzeit](wissen/dotnet/lokaler-sprachkanal-fuer-agenten.md) erklärt die Anbindung ohne Cloud- oder Telefonieanbieter.
+
 ## Aufbau
 
 `wissen/<thema>/<slug>.md` enthält je eine fachliche Frage oder einen klar abgegrenzten Release-Befund; `wochenberichte/YYYY-Www.md` verweist auf diese Notizen, statt sie zu kopieren. Der Dateipfad ist die stabile ID. Ein Wiki, eine separate Datenbank oder ein Generator sind für den Einstieg nicht nötig.

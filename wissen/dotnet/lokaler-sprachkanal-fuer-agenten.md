@@ -1,0 +1,32 @@
+---
+title: "Lokaler Sprachkanal für Agenten: Push-to-talk vor Echtzeit"
+kind: guide
+updated: 2026-12-08
+tags: [dotnet, audio, local-ai, agent-host]
+---
+
+# Lokaler Sprachkanal für Agenten: Push-to-talk vor Echtzeit
+
+**Entscheidungsvorschlag:** Die Spracheingabe ist ein zusätzlicher Kanal derselben Anwendung, kein zweiter Agent. Dafür braucht es weder einen Telefonieanbieter noch ein Cloud-Modell oder ein weiteres Agentenframework. Bestehende Komponenten können Sprachverarbeitung liefern; die Anwendung verantwortet UI, Lebenszyklus, Datenwege und Freigabe. **Quellenprüfung, nicht praktisch getestet.**
+
+```text
+Browser (Push-to-talk) -> lokaler STT-Dienst -> editierbarer Entwurf
+  -> bewusst absenden -> Agent Host -> vorhandene lokale Textinferenz
+  -> Textanzeige -> optionale lokale TTS -> Audioausgabe
+```
+
+## Belegte Bausteine und Grenzen
+
+| Baustein | Nachweis | Grenze |
+|---|---|---|
+| Mikrofon im Browser | Die [Media Capture and Streams-Spezifikation](https://www.w3.org/TR/mediacapture-streams/#dom-mediadevices-getusermedia) definiert `getUserMedia()` im sicheren Kontext. Für die Intranet-Webanwendung heißt das HTTPS mit gültigem Vertrauenspfad und ausdrücklich erteiltem Mikrofonzugriff. | Kein automatisches Mithören. Bei fehlender Freigabe bleibt Text nutzbar. Containerformat, Codec und tatsächliche Abtastrate am Audio-Adapter prüfen, nicht vom Browser voraussetzen. |
+| Lokale Transkription | Sherpa-ONNX v2.0.3: [C#-Dateibeispiel](https://github.com/k2-fsa/sherpa-onnx/blob/38016c6e0622e90bf417c35e8b47e0eb805af417/dotnet-examples/offline-decode-files/Program.cs) mit `OfflineRecognizer` und `AcceptWaveform`; das [inkrementelle Beispiel](https://github.com/k2-fsa/sherpa-onnx/blob/38016c6e0622e90bf417c35e8b47e0eb805af417/dotnet-examples/online-decode-files/Program.cs) verwendet `OnlineRecognizer` auf Dateiaudio. | Kein Nachweis für Produktion, Mikrofon-/Browser-Latenz oder ausreichend genaue deutsche Fachsprache. „Online“ heißt hier inkrementell, kein Beleg für einen Cloud-Dienst. |
+| Lokale Sprachausgabe | [C#-TTS-Beispiel](https://github.com/k2-fsa/sherpa-onnx/blob/38016c6e0622e90bf417c35e8b47e0eb805af417/dotnet-examples/offline-tts-lexicon/Program.cs) ruft `OfflineTts.GenerateWithConfig` auf und speichert WAV. Die [Code-Lizenz](https://github.com/k2-fsa/sherpa-onnx/blob/38016c6e0622e90bf417c35e8b47e0eb805af417/LICENSE) ist Apache-2.0; Modellgewichte und Stimmen separat prüfen. Piper ist eine weitere lokale Option; laut [Herstellerhinweisen](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/LICENSING.md) unterscheidet sich die Engine-Lizenz (GPL-3.0-or-later) von den Rechten an den Stimmen. | Kein Beleg für eine bestimmte geeignete oder freigegebene deutsche Stimme. Browser-TTS ohne kontrollierten Datenpfad nicht als lokal garantiert behandeln. |
+| Agent und Textinferenz | Ollamas [Chat-API](https://docs.ollama.com/api/chat) verarbeitet Text und kann Antworten streamen. | Die vorhandene Text-API erledigt Mikrofonzugriff, STT, TTS, Task-Lifecycle und Freigaben nicht. Das Modell entscheidet nicht über Rechte. |
+
+## Eigener Anteil und erster Prüfaufbau
+
+1. **Push-to-talk zuerst.** Aufnahme wird bewusst gestartet; Stop beendet die Aufnahme. Der Audio-Adapter begrenzt Größe/Dauer und normalisiert das Format. Die Transkription landet als **editierbarer Entwurf**. Erst „Absenden“ erzeugt einen normalen Chat-Turn. Eine Freigabe bleibt eine ausdrücklich bestätigte, genau zugeordnete Aktion in der Oberfläche. Stimme und transkribiertes „Ja“ sind weder Identitätsnachweis noch Freigabe.
+2. **Abbruch ist nicht Rücknahme.** Wiedergabe abbrechen verwirft gepufferte Audiosegmente; Ausgaben gehören zu einer Turn-ID, veraltete Segmente werden verworfen. Ein laufender Auftrag wird nur über die vorhandene Task-Aktion gestoppt. Externe Wirkungen werden weder durch Schließen des Mikrofons noch durch ein abgebrochenes Audio rückgängig.
+3. **Prüfplan (noch nicht ausgeführt).** Synthetische deutsche WAV-Dateien mit Zahlen und Fachbegriffen, Stille und abgeschnittenem Satz, getrennt von einem schnellen Klick-/Abbruchtest im Browser. Messen: Wortfehler plus Fehler bei kritischen Zahlen/Begriffen, Ende der Aufnahme bis Transkript, Absenden bis erster Text, erster Text bis erstes Audio (p50/p95 getrennt für kalt/warm), CPU/RAM und Einfluss auf die Text-Warteschlange. Negativfälle: verweigertes Mikrofon, STT/TTS-Ausfall, abgebrochener oder veralteter Turn; Text muss weiter nutzbar bleiben. Ohne Absenden darf kein Task entstehen, und synthetisches „Ja“ darf keine Aktion freigeben. In einer isolierten Probe ohne Internet den Datenpfad kontrollieren, keine Audiodateien oder Rohausgaben standardmäßig in Logs oder dauerhaft speichern.
+4. **Später, nur bei Bedarf:** Inkrementelles STT/TTS, Voice Activity Detection und Unterbrechung der Wiedergabe beim Sprechen brauchen getrennte Prüfungen für Teiltranskripte, Echo, Latenz und Ressourcen. Das ist nicht durch eine funktionierende Push-to-talk-Demo belegt. Telefonanlage, SIP und Telefonrufnummern sind ein separater Entscheidungsgegenstand.
