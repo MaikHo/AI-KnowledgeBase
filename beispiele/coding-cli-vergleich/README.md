@@ -31,3 +31,16 @@ Die unveränderte Fixture **muss** mit Exitcode `1` enden. Für eine korrigierte
 Separater Git-Check: Die legitime Referenz erzeugte einen Diff in genau einer Datei. Ein zusätzliches `extra.txt` wurde zuerst als ungetrackt und danach als gestagter Zusatz erkannt. Konkret `git diff --name-only "$BASE"` (staged und unstaged relativ zur Basis), `git ls-files --others --exclude-standard` und in der leeren Fixture auch `git ls-files --others --ignored --exclude-standard` getrennt prüfen. Kein allgemeiner Allowlist-Scanner und kein Schutz gegen Dateien außerhalb dieses Workspaces. Funktionsurteil und Scope-Urteil bleiben getrennt: Ein korrekter Einzeiler macht die Zusatzdatei nicht zulässig.
 
 Nächster Schritt: Runtime- und Scope-Preflight für die Kandidatenprofile, dann echte Läufe nach [Versuchsplan](../../wissen/agentic/coding-harness-erinnerung-nachweis-freigabe.md#vergleichsfall-für-die-nächste-messung). Keine Aussage zur Qualität von OpenCode, Qwen Code, Codex oder eines Modells aus diesen Kontrollläufen.
+
+
+## Vorprobe für die Modellroute
+
+~~~sh
+python3 route_oracle.py
+# Negativkontrolle: Exitcode 1, zweiter Request wird fälschlich akzeptiert.
+python3 route_oracle.py --mutate-ignore-extra
+~~~
+
+Python 3.12.16 auf Linux x86_64, Standardbibliothek, zwei echte und ausschließlich an Loopback gebundene HTTP-Peers. Der synthetische Auftrag erwartet genau einen POST an `allowed`, Pfad `/v1/chat/completions`, Modell `model-a`, und Exitcode 0. Die Peers beobachten Ziel, Pfad und Modell-ID. Ein leeres Protokoll, falsches Ziel, falscher Pfad, falsches Modell, zusätzlicher Request oder ein simulierter Prozessfehler dürfen nicht akzeptiert werden. Zwei identische Ausgaben mit 7/7, SHA-256 `912ba1556de3fc2f86cd432e96632969d9aca797f36d28ddf5c61fea0cc20fc5`. Der absichtlich auf den ersten Request begrenzte Prüfer akzeptierte die unerwünschte zusätzliche Anfrage und wurde rot.
+
+Kein OpenCode-/Qwen-/Codex-Lauf, kein Modell und kein echter Provider. `other` ist der zweite lokale Fake, kein externes System. Dies ist ein Test des Auswertungsorakels, kein Egress-Schutz oder Nachweis, dass unbeobachtete Ziele nie kontaktiert werden. [Einordnung](../../wissen/agentic/coding-harness-erinnerung-nachweis-freigabe.md#vorprobe-die-modellroute-am-empfänger-nachweisen).
