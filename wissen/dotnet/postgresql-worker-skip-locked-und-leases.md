@@ -59,3 +59,5 @@ Ein leerer Claim kann bedeuten, dass gerade **kein geeigneter, nicht gesperrter 
 Die Generation schützt den Abschluss **im Auftrags-Store**. Sie verhindert keine bereits laufende externe Wirkung. Dafür muss das Ziel selbst einen gültigen Versuch prüfen oder eine stabile Ereignis-ID deduplizieren. [Outbox und wiederholte Zustellung](postgresql-transactional-outbox.md#folgeprobe-der-empfänger-hat-gespeichert-die-quittung-fehlt) prüfen diesen anderen Teil.
 
 **Quelle:** [PostgreSQL 19: SELECT und Locking Clause](https://www.postgresql.org/docs/19/sql-select.html#SQL-FOR-UPDATE-SHARE), geprüft am 09.12.2026.
+
+**Nächste Probe:** [Eine Lease erst nach der Sperrwartezeit prüfen](postgresql-lease-zeit-nach-zeilensperre.md). Dort wartet PostgreSQL tatsächlich auf eine Zeilensperre; die Gegenprobe zeigt, wie `now()` eine bereits abgelaufene Lease fälschlich verlängert.
