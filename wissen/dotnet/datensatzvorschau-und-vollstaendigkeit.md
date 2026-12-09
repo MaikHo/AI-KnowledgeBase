@@ -36,3 +36,5 @@ Berechtigungen bleiben eine eigene Entscheidung, auch bei warmem Cache. Im eigen
 | Warmer Cache nach Rechteentzug | Kein alter Wert und keine Zeilenmetadaten an den nicht mehr berechtigten Aufrufer. |
 
 **Einordnung:** Das Muster lohnt sich für Datenexplorer und Agenten mit Tabellenvorschau. Dafür nicht die komplette Dataset-Viewer-Infrastruktur übernehmen. Dokumentation und Quellcode geprüft, keine gehostete API aufgerufen, keine Software installiert und kein Durchsatz gemessen.
+
+[Weiterführend: Wie eine Datenpipeline Revision, Cache und Streaming-Replay trennt](datensatz-revision-und-streaming-replay.md).
