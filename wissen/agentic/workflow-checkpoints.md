@@ -182,7 +182,7 @@ Am 07.12.2026 im **Quellcode**, nicht als Ausfalltest, geprüft: Open WebUI [v0.
 
 ## Quellenprobe: Konfliktfreiheit ist keine lesbare Empfangsquittung
 
-**Stand 08.12.2026, PostgreSQL 18.** Die Datenbank soll denselben fachlichen Auftrag bei wiederholter Einlieferung nur einmal anlegen. Ein eindeutiger Schlüssel verhindert doppelte Zeilen; er garantiert aber nicht, dass die zweite Anfrage im selben SQL-Statement die gewinnende Zeile lesen kann.
+**Stand 08.12.2026, PostgreSQL 18.** Für neuere Installationen siehe [PostgreSQL 19: Auftragsaufnahme mit `DO SELECT`](../dotnet/postgresql-auftragsaufnahme-mit-do-select.md). Die Datenbank soll denselben fachlichen Auftrag bei wiederholter Einlieferung nur einmal anlegen. Ein eindeutiger Schlüssel verhindert doppelte Zeilen; er garantiert aber nicht, dass die zweite Anfrage im selben SQL-Statement die gewinnende Zeile lesen kann.
 
 **Dokumentiert:** Bei `READ COMMITTED` verwendet jedes Statement seine eigene Momentaufnahme. `INSERT ... ON CONFLICT DO NOTHING` kann dennoch an einer konkurrierenden Zeile scheitern, die für diese Momentaufnahme nicht sichtbar ist. Schreibende CTEs und die Hauptabfrage eines `WITH` arbeiten mit derselben Momentaufnahme; die Hauptabfrage erfährt Änderungen der CTE über `RETURNING`, nicht durch erneutes Lesen der Basistabelle. [Isolation §13.2.1](https://www.postgresql.org/docs/18/transaction-iso.html#XACT-READ-COMMITTED) · [Schreibende CTEs §7.8.4](https://www.postgresql.org/docs/18/queries-with.html#QUERIES-WITH-MODIFYING).
 
