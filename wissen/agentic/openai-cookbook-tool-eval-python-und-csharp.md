@@ -7,13 +7,29 @@ tags: [openai, cookbook, evaluation, tool-calling, python, dotnet]
 
 # OpenAI Cookbook: Ein Tool-Eval, zwei Implementierungen in Python und C#
 
-Aus dem OpenAI Cookbook lohnt sich für lokale Agenten besonders **deterministische Zuordnung der erwarteten und beobachteten Toolaufrufe**. Dieselbe JSON-Fixture läuft hier in Python und C#. Kein Anbieter-SDK, Modell, API-Key, OpenAI-Konto oder LLM-Judge nötig.
+Ein Agent meldet „fertig“. Hat er auch das richtige Tool mit den richtigen Argumenten aufgerufen? Dieses **Tool-Eval** vergleicht erwartete und aufgezeichnete Aufrufe. Python und C# nutzen dieselben synthetischen Testdaten. Du brauchst weder ein Sprachmodell noch einen API-Key.
+
+## Direkt ausprobieren
+
+Mit Git und Python 3.12:
+
+```sh
+git clone https://github.com/MaikHo/AI-KnowledgeBase.git
+cd AI-KnowledgeBase/beispiele/cookbook-tool-eval
+python3 grade.py
+```
+
+Das Skript gibt neun Zeilen aus. `exact 1/1 true` zeigt einen passenden Aufruf. `wrong-arg 0/1 false` zeigt, dass der Prüfer ein falsches Argument erkennt. Dieses `false` ist **erwartet**: Der Testlauf selbst scheitert nur, wenn ein Fall vom hinterlegten Ergebnis abweicht. [C#-Variante und direkter Vergleich der Ausgaben](../../beispiele/cookbook-tool-eval/README.md).
+
+**Gegenprobe:** Ändere in deiner Kopie von `cases.json` beim Fall `exact` ausschließlich den beobachteten Wert `args.scope` von `alpha` auf `beta`. Lass Erwartung und `out` unverändert. Starte `python3 grade.py` erneut. Das Skript soll jetzt beim Fall `exact` mit einem Fehler abbrechen. Mach die Änderung danach rückgängig.
+
+**Für dein eigenes Projekt:** Beginne mit einem lesenden Tool und einem fachlich wichtigen Argument, etwa der Projekt-ID bei einer Dokumentsuche. Halte einen richtigen und einen absichtlich falschen Aufruf fest und prüfe beide mit derselben Regel. Ob der Agent das richtige Projekt *gewählt* hat und ob der Server den Zugriff darauf *erlaubt*, bleiben zwei getrennte Fragen.
 
 ## Was aus dem Cookbook übernommen wurde
 
 Quellenreview am 09.12.2026 auf Commit `b95ea38718e4`; Repository [MIT](https://github.com/openai/openai-cookbook/blob/b95ea38718e42c0ebe69c52811f0920a94f2913d/LICENSE). Das [Duplex-Voice-Eval](https://github.com/openai/openai-cookbook/blob/b95ea38718e42c0ebe69c52811f0920a94f2913d/examples/audio/duplex_voice_agent_evaluation/README.md#5-results-and-metrics) berichtet Task-, Audio- und Ressourcenmetriken getrennt. Relevant sind hier die [rekursive Argument-Teilmenge und maximale Eins-zu-eins-Zuordnung](https://github.com/openai/openai-cookbook/blob/b95ea38718e42c0ebe69c52811f0920a94f2913d/examples/audio/duplex_voice_agent_evaluation/shared/grading/matching.py#L16-L59) und die [separate Auswertung verbotener Toolaufrufe](https://github.com/openai/openai-cookbook/blob/b95ea38718e42c0ebe69c52811f0920a94f2913d/examples/audio/duplex_voice_agent_evaluation/run_harness/graders.py#L408-L451). Die Live-Pfade und ihre Dienste sind nicht Teil des lokalen Beispiels; laut [Cookbook](https://github.com/openai/openai-cookbook/blob/b95ea38718e42c0ebe69c52811f0920a94f2913d/examples/audio/duplex_voice_agent_evaluation/README.md#2-configure-your-environment) bedeutet `--no-judge` nicht automatisch, dass keine anderen Modellaufrufe stattfinden.
 
-**Warum Zuordnung statt „irgendein Treffer“?** Man erwarte zwei Leseaufrufe: einmal beliebiger Scope, einmal ausdrücklich `alpha`. Beobachtet wurden erst `alpha`, dann `beta`. Eine gierige Zuordnung kann `alpha` für die allgemeine Erwartung verbrauchen und fälschlich nur 1/2 melden. Eine maximale Eins-zu-eins-Zuordnung ordnet `beta` der allgemeinen und `alpha` der speziellen Erwartung zu. Fehlt der zweite reale Aufruf, darf derselbe `alpha`-Aufruf nicht zweimal zählen.
+**Warum Zuordnung statt „irgendein Treffer“?** Der Prüfer erwartet zwei Leseaufrufe: einen mit beliebigem Scope und einen ausdrücklich mit `alpha`. Im Protokoll steht zuerst `alpha`, dann `beta`. Eine gierige Zuordnung kann `alpha` für die allgemeine Erwartung verbrauchen und fälschlich nur 1/2 melden. Eine maximale Eins-zu-eins-Zuordnung ordnet `beta` der allgemeinen und `alpha` der speziellen Erwartung zu. Fehlt der zweite reale Aufruf, darf derselbe `alpha`-Aufruf nicht zweimal zählen.
 
 ## Reproduzierbarer Minimalversuch
 
