@@ -44,21 +44,7 @@ Für die Grenze vor dem Seiteneffekt siehe [Tool Calling mit kleinen lokalen Mod
 
 ## Ausgeführtes Crash-Labor: zwei verschiedene Zusagen
 
-Ein [kleines ausführbares Labor](../../beispiele/wiederanlauf/labor.py) verwendet getrennte SQLite-Dateien für Task-Store und simuliertes Ziel. Worker A committet den synthetischen Effekt im Ziel und endet danach im echten Unterprozess mit Exitcode 73, ohne den Task lokal abzuschließen. Der zweite Prozess übernimmt nach Ablauf anhand einer **synthetischen Uhr**. Der Test liest den Zielzustand aus einer neuen Verbindung; er wertet nicht eine erfolgreiche Worker-Antwort aus.
-
-```sh
-python3 beispiele/wiederanlauf/labor.py
-```
-
-**Gemessen am 05.12.2026:** Linux, Python 3.12.16, SQLite 3.53.1, drei Tests bestanden. Keine HTTP-Verbindung, kein echtes LLM, keine .NET- oder Multi-Host-Ausführung.
-
-| Versuch | Beobachtung |
-|---|---|
-| Blind wiederholen, keine Deduplizierung im Ziel | Nach dem Absturz lag bereits ein Effekt vor. Der neue Worker durfte übernehmen und erzeugte einen **zweiten** Effekt. |
-| Stabile Operations-ID und eindeutiger Schlüssel im Ziel | Der zweite Versuch erhielt dieselbe Ergebnis-ID. Die Zielakte enthielt **genau einen** Effekt; der neue Worker durfte den Task abschließen. |
-| Gleiche Operations-ID mit geändertem Inhalt | Das Ziel meldete einen Konflikt, statt die Antwort eines fachlich anderen Aufrufs zurückzugeben. |
-
-In beiden Crash-Varianten wurde die frühe Übernahme abgewiesen, eine neue Generation erst am Lease-Ende vergeben, der Abschlussversuch des alten Workers abgelehnt und ein zweiter Abschluss ohne Zustandseffekt verworfen. **Fencing schützt hier den Task-Store; Deduplizierung schützt die fachliche Wirkung im Ziel.** Eine höhere Generation ist keine neue Operations-ID. Umgekehrt sperrt eine Operations-ID keinen alten Worker. Die DB-Uhr, Heartbeats und echte parallele Reservierung sind in diesem Labor nicht implementiert; ebenso kein Stromausfalltest und keine Aussage über HTTP- oder Storage-Durability.
+Der Worker speichert den Bericht im Ziel und bricht ab, bevor er den Auftrag als abgeschlossen markiert. Im [eigenständigen Crash-Labor mit Startbefehl und Prüfergebnissen](crash-nach-ziel-commit.md) erzeugt blindes Wiederholen einen zweiten Eintrag. Mit stabiler Operations-ID und eindeutiger Speicherung bleibt genau ein Eintrag. Die Lease-Generation schützt hier den **Auftragsabschluss**, nicht automatisch den **Schreibzugriff im Ziel**.
 
 ## Welche Runtime lohnt sich für einen ersten .NET-Orchestrator?
 
