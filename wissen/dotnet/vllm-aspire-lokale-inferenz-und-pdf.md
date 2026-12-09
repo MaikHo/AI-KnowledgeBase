@@ -1,5 +1,8 @@
 ---
 title: "vLLM und Aspire: lokales Modellserving und PDF-Extraktion trennen"
+kind: guide
+updated: 2026-12-09
+tags: [vllm, aspire, dotnet, lokalinferenz, rag, dokumentextraktion]
 ---
 
 # vLLM und Aspire: lokales Modellserving und PDF-Extraktion trennen
