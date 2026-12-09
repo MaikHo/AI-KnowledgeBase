@@ -33,14 +33,29 @@ RETURNING task_id, payload_digest;
 
 Der Adapter vergleicht anschließend den zurückgegebenen Digest. Passt er, darf die API nach erfolgreichem Commit die Auftrags-ID zurückgeben. Passt er nicht, meldet sie einen fachlichen Konflikt und führt den Auftrag nicht erneut aus. Wenn der Ausgang des Commits unbekannt bleibt, zuerst den gespeicherten Zustand ermitteln; keine externe Wirkung blind wiederholen. Auch ein Datenbankresultat, das schon an den Client des SQL-Statements geliefert wurde, ist vor Transaktionsende kein Beweis für dauerhaft angenommene Arbeit.
 
-## So würde ich den Wechsel abnehmen
+## Ausgeführter Test mit zwei Sitzungen
+
+[Python-Test mit `psql`](../../beispiele/postgresql-auftragsaufnahme/intake_probe.py), ausgeführt am 09.12.2026 auf Debian 13 x64, PostgreSQL-Server und `psql` **19.0**, Paketstand `19.0-2.pgdg13+1`. Temporärer Cluster, nur auf `127.0.0.1`, ausschließlich synthetische Zeilen. Beide Schreibsitzungen nutzten dieselbe nicht privilegierte Rolle per `SET ROLE`. Eine dritte Sitzung wartete mit `pg_blocking_pids` darauf, dass B tatsächlich blockierte, bevor A freigegeben wurde. Der Server wurde anschließend gestoppt.
+
+| Fall | Beobachtet |
+| --- | --- |
+| A committet, B wartet mit `DO SELECT`, gleicher Digest | B erhält dieselbe Auftrags-ID; im Store liegt eine Zeile. |
+| A committet, B sendet einen anderen Digest | B liest den unveränderten ursprünglichen Digest; die Anwendung kann den Konflikt erkennen. |
+| A macht Rollback, B wartet mit `DO SELECT` | B legt die Zeile selbst an und erhält seine eigene ID. |
+| A committet, B verwendet `DO NOTHING` mit Fallback-`SELECT` in derselben CTE | Die CTE liefert keine Zeile. Ein separates `SELECT` derselben Sitzung findet die vorhandene ID. |
+
+**4/4 Sollfälle.** Die CTE wurde ebenfalls unter Version 19 ausgeführt, nicht auf einem PostgreSQL-18-Server. Nicht geprüft: produktive Rollen oder RLS, Netzwerkunterbrechung beim Commit, Wiederanlauf eines Hosts und externe Tool-Wirkungen.
+
+Wenn du die Probe nachbaust, richte einen **frischen, wegwerfbaren lokalen Testcluster** und eine leere Datenbank mit Namen `intake_lab_…` ein. Die Probe legt eine Rolle und eine Tabelle an; verwende sie nicht in einem vorhandenen Cluster. Setze `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` und `ALLOW_DISPOSABLE_PG=1`, dann starte `python3 beispiele/postgresql-auftragsaufnahme/intake_probe.py` aus dem Repository. Die Testverbindung benötigt Rechte zum Anlegen der Rolle und Tabelle.
+
+## Zusätzliche Abnahmen für deinen Einsatz
 
 - **Gleicher Schlüssel, gleiche Daten:** Zwei physische Sitzungen; eine hält den ersten Insert offen. Nach Commit bekommen beide dieselbe Auftrags-ID; im Store liegt genau eine Zeile.
 - **Erste Sitzung rollt zurück:** Der zweite Versuch darf selbst anlegen; am Ende liegt ebenfalls genau eine Zeile vor.
 - **Gleicher Schlüssel, andere Daten:** Der Adapter meldet Konflikt, ohne gespeicherten Payload oder fachliche Wirkung zu ändern.
 - **Falsches Projekt oder fehlende Rechte:** Keine fremde Auftrags-ID zurückgeben. Unter der tatsächlichen Anwendungsrolle prüfen, nicht als Tabellenbesitzer. Statement- und Commit-Erfolg separat protokollieren.
 
-Das ist eine Quellenprüfung und ein Abnahmeentwurf, **kein eigener PostgreSQL-Lauf** und keine Empfehlung, nur dafür zu migrieren. Auf PostgreSQL 18 bleibt der [geprüfte Quellenpfad mit separatem Leseschritt](../agentic/workflow-checkpoints.md#quellenprobe-konfliktfreiheit-ist-keine-lesbare-empfangsquittung) sinnvoll. Die spätere Tool-Wirkung hat einen eigenen Vertrag; das [Crash-Labor](../agentic/crash-nach-ziel-commit.md) zeigt diesen Unterschied.
+Der lokale Lauf ist ein Beleg für den verwendeten Stand und keine Empfehlung, nur dafür zu migrieren. Auf PostgreSQL 18 bleibt der [geprüfte Quellenpfad mit separatem Leseschritt](../agentic/workflow-checkpoints.md#quellenprobe-konfliktfreiheit-ist-keine-lesbare-empfangsquittung) sinnvoll. Die spätere Tool-Wirkung hat einen eigenen Vertrag; das [Crash-Labor](../agentic/crash-nach-ziel-commit.md) zeigt diesen Unterschied.
 
 ## Quellen
 
