@@ -1,0 +1,61 @@
+---
+title: "MCP-Protokollverhandlung über STDIO und HTTP"
+kind: guide
+updated: 2026-12-09
+tags: [mcp, transport, dotnet, testing]
+description: "Zwei reproduzierte Matrizen prüfen MCP-Revisionspins über STDIO sowie HTTP-Session-Modi."
+---
+
+# MCP-Protokollverhandlung über STDIO und HTTP
+
+Ein funktionierender Transport ist noch kein Beleg für die gewünschte MCP-Protokollrevision. Die STDIO- und HTTP-Proben messen bewusst verschiedene Mechanismen.
+
+## Praxisprobe: Dasselbe Tool in zwei Protokollgenerationen
+
+**Frage:** Kann eine Host-Migration das fachliche Tool unverändert lassen und die Protokollpolicy bewusst setzen? [MCP 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle) startet mit `initialize` und `notifications/initialized`, [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning) sendet Versionsmetadaten pro Anfrage. Im [C# SDK 2.4.1](https://github.com/modelcontextprotocol/csharp-sdk/blob/v2.4.1/src/ModelContextProtocol.Core/Server/McpServerOptions.cs#L33-L55) ist eine gesetzte `ProtocolVersion` ein Pin; `null` unterstützt beide Generationen. Der Begriff „modern“ bezeichnet hier die gewählte Protokollrevision 2026-07-28, keine Aussage über spätere Versionen.
+
+**Ausgeführt:** Linux x64, .NET SDK 10.0.404, Python 3.12.16, `ModelContextProtocol.Core` 2.4.1, gleiche C#-Toolimplementierung und derselbe Raw-JSON-RPC-Treiber auf echten STDIO-Pipes. Jeder Fall startet einen neuen Kindprozess in einem leeren temporären Verzeichnis. Der neuere Client beginnt direkt mit `tools/list` inklusive `_meta`; der Legacy-Client führt den Handshake aus und verwendet anschließend denselben fachlichen Auftrag. Kein Port, Modell oder externes Ziel.
+
+| Serverpolicy | Client 2025-11-25 | Client 2026-07-28 |
+| --- | --- | --- |
+| Gepinnt auf 2025-11-25 | Handshake und Tool erfolgreich | Protokollfehler `-32022` beim ersten Request |
+| Gepinnt auf 2026-07-28 | Protokollfehler `-32022` bei `initialize` | Tool ohne Handshake erfolgreich |
+| Dual-era explizit aktiviert (`null`) | Handshake und Tool erfolgreich | Tool ohne Handshake erfolgreich |
+
+In allen **vier kompatiblen Paaren** war das angekündigte Tool-Schema strukturell identisch; gültiger Aufruf lieferte `fixture-ok`, ein zusätzlicher Schlüssel ergab `isError: true`. Beide inkompatiblen Paare scheiterten vor dem Tool. Beide finalen Läufe waren bytegleich, [Messdaten](../../beispiele/mcp-werkzeugvertrag/protokollmatrix-erwartet.json), SHA-256 `9c8d179816540c584013ed896efda4e228fa075079695d112ecbf164cfd93ac5`. **Rote Kontrolle:** Modernen Pin im lokalen Labor auf `null` setzen. Der Legacy-Handshake kam dann durch und die Matrix scheiterte am erwarteten Protokollfehler. Nach sauberem Neubau blieb auch die ursprüngliche Modern-only-Werkzeugprobe bytegleich.
+
+**Konsequenz:** Protokollpolicy ausdrücklich konfigurieren und die beabsichtigte Ablehnung **ebenso** testen wie die kompatiblen Paare. Ein vom Client gewünschter Fallback darf nicht unbemerkt die Hostpolicy aufweichen. Wenn ältere Clients unterstützt werden sollen, denselben fachlichen Test in beiden Modi ausführen, statt Fachlogik oder Rechte zu duplizieren. Das Labor prüft getrennte neue Verbindungen mit einer SDK-Version, keinen Generationswechsel auf derselben Pipe, kein HTTP/SSO und keine Interoperabilität mit realen Fremdclients. Es ergänzt die Diagnose in [Handbuch Kap. 6.2](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/02_MCP.md); keine Handbuchänderung erforderlich.
+
+```sh
+cd beispiele/mcp-werkzeugvertrag
+dotnet restore --locked-mode
+dotnet build -c Release --no-restore -warnaserror
+python3 protokollmatrix.py "$(command -v dotnet)" > matrix.json
+diff -u protokollmatrix-erwartet.json matrix.json
+```
+
+## HTTP-Praxisprobe: Automatische Verbindung kann die Revision wechseln
+
+**Frage:** Dieselbe URL und ein erfolgreicher Toolaufruf beweisen nicht, dass die beabsichtigte MCP-Revision benutzt wird. Wie wirken sich die HTTP-Session-Policy des Servers und der Versionspin des Clients gemeinsam aus?
+
+**Gemessen am 08.12.2026:** [Ausführbare Matrix](../../beispiele/mcp-http-session-matrix/Program.cs) mit SDK 10.0.404, Linux x64, gelocktem `ModelContextProtocol.AspNetCore` 2.4.1 (auch überprüfter stabiler [Upstream-Stand](https://github.com/modelcontextprotocol/csharp-sdk/releases/tag/v2.4.1)). Echter Kestrel-Loopback ohne TLS, Proxy, Weiterleitungen oder externen Dienst. Alle Zeilen verwenden dasselbe feste, lesende Tool. Pro Modus drei SDK-Clientprofile, ohne expliziten Protokollpin am Server. In erfolgreichen Fällen prüfen wir verhandelte Version, sichtbare Client-Session-ID und exakte Toolantwort `fixture-ok`.
+
+| C#-SDK-Servermodus | Client fest 2025-11-25 | Client fest 2026-07-28 | Client ohne Versionspin |
+| --- | --- | --- | --- |
+| `Stateless` | 2025-11-25, keine Session-ID | 2026-07-28, keine Session-ID | 2026-07-28, keine Session-ID |
+| `Stateful` | 2025-11-25, Session-ID vorhanden | vom SDK abgelehnt | 2025-11-25, Session-ID vorhanden |
+| `StatefulForInitializeClients` | 2025-11-25, Session-ID vorhanden | 2026-07-28, keine Session-ID | 2026-07-28, keine Session-ID |
+
+**Nachweis:** Strenger Locked Restore mit transitivem Audit und Release Build ohne Warnungen; zwei Läufe und Kontrolllauf nach sauberem Neuaufbau bytegleich zu [`erwartet.txt`](../../beispiele/mcp-http-session-matrix/erwartet.txt) (SHA-256 `89008c355b136818e19f48ba8a866c1f0db9e65cce93c1ae1d65fad04432e85a`). Negativkontrolle: Hybrid-Modus testweise durch `Stateful` ersetzen; der gepinnte moderne Client scheitert. Wir beobachten die SDK-Ablehnung, nicht den rohen HTTP-Fehlercode. Dies ist ein Test beider Seiten **desselben** SDKs, keine Fremdclient-Interoperabilität und kein Nachweis zu Authentisierung, SSE-Abbruch, Proxybetrieb oder Durchsatz.
+
+```sh
+cd beispiele/mcp-http-session-matrix
+dotnet restore --locked-mode
+dotnet build -c Release --no-restore -warnaserror
+dotnet bin/Release/net10.0/Probe.dll > beobachtet.txt
+diff -u erwartet.txt beobachtet.txt
+```
+
+**Konsequenz:** Verhandelte Revision und Session-Policy als sichtbares Integrationsergebnis erfassen. Bei verbindlicher moderner Revision den Client pinnen und eine Ablehnung als Konfigurationsfehler behandeln; automatischen Fallback nur bewusst erlauben. Wenn genau die ältere Session-Funktionalität und zugleich moderne Anfragen nötig sind, den Hybridmodus separat prüfen. Auch dann dürfen Projektzustand, Rechte und Freigaben nicht in einer Http-Session aufgehen. Der fehlende GET-Stream und die neue Rolle von POST für moderne Anfragen stehen in der [Transportspezifikation 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http); das konkrete Modusverhalten im [C# SDK 2.4.1](https://github.com/modelcontextprotocol/csharp-sdk/blob/v2.4.1/src/ModelContextProtocol.AspNetCore/HttpServerSessionMode.cs). Das ergänzt [Handbuch Kap. 6.2](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/02_MCP.md) um die gemessene Betriebsoption für Alt- und Neuanfragen auf demselben Endpunkt.
+
+[Zur Übersicht über MCP 2026-07-28](protokoll-2026-07-28.md).

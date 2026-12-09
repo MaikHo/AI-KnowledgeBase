@@ -19,7 +19,7 @@
 | Lokale LLMs, Ollama, LM Studio, RAG und persistentes Agentengedächtnis | [Embeddings austauschbar machen](wissen/rag/lokale-embeddings.md), [.NET-PDF-Suche mit Seitenherkunft](wissen/rag/dotnet-pdf-inhaltssuche.md), [Prefill und KV-Budget](wissen/dotnet/lokale-inferenz-prefill-und-kv-cache.md), [OpenEuroLLM Prelude 9B](wissen/lokal/openeurollm-prelude-9b.md), [Plato’s Key und Modellgedächtnis](wissen/agentic/platos-key-modellaktivierungen.md) |
 | Lokale Inferenz direkt in C# | [LLamaSharp: In-Process, Worker oder Modellserver?](wissen/dotnet/llamasharp-lokale-inferenz.md) |
 | Open WebUI und Ollama | [Release-Notiz und Update-Prüfplan](wissen/lokal/releases-2026-12-04.md) |
-| Model Context Protocol | [MCP 2026-07-28: Folgen für bestehende Integrationen](wissen/mcp/protokoll-2026-07-28.md) |
+| Model Context Protocol | [Grundlagen und Vertiefungen](wissen/mcp/protokoll-2026-07-28.md) · [Transport und Versionswahl](wissen/mcp/protokollverhandlung-und-transporte.md) · [Tool-Schemas und Serialisierung](wissen/mcp/tool-schemas-und-serialisierung.md) |
 | OpenCode, Qwen Code und Codex | [Offene Vergleichsfragen](BACKLOG.md#coding-agenten) |
 
 - [Wochenberichte](wochenberichte/2026-W49.md): Einstieg mit Kalenderwoche 49.
