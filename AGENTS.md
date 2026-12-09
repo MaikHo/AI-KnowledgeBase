@@ -12,6 +12,8 @@ Agentic AI Engineering, Agenten-Orchestrierung und Agent Factories, Microsoft Ag
 4. Veröffentliche nur öffentliche technische Informationen. Keine privaten Chats, internen Systeme, personenbezogenen Daten, Zugangsdaten oder unveröffentlichten Artefakte. Keine kostenpflichtigen Dienste einführen.
 5. Prüfe Pfade und Quellen, veröffentliche einen kleinen nachvollziehbaren Commit und lies das Ergebnis zurück. Kein Force-Push. Ohne relevanten Erkenntnisgewinn kein Commit. Wochenberichte verlinken Notizen; sie duplizieren keine Inhalte.
 
+Bei substanziellen Recherchefragen ist ein übermitteltes Repository der Einstieg, nicht die ganze Recherche: Suche zusätzlich öffentlich im Web nach Originalstudien, technischen Betreiberberichten, offiziellen Alternativen und nachvollziehbaren Gegenbefunden. Prüfe die Fundstellen selbst. Erläutere Geltungsbereich, abweichende Ergebnisse, eine umsetzbare Empfehlung und deren Abnahme. Ungeprüfte Treffer, Herstellerangaben und eigene Messungen nicht gleichsetzen; eine einzige Quelle als solche markieren statt künstlich Quellen zu sammeln.
+
 ## Artikelgrenzen und Navigation
 
 Eine Seite beantwortet eine klar benennbare Frage. Ergänze einen vorhandenen Artikel nur, wenn der neue Befund seine Leitfrage weiter beantwortet. Eigene Fragestellungen, selbstständige Labore oder Produktintegrationen erhalten eine eigene Seite, sobald sie ohne den Grundlagenartikel verständlich sind. Grundlagen verlinken gezielt auf Vertiefungen; Themenübersichten ersetzen keinen Fachartikel. Keine Doppelpflege oder künstliche Stückelung zusammengehöriger Versuche. Bei einer Aufteilung den alten Pfad und verwendete Sprungmarken als Wegweiser erhalten; Prüfnachweise, Quellen und Reproduktionslinks mitnehmen.
