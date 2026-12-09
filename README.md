@@ -10,7 +10,7 @@ Hier sammeln wir keine Toolnamen um ihrer selbst willen. Die Notizen beantworten
 
 | Wenn du … | Fang hier an |
 | --- | --- |
-| **Agenten entwerfen** willst | [Vibe Coding oder Agentic Software Engineering?](wissen/agentic/vibe-coding-agentic-engineering.md) · [Agent Loop, Workflow und Wiederanlauf](wissen/agentic/workflow-checkpoints.md) |
+| **Agenten entwerfen** willst | [Vibe Coding oder Agentic Software Engineering?](wissen/agentic/vibe-coding-agentic-engineering.md) · [Agent Loop, Workflow und Wiederanlauf](wissen/agentic/workflow-checkpoints.md) · [n8n als Workflow-Adapter](wissen/agentic/n8n-workflows-kein-agent-host.md) |
 | **Kontext und Werkzeugaufrufe begrenzen** willst | [Kontext- und Run-Budgets](wissen/agentic/kontext-und-run-budgets.md) · [Tool Calling mit kleinen Modellen](wissen/agentic/tool-calling-kleine-modelle.md) · [Gemeinsames Tool-Eval für Python und C#](wissen/agentic/openai-cookbook-tool-eval-python-und-csharp.md) |
 | **RAG und Projektgedächtnis** bauen willst | [Embeddings und gefilterte Vektorsuche](wissen/rag/lokale-embeddings.md) · [PDF-Suche mit Seitenherkunft](wissen/rag/dotnet-pdf-inhaltssuche.md) · [Architekturentscheidungen wiederfinden](wissen/rag/projektgedaechtnis-entscheidungen-relore.md) |
 | **Modelle lokal betreiben** willst | [Ollama und LM Studio mit Python](wissen/lokal/openai-python-lokale-api-vertraege.md) · [Lokaler Chat-Adapter mit .NET](wissen/dotnet/openai-dotnet-lokaler-chat-adapter.md) · [Prefill und KV-Cache](wissen/dotnet/lokale-inferenz-prefill-und-kv-cache.md) |
