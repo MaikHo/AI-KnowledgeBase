@@ -240,6 +240,21 @@ Ein Schattenbetrieb prüft Alarme oft häufiger als stille Fälle. **Gezieltes �
 
 Die rote Kontrolle setzt die Gewichte zugunsten des naiven Mittels außer Kraft und scheitert am erwarteten Populationsanteil. **Erwartungstreu ist nicht präzise.** Die Gewichte korrigieren hier die Stichprobenverzerrung, ersetzen aber kein ausreichend großes Prüfbudget für seltene stille Fehler. Für eine C#-Serving-Anwendung heißt das: Modellscore unverändert als Entscheidungseingang protokollieren, Prüfziehung separat planen und die realisierte Schicht, Auswahlwahrscheinlichkeit, Labelreife und Ausfälle erfassen. Nicht geprüfte Fälle nie als negativ zählen. Wenn ausgewählte Fälle selbst systematisch ungelabelt bleiben, genügt dieser Versuchsaufbau nicht; dann gelten die Grenzen der vorherigen Probe. Kein ML.NET-Training, keine echte Labelerhebung und kein Nachweis für künftige Kohorten.
 
+## Folgeprobe: Null stille Fehler braucht ein geplantes Prüfbudget
+
+**Entwurf für ein festes Audit-Fenster, keine Schätzung für künftige Fälle.** Vor dem Lauf pro Kohorte Alarmbudget und kleinste fachlich unzulässige Quote unter den **stillen** Fällen festlegen. Dazu kommen separate Kriterien für Fehlalarme und Inferenzzeit. Wenn in einer Zufallsstichprobe ohne Zurücklegen unter `n` stillen Fällen kein positiver Fall erkannt wird, beträgt die Wahrscheinlichkeit dafür bei `M` tatsächlich positiven unter `N` stillen Fällen `C(N-M,n) / C(N,n)`. Bei mehr als `M` Fehlern kann dieser Wert nur sinken. Das ist der Nullfall der [hypergeometrischen Verteilung](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/Hypergeometric.html).
+
+**Synthetische Vorgabe:** Schon eine Quote von 2 % ist unzulässig; beide Kohorten sollen gemeinsam mit höchstens 5 % Fehlerwahrscheinlichkeit für ihre Ausschlussaussagen geprüft werden. Der konservative [Bonferroni-Ansatz](https://itl.nist.gov/div898/handbook/prc/section4/prc473.htm) setzt daher vorab je Kohorte 2,5 % an, ohne Unabhängigkeit zu verlangen. Zwei isolierte 95%-Aussagen sind nicht dasselbe wie eine gemeinsame 95%-Aussage.
+
+| Kohorte | Stille Ereignisse | Kleinste unzulässige Anzahl | Prüfungen, einzeln bei 5 % | Prüfungen bei je 2,5 % |
+| --- | ---: | ---: | ---: | ---: |
+| Bekannte Gruppen | 1.000 | 20 | 138 | 167 |
+| Neue Gruppen | 300 | 6 | 117 | 137 |
+
+**Ausgeführt am 09.12.2026:** [JavaScript-Probe](../../beispiele/ml-audit-stichprobe/zero-finding-budget.mjs) berechnet die Grenzfälle als exakte Ganzzahlvergleiche und enumeriert unabhängig das kleine Kontrollfenster mit zehn Ereignissen. Die Minimalität wird für jede Kohorte gegen `n−1` geprüft. Zwei Ausführungen im V8-Runner waren identisch; kein ML.NET-Training und keine Zeitmessung.
+
+**Praxisgrenze:** Auch 304 abgeschlossene, korrekt gelabelte Prüfungen erlauben hier nur bei null Funden die geplanten Ausschlussaussagen im festgelegten Fenster. Mindestens ein Fund bedeutet zunächst „durch diese Nullfundregel nicht abgenommen“, nicht automatisch „die wahre Quote liegt über 2 %“. Fehlende oder unreife Labels sind keine Nullfunde. Klassischer Recall hat alle tatsächlichen positiven Fälle im Nenner; die hier geprüfte Quote bezieht sich nur auf stille Fälle. Ändert man Kohorten, Schwellen oder Prüfzeitpunkte nach Sichtung, gilt der obige Fehlerrahmen nicht unverändert. Das [Handbuch Kap. 11.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md) trennt Bewertungsdimensionen; diese Probe ergänzt eine konkrete Budgetregel für eine davon.
+
 ## Primärquellen
 
 **Versionssichtung 08.12.2026:** [ML.NET 6.0.0](https://github.com/dotnet/machinelearning/releases/tag/v6.0.0) ist der überprüfte stabile Upstream-Stand; die Release Notes nennen unter anderem ARM64-Unterstützung für Symbolic SGD und eine FastTree-Optimierung. Die älteren Labore bleiben bei ihren tatsächlich getesteten Versionen. Das obige Schranken-Orakel verwendet bewusst kein ML.NET-Paket.
