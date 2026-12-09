@@ -85,20 +85,7 @@ Für den Schritt vor der Zieloperation siehe das [Freigabelabor in .NET](freigab
 
 ## Praxisprobe: Ein Claim ist erst nach Commit gültig
 
-**Frage:** Lohnt sich ein zweiter Worker schon mit einer lokalen SQLite-Queue? Zwei Worker können ihre eigentliche Arbeit überlappen, aber sie können auf dieselbe SQLite-Datei nicht gleichzeitig schreiben. Für den Entwurf ist entscheidend, **wann** der erste Worker die Schreibtransaktion freigibt.
-
-**Primärquellen:** [SQLite: Isolation und WAL](https://www.sqlite.org/isolation.html), [Transaktionsmodi und `BEGIN IMMEDIATE`](https://www.sqlite.org/lang_transaction.html#deferred_immediate_and_exclusive_transactions), [`RETURNING` und ACID](https://www.sqlite.org/lang_returning.html#acid_changes). Ein `RETURNING`-Ergebnis aus einer offenen Transaktion ist kein Nachweis für deren Commit. Die [Handbuchprobe zu Checkpoints](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Beispiele/checkpoints.py) reserviert bereits mit einem bedingten UPDATE, prüft aber einen konkreten Task sequenziell. Dieses Labor prüft die Auswahl des nächsten Tasks bei überlappenden Transaktionen.
-
-**Gemessen am 07.12.2026:** [SQLite-Queue-Labor](../../beispiele/wiederanlauf/test_queue_claim.py), Linux x86_64, Python 3.12.16, SQLite 3.53.1, WAL, zwei unabhängige Verbindungen und zwei synthetische Jobs. Die Testreihenfolge steuert die Überlappung ohne Threads und ohne Sleeps. Timeout 0 macht die Sperre sichtbar; er ist keine Produktionsempfehlung. Zwei unveränderte Läufe bestanden je 4/4. Entfernt man den Filter für freie Jobs, schlagen zwei Regressionen fehl: B reserviert Job 1 erneut statt Job 2.
-
-| Probe | Beobachtung |
-|---|---|
-| A hat `UPDATE … RETURNING` ausgeführt, aber noch nicht committet | Die zweite Verbindung sieht beide Jobs als frei. Nach Rollback kann B Job 1 reservieren. |
-| A hält die Schreibtransaktion offen, B versucht einen Claim | B erhält `SQLITE_BUSY`, obwohl noch ein zweiter Job frei ist. Ein Leseschritt aus B bleibt möglich. |
-| A committet und schließt Job 1 noch nicht ab | B reserviert Job 2; ein weiterer Claim liefert keinen Job. Das Labor prüft die Freigabe der Schreibsperre, nicht Ausführungsdurchsatz. |
-| Getrenntes SELECT, danach unbedingtes UPDATE | A und B wählen Job 1. Beide Schreibvorgänge melden eine geänderte Zeile; B überschreibt A. |
-
-**Entscheidung für den Orchestrator:** Reservierung in einer kurzen Transaktion abschließen und den Worker erst nach erfolgreichem Commit starten. Inferenz, Tool-Ausführung und Wartezeiten gehören nicht in die Schreibtransaktion. `SQLITE_BUSY` als vorübergehende Konkurrenz behandeln, nicht als leere Queue; Wiederholungen begrenzen und getrennt von der fachlichen Auftragsausführung erfassen. Das Labor hat weder Lease-Übernahme noch Fencing oder Ziel-Deduplizierung neu getestet; dafür gilt das [Crash-Labor](#ausgeführtes-crash-labor-zwei-verschiedene-zusagen). Keine Aussage zu Multi-Host, .NET-Providern oder Durchsatz. Vor einem Broker-Wechsel bei gleicher synthetischer Last Queue-Wartezeit (p50/p95), Durchsatz und Busy-Konflikte für ein und mehrere Worker vergleichen.
+Ein `UPDATE … RETURNING` liefert die reservierte Auftrags-ID, bevor die Transaktion abgeschlossen ist. Der Worker startet erst nach dem Commit. Die [eigenständige SQLite-Claim-Übung mit Startbefehl und Gegenprobe](sqlite-claim-erst-nach-commit.md) zeigt außerdem, warum `SQLITE_BUSY` und eine leere Queue zwei verschiedene Aussagen sind.
 
 ## Praxisprobe: Wann mehr SQLite-Worker helfen
 
