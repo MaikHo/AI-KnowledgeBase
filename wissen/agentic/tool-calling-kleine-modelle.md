@@ -126,6 +126,15 @@ Im selben [C#-Labor](../../beispiele/ollama-stream-abschluss/README.md) prüft e
 
 **Abnahmeentwurf, nicht ausgeführt:** Eine gemischte PDF mit eingebettetem Scan und eine PPTX mit sichtbarem Text, Notizen und Diagramm. Erwartung: passende Werkzeuge ohne Nachfrage nach Technik, Seiten-/Folienreferenzen, keine Vermischung von sichtbarem Text und Notizen, fehlende visuelle Daten nicht erfinden. Prüfe getrennt Parserfehler, Timeout und Exit 0 ohne gültiges Vorschauartefakt: keiner darf als Erfolg erscheinen. Fremde Datei-ID ablehnen, Original-Digest unverändert. Kein reales Dokument nötig.
 
+
+## Praxisprobe: Strikte JSON-Bindung ersetzt den Werkzeugvertrag nicht
+
+In [Kapitel 6.1 des Handbuchs](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/01_Function_Calling.md) werden Schema, Fachprüfung und Autorisierung getrennt. Das [zugehörige JSON-Schema](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Beispiele/tool-schema.json) beschreibt für `get_status` zusätzlich ein konkretes ID-Muster.
+
+**Eigene Probe, 09.12.2026:** Auf Linux x86_64 mit SDK 10.0.404 lief das [C#-Beispiel](../../beispiele/json-strict-tool-argumente/README.md) zweimal mit 9/9 erwarteten Ergebnissen. `JsonSerializerOptions.Strict` lehnte für das getestete DTO unbekannte bzw. doppelte Felder, ein fehlendes Pflichtfeld, `null`, eine Zahl und eine andere Feldschreibweise ab. Leere und formal falsche IDs wurden dagegen als Strings gebunden. Erst die unabhängige Formatprüfung wies diese ab. Der einzige gültige Datensatz passierte beide Stufen. Microsoft dokumentiert den [Strict-Preset in .NET 10](https://learn.microsoft.com/dotnet/core/whats-new/dotnet-10/libraries#strict-json-serialization-options).
+
+**Konsequenz:** Veröffentlichtes Tool-Schema, rohe Argumente, DTO und Fachvertrag sind unterschiedliche Abnahmepunkte. Strikte Bindung ist ein sinnvoller Vorfilter, aber kein vollständiger JSON-Schema-Validator und keine Freigabe. Prüfe mit Negativfällen, welche Stufe tatsächlich ablehnt. Vor einem realen Tool-Aufruf sind weiterhin Existenz und Zugriff unabhängig zu prüfen. Die Probe enthält kein Modell, keinen Provider, kein Netzwerk und keinen Tool-Effekt.
+
 ## Quellenprobe: Typisierte Antwort ist noch keine Abnahme des Nutzdatenvertrags
 
 **Geprüft am 08.12.2026:** [Microsoft.Extensions.AI v11.0.1](https://github.com/dotnet/extensions/blob/1e8c914781cf8378f3bbb547bcb024518a2be74c/src/Libraries/Microsoft.Extensions.AI/ChatCompletion/ChatClientStructuredOutputExtensions.cs#L145-L201) erzeugt für `GetResponseAsync<T>()` ein Schema aus `T` und setzt es als Antwortformat. Mit `useJsonSchemaResponseFormat: false` fordert die Erweiterung stattdessen JSON als Antwortformat an und ergänzt das Schema im Prompt. Das ist keine identische Zusicherung: Ein Provider muss die jeweilige Variante unterstützen. Ollama dokumentiert für die native API separat `format: "json"` und `format` mit Schema. [Ollama: Structured Outputs](https://docs.ollama.com/capabilities/structured-outputs).
