@@ -1,0 +1,52 @@
+---
+title: ".NET-Inferenz: Nebenläufigkeit begrenzen, ohne Aufträge zu verlieren"
+kind: guide
+updated: 2026-12-09
+tags: [dotnet, scheduling, rate-limiting, local-llm, resource-budgets]
+---
+
+# .NET-Inferenz: Nebenläufigkeit begrenzen, ohne Aufträge zu verlieren
+
+**Leitfrage:** Wie kann ein Agent Host lokale Modellanfragen begrenzen, ohne volle Warteschlangen mit verlorenen Aufträgen zu verwechseln?
+
+**Entscheidung:** Ein `ConcurrencyLimiter` kann die Zulassung am Modell-Adapter begrenzen. Er ist **kein Aufgaben- oder Wiederanlaufspeicher**. Für interaktiven Chat mit kleiner lokaler Warteschlange würde ich `OldestFirst` als verständlichen Startpunkt wählen. Für langlebige Arbeit bleibt der Auftrag im Ledger; bekommt ein Worker gerade keinen Slot, wechselt der Run kontrolliert in einen Wartezustand statt zu verschwinden.
+
+## Drei getrennte Grenzen
+
+| Grenze | Technische Aufgabe | Nicht zugesichert |
+| --- | --- | --- |
+| `PermitLimit` | Anzahl gleichzeitig verliehener Permits im betreffenden Limiter. Ein Aufruf kann mehrere Permits benötigen. | Bytegenaues VRAM-Budget, Provider-Abbruch oder Kapazität über mehrere Prozesse und Direktclients. |
+| `QueueLimit` | Anzahl **wartender Permits**, nicht Anzahl wartender Aufträge. Ein wartender Aufruf mit zwei Permits füllt eine Queue mit Limit zwei allein. | Dauerhafte Zustellung. Ein Wartender ist noch nicht gestartet. |
+| Run-/Provider-Budget | Start, Deadline, Retry und fachlichen Status getrennt im Host führen; Prozess bzw. Provider muss die freigegebene Arbeit wirklich beendet haben. | Dass der Modellserver beim Client-Timeout tatsächlich sofort aufhört; keine Leistungs- oder Hardwaregarantie. |
+
+## Quellcode-Befund: `NewestFirst` kann bereits Wartende verdrängen
+
+Der [.NET-Quellcode](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Threading.RateLimiting/src/System/Threading/RateLimiting/ConcurrencyLimiter.cs#L115-L194) unterscheidet bei voller Queue: `OldestFirst` lehnt den ankommenden Aufruf ab. `NewestFirst` kann ältere Wartende aus der Queue nehmen, damit der neue Aufruf Platz findet, sofern sein Bedarf in das Queue-Limit passt. Beide Fälle liefern eine Lease mit `IsAcquired == false` für die jeweils abgewiesene Anfrage. `OldestFirst` ist damit noch keine Garantie für Fairness zwischen Nutzern, und `NewestFirst` ist **keine** verlässliche Prioritätsqueue für angenommene Aufgaben.
+
+Der [reproduzierbare .NET-Test](../../beispiele/dotnet-inferenz-admission/Program.cs) belegt im laufenden Prozess:
+
+| Fall | Kontrollierter Aufbau | Ergebnis |
+| --- | --- | --- |
+| FIFO unter Druck | 1 aktives Permit, 1 Queue-Permit; erster Aufruf wartet, zweiter trifft ein. | Zweiter wird abgewiesen; erster erhält den Slot nach Freigabe. |
+| Neueste Anfrage bevorzugt | Identischer Aufbau mit `NewestFirst`. | Bereits wartender erster Aufruf wird abgewiesen; zweiter erhält den Slot. |
+| Gewicht und Abbruch | 2 aktive, 2 wartende Permits; genau ein Wartender benötigt beide Queue-Permits. | Weiterer Aufruf wird zuerst abgewiesen. Abbruch gibt Kapazität zum Warten zurück; ein Ersatz läuft erst nach Freigabe des aktiven Lease an. |
+
+**Ausgeführt:** Linux x64, SDK 10.0.404, NuGet-Paket `System.Threading.RateLimiting` 10.0.0 und nachgeschlagener Quellcode desselben Tags. 3/3 deterministische Fälle, ohne Sleeps und ohne Modell-/GPU-Aufrufe; ein großzügiges Zeitlimit verhindert den hängenden Prüfprozess. Die Bibliothek im [dotnet/runtime-Quellbaum](https://github.com/dotnet/runtime/blob/v10.0.0/LICENSE.TXT) ist MIT-lizenziert. Die Aussage gilt für die getestete Implementierung und nicht für verschiedene Provider-Queues.
+
+## Einbauentscheidung für einen Agent Host
+
+1. **Nach dem Routing, vor der Inferenz:** Nur einen Host-Pfad für dieses Modellbudget zulassen oder Kapazität pro tatsächlich getrenntem Backend verwalten. Ein Modell darf die Permit-Gewichtung nicht selbst festlegen. Bei ungemessener GPU-Last mit einem Slot anfangen, nicht VRAM in theoretische Permits umrechnen.
+2. **Interaktiv abweisen, Hintergrund zurückstellen:** Chat gibt bei voller Queue einen sichtbaren Status zurück. Hintergrund-Run hält im Ledger eine geplante Wiederaufnahme (mit Budget und Grund) fest; keine ungebremste Retry-Schleife. Persistenter Claim und Prozess-Lease lösen verschiedene Probleme. Das ist eine Ergänzung zum [Wiederanlauf- und Channel-Vergleich](../agentic/workflow-checkpoints.md).
+3. **Lease-Scope entspricht belegter Ausführung:** Beim Streaming Lease nicht nach Rückkehr der HTTP-Header freigeben, sondern erst nach abgeschlossenem Stream bzw. nach kontrolliertem Abbruch. Wenn das Backend Abbruch nicht bestätigt, ist „Client wartet nicht mehr“ eine andere Metrik als „GPU-Slot frei“. Regel und Fehlerpfad explizit messen, statt automatisch einen anderen Provider aufzurufen.
+4. **Drei Betriebsmetriken:** Wartezeit, Zulassungsablehnungen und tatsächliche Laufdauer getrennt erfassen. Bei interaktiv und Hintergrund als verschiedenen Klassen auch getrennte Werte. Für eine mehrprozessige Laufzeit braucht es einen gemeinsamen Owner oder einen explizit verteilten Kapazitätsvertrag.
+
+## Start und Quellen
+
+```bash
+dotnet restore beispiele/dotnet-inferenz-admission --locked-mode
+dotnet run --project beispiele/dotnet-inferenz-admission --no-restore -c Release
+```
+
+- [Microsoft Learn: ConcurrencyLimiterOptions (.NET 10)](https://learn.microsoft.com/en-us/dotnet/api/system.threading.ratelimiting.concurrencylimiteroptions?view=aspnetcore-10.0): Kapazitätsparameter und Queue.
+- [Microsoft: ConcurrencyLimiter am Tag v10.0.0](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Threading.RateLimiting/src/System/Threading/RateLimiting/ConcurrencyLimiter.cs): Überlauf, Lease-Freigabe und Cancellation-Verbuchung.
+- [Technisches Handbuch 11.2 Modell-Routing](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/02_Modell-Routing.md): Erst zulässiges Modell auswählen; dieser Artikel setzt danach an, wenn beim Zielmodell kein freier Slot vorhanden ist.
