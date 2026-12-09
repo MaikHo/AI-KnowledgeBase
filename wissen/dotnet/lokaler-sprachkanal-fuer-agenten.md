@@ -32,3 +32,5 @@ Browser (Push-to-talk) -> lokaler STT-Dienst -> editierbarer Entwurf
 4. **Später, nur bei Bedarf:** Inkrementelles STT/TTS, Voice Activity Detection und Unterbrechung der Wiedergabe beim Sprechen brauchen getrennte Prüfungen für Teiltranskripte, Echo, Latenz und Ressourcen. Das ist nicht durch eine funktionierende Push-to-talk-Demo belegt. Telefonanlage, SIP und Telefonrufnummern sind ein separater Entscheidungsgegenstand.
 
 [Vertiefung: Speech-to-Speech, Abspielstand und Unterbrechung](speech-to-speech-unterbrechung-und-wiedergabe.md) vergleicht den Hugging-Face-Quellcode mit LiveKit und formuliert die Abnahme für den optionalen Echtzeitkanal.
+
+[Vertiefung: Open TTS Leaderboard und deutsche Sprachausgabe](open-tts-leaderboard-deutsche-sprachausgabe.md) ergänzt einen Auswahl- und Abnahmeplan für lokale Stimmen. WER, Hörprobe und Zeit bis zum tatsächlich abgespielten Audio bleiben getrennte Kriterien.
