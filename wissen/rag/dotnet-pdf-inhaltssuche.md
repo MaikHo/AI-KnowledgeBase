@@ -1,13 +1,27 @@
 ---
 title: ".NET-Dokumentenpipeline: PDF-Suche mit prüfbarer Seitenherkunft"
 kind: guide
-updated: 2026-12-08
+updated: 2026-12-09
 tags: [dotnet, rag, pdf, embeddings, retrieval, provenienz]
 ---
 
 # .NET-Dokumentenpipeline: PDF-Suche mit prüfbarer Seitenherkunft
 
 **Kurzurteil:** Das Jellyfin-Beispiel zeigt eine nützliche Trennung: Die Anwendung besitzt Identität, Rechte und Darstellung. Ein Suchdienst erledigt Extraktion, Indexierung und Ranking. Wiederverwendbar ist der Vertrag zwischen diesen Teilen, nicht zwingend Jellyfin, Aspire oder Qdrant. Das Beispiel ist semantische Suche, keine fertige RAG-Anwendung.
+
+## Direkt ausprobieren: Ist der Treffer auf der Seite sichtbar?
+
+Öffne die [synthetische PDF mit drei Seiten](../../beispiele/pdf-ocr-routing/ocr-seitenbeleg.pdf) in deinem PDF-Viewer. Du brauchst dafür weder ein Sprachmodell noch eine Entwicklungsumgebung. Zähle die Seiten ab der ersten PDF-Seite, nicht nach einer eventuell aufgedruckten Seitennummer.
+
+| Seite | Was du siehst | Was ein Parser aus der vorhandenen Textebene lesen kann |
+| --- | --- | --- |
+| 1 | `ORBITAL` | `ORBITAL`: Der Text steht auch in der PDF-Textebene. |
+| 2 | `LANTERN` | Keinen Text: Das Wort ist Teil eines Bildes. |
+| 3 | `WILLOW` | `PAPERCLOUD`: Die absichtlich falsche Textebene ist unsichtbar. |
+
+Auf Seite 3 stimmt also die **Seitennummer**, aber der ausgelesene Text belegt kein sichtbares Zitat. Wenn du Poppler installiert hast, kannst du das getrennt prüfen: `pdftotext -f 3 -l 3 ocr-seitenbeleg.pdf -` zeigt den unsichtbaren Text, während du im Viewer `WILLOW` siehst. Die Suche im Viewer kann je nach eingebauter Texterkennung anders ausfallen.
+
+**Für die eigene Dokumentensuche:** Gib neben dem Ausschnitt die Dokumentversion, die PDF-Seite und die Extraktionsmethode aus. Prüfe mindestens einen sichtbaren Solltreffer und einen falschen Treffer aus einer versteckten Textebene. Die [vollständige Laboranleitung mit Python und optionaler .NET-Folgeprobe](../../beispiele/pdf-ocr-routing/README.md) prüft zusätzlich, welche Seiten tatsächlich an OCR gehen.
 
 ## Fakten am geprüften Quellstand
 

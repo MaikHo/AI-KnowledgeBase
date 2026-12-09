@@ -2,6 +2,16 @@
 
 Synthetischer Folgeversuch zur [PDF-Inhaltssuche](../../wissen/rag/dotnet-pdf-inhaltssuche.md#praxisprobe-eine-lange-textebene-kann-den-sichtbaren-inhalt-verfehlen) und zu [Quellenreview #15](https://github.com/MaikHo/AI-KnowledgeBase/issues/15). Das Skript erzeugt die PDF lokal, sucht exakte Begriffe mit FTS5 und prüft sowohl die Trefferseiten als auch die tatsächlich gewählte OCR-Route. Es lädt keine Daten und nutzt keine externen Dienste.
 
+## Ohne Installation ansehen
+
+[Beispiel-PDF öffnen](ocr-seitenbeleg.pdf). Das ist die Dreiseiten-Fixture aus `fixture(...)` ohne Zusatzseite. Auf Seite 3 ist `WILLOW` sichtbar; die unsichtbare Textebene enthält absichtlich `PAPERCLOUD`. Nicht als OCR-Qualitätsmessung verwenden.
+
+SHA-256 der bereitgestellten PDF: `a16f04d4b0a8eaf160bf0e08a1a25ba5da9282007f117339bf38ceac0cf39c5c`. Mit den unten genannten Python-Paketen im Laborordner erneut erzeugen:
+
+```sh
+python3 -c 'from pathlib import Path; from pdf_ocr_probe import fixture; fixture(Path("ocr-seitenbeleg.pdf"))'
+```
+
 ## Reproduktion
 
 Vorausgesetzt: Python mit ReportLab und Pillow, SQLite mit FTS5, Poppler (`pdftotext`, `pdfimages`, `pdftoppm`), Tesseract mit `eng`-Sprachdaten und DejaVu Sans unter dem im Skript angegebenen Linux-Pfad. Ohne `python -O` ausführen, da das Labor Assertions als Orakel nutzt.
