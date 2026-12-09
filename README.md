@@ -9,7 +9,7 @@
 | Themenfeld | Erste Notiz |
 |---|---|
 | Vibe Coding und Agentic Software Engineering | [Lesetext](wissen/agentic/vibe-coding-agentic-engineering.md) · [Technische Grundlagen und Labor](wissen/agentic/vibe-coding-agentic-engineering-grundlagen.md) |
-| Agentic AI Engineering, Orchestrierung, Agent Factories, Microsoft Agent Framework | [Agent Loop oder Workflow?](wissen/agentic/workflow-checkpoints.md) |
+| Agentic AI Engineering, Orchestrierung, Agent Factories, Microsoft Agent Framework | [Agent Loop oder Workflow?](wissen/agentic/workflow-checkpoints.md) · [Rust-Factory](wissen/agentic/factory-rust-daemon-herdr.md) · [Claude Software Factory](wissen/agentic/claude-software-factory-flk.md) |
 | Projektgedächtnis und Architekturentscheidungen | [Begründungen finden und am Code prüfen](wissen/rag/projektgedaechtnis-entscheidungen-relore.md) |
 | Evals und Tracing für Agenten | [Reproduzierbarer .NET-Versuchsplan](wissen/agentic/agenten-evals-tracing-dotnet.md) |
 | Tool Calling, JSON-Schemas und Werkzeugverträge | [Fallstudie mit kleinen lokalen Modellen](wissen/agentic/tool-calling-kleine-modelle.md) |
