@@ -113,7 +113,12 @@ if (diagrams.length && window.mermaid) {
       'htmlLabels', 'theme', 'themeCSS', 'themeVariables', 'fontFamily', 'altFontFamily'] });
   for (const diagram of diagrams) {
     const fallback = diagram.cloneNode(true);
-    window.mermaid.run({ nodes: [diagram], suppressErrors: false }).catch(() => {
+    window.mermaid.run({ nodes: [diagram], suppressErrors: false }).then(() => {
+      if (diagram.querySelector('svg[aria-roledescription="sequence"]')) {
+        diagram.tabIndex = 0;
+        diagram.setAttribute('aria-label', 'Mermaid-Sequenzdiagramm; bei Bedarf horizontal scrollen');
+      }
+    }).catch(() => {
       diagram.replaceWith(fallback);
     });
   }
