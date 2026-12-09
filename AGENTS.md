@@ -16,6 +16,10 @@ Bei substanziellen Recherchefragen ist ein übermitteltes Repository der Einstie
 
 Bei übertragbaren technischen Beispielen Python und C#/.NET gleichwertig berücksichtigen. Wenn beide Wege sinnvoll sind, am selben Vertrag oder Prüfsatz vergleichen. Sprachvorgaben konkreter Projekte bleiben unverändert; keine zweite Variante nur der Vollständigkeit halber.
 
+## Verständliches Fachdeutsch
+
+Fachbegriffe dürfen stehen bleiben, wenn sie präzise sind. Erkläre den Vorgang so, dass er ohne den Gesprächskontext nachvollziehbar ist: Wer tut was, unter welchen Bedingungen und mit welcher Folge? Wenn ein Ausdruck wie „Durchstich“ das offenlässt, beschreibe den konkreten kleinsten Ablauf und das prüfbare Ergebnis. In Anleitungen nenne Voraussetzungen, den nächsten ausführbaren Schritt und woran man Erfolg oder Fehler erkennt. Das gilt auch für Kapitel, Architekturtexte, Fachberichte und Entscheidungsvorlagen, nicht nur für READMEs. Bei sprachlichen Änderungen technische Aussagen, Testgrenzen und bestehende Links erhalten.
+
 ## Artikelgrenzen und Navigation
 
 Eine Seite beantwortet eine klar benennbare Frage. Ergänze einen vorhandenen Artikel nur, wenn der neue Befund seine Leitfrage weiter beantwortet. Eigene Fragestellungen, selbstständige Labore oder Produktintegrationen erhalten eine eigene Seite, sobald sie ohne den Grundlagenartikel verständlich sind. Grundlagen verlinken gezielt auf Vertiefungen; Themenübersichten ersetzen keinen Fachartikel. Keine Doppelpflege oder künstliche Stückelung zusammengehöriger Versuche. Bei einer Aufteilung den alten Pfad und verwendete Sprungmarken als Wegweiser erhalten; Prüfnachweise, Quellen und Reproduktionslinks mitnehmen.
