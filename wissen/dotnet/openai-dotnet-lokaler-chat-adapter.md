@@ -1,0 +1,63 @@
+---
+title: "openai-dotnet: Lokaler Chat-Adapter mit explizitem Fehlervertrag"
+kind: guide
+updated: 2026-12-09
+tags: [openai, dotnet, csharp, ollama, lm-studio, streaming]
+---
+
+# openai-dotnet: Lokaler Chat-Adapter mit explizitem Fehlervertrag
+
+Der offizielle .NET-Client ist der direkte C#-Kandidat, wenn der **konkret benötigte** Teil der OpenAI-API zum Modellserver passt. Für einen eigenen Agenten ist er ein typisierter **Infrastrukturadapter**, kein Agentenframework. Klein anfangen: ein Client für den bestätigten lokalen Chat-Endpunkt, stabile Anwendungs-DTOs, keine Server-spezifischen Response-IDs in Domänenobjekten und keine automatische Cloud-Ausweichroute. Native Ollama- oder LM-Studio-Schnittstellen separat anbinden, wenn sie einen nachgewiesenen Vorteil liefern.
+
+Geprüft am 09.12.2026: [OpenAI_2.15.0](https://github.com/openai/openai-dotnet/releases/tag/OpenAI_2.15.0) vom 05.11.2026, Commit `df2ac26b0f46`, [MIT](https://github.com/openai/openai-dotnet/blob/df2ac26b0f466aa022d5418833cdf70d86cfd40a/LICENSE). Das ist der geprüfte stabile GitHub-Release, kein Nachweis einer lokal installierten NuGet-Version.
+
+## Was der Quellcode für den Adapter zeigt
+
+- [OpenAIClientOptions](https://github.com/openai/openai-dotnet/blob/df2ac26b0f466aa022d5418833cdf70d86cfd40a/OpenAI/src/Custom/OpenAIClientOptions.cs#L11-L30) nimmt `Endpoint` auf und erbt Pipeline-Optionen. [ChatClient](https://github.com/openai/openai-dotnet/blob/df2ac26b0f466aa022d5418833cdf70d86cfd40a/OpenAI/src/Custom/Chat/ChatClient.cs#L54-L65) übernimmt die konfigurierte Adresse; der [generierte REST-Code](https://github.com/openai/openai-dotnet/blob/df2ac26b0f466aa022d5418833cdf70d86cfd40a/OpenAI/src/Generated/ChatClient.RestClient.cs#L14-L31) hängt `/chat/completions` an. Also die API-Basis wie `http://127.0.0.1:11434/v1/` übergeben, nicht die schon vollständige Aktions-URL. Keine fehlende Konfiguration in einen Standardendpunkt umfallen lassen.
+- Die [.NET-README](https://github.com/openai/openai-dotnet/blob/df2ac26b0f466aa022d5418833cdf70d86cfd40a/README.md#automatically-retrying-errors) nennt bis zu **drei zusätzliche** Versuche für 408, 429, 500, 502, 503 und 504. [Python in der separat geprüften Version](../lokal/openai-python-lokale-api-vertraege.md) hat dagegen zwei zusätzliche Versuche und andere Statusregeln. Vor Messung oder Produktivbetrieb die Aufrufe je logischem Auftrag zählen; nicht denselben Vorgang durch SDK, Adapter und Orchestrator unabhängig erneut senden.
+- [StreamingChatCompletionUpdate](https://github.com/openai/openai-dotnet/blob/df2ac26b0f466aa022d5418833cdf70d86cfd40a/OpenAI/src/Custom/Chat/Streaming/StreamingChatCompletionUpdate.cs#L42-L102) unterscheidet `FinishReason`, Inhalts- und Werkzeugupdates. Tool-Argumentfragmente erst vollständig je Aufruf zusammensetzen, vor jedem Effekt deterministisch gegen das Schema und die Autorisierung prüfen. `Length` und fehlenden Abschluss nicht als Erfolg markieren. `Stop` beendet eine Ausgabe; er besagt nichts über weiterhin offene Aufgaben oder externe Effekte.
+
+## Kleines Beispiel für die Adapterschicht
+
+Quellcodebasiertes C#-Muster, **nicht kompiliert oder ausgeführt**. Es setzt einen bereits lokal installierten Ollama-Server und den exakten Namen eines ausdrücklich zugelassenen lokalen Modells voraus. `local-placeholder` ist für den von Ollama dokumentierten Dummy-Key-Pfad und keine Zugriffskontrolle. Für die streng lokale Variante Remote-Modelle und externe Erreichbarkeit auch serverseitig begrenzen.
+
+```csharp
+using System;
+using System.ClientModel;
+using System.ClientModel.Primitives;
+using OpenAI;
+using OpenAI.Chat;
+
+static ChatClient CreateLocalChatClient(string approvedLocalModel)
+{
+    ArgumentException.ThrowIfNullOrWhiteSpace(approvedLocalModel);
+    return new ChatClient(
+        model: approvedLocalModel,
+        credential: new ApiKeyCredential("local-placeholder"),
+        options: new OpenAIClientOptions
+        {
+            Endpoint = new Uri("http://127.0.0.1:11434/v1/"),
+            RetryPolicy = new ClientRetryPolicy(0),
+            NetworkTimeout = TimeSpan.FromSeconds(30)
+        });
+}
+
+// Der Aufrufer setzt bei jedem Run zusätzlich eine eigene Gesamtabbruchfrist
+// und reicht den CancellationToken an den SDK-Aufruf weiter.
+```
+
+[NetworkTimeout](https://learn.microsoft.com/en-us/dotnet/api/system.clientmodel.primitives.clientpipelineoptions.networktimeout) gilt für eine einzelne Netzwerkoperation, nicht als globales Run-Budget. [ClientRetryPolicy](https://learn.microsoft.com/en-us/dotnet/api/system.clientmodel.primitives.clientretrypolicy) ist die Pipeline-Erweiterung. In einer echten Anwendung an einer Stelle konfigurieren und den Client wiederverwenden; für eine Remote-Instanz den Endpunkt nicht stillschweigend austauschen. Normierte Fehler im Application Layer können etwa `Unavailable`, `Cancelled`, `IncompleteStream`, `UnsupportedFeature` und `InvalidToolArguments` unterscheiden. Provider-Rohtext nicht ungeprüft als Nutzerstatus oder Tool-Anweisung behandeln.
+
+## Geplante Abnahme ohne Modellserver
+
+| Lokaler Stub | Erwartete Prüfung |
+| --- | --- |
+| Erfasst Ziel-URL, Session- und Modellfelder | Genau `POST /v1/chat/completions`; kein externer Host und kein echter Schlüssel. Zwei Requests mit identischem Verlauf liefern nachvollziehbar denselben Stub-Fall. |
+| 503 und danach eine mögliche Antwort | Bei Retry 0 genau ein HTTP-Aufruf. Bei ausdrücklich getrennter Retry-Probe Obergrenze und Gesamtfrist kontrollieren. |
+| Zwei Deltas, dann EOF ohne Finish | Ausgabe nur als unvollständig markieren; kein Tool ausführen und keinen Task abschließen. |
+| Tool-Argumente in mehreren Deltas, gültiges Ende | Zusammengehörigkeit per Aufruf prüfen, Schema und Allowlist anwenden; fehlerhafte/abgebrochene Variante führt zu null Tool-Aufrufen. |
+| Abbruch vor bzw. nach erstem Delta | Token durchreichen, Ergebnis als abgebrochen werten, keinen Neustart im Hintergrund unterstellen. |
+
+Danach die gleiche Matrix erst mit der **installierten** Ollama- oder LM-Studio-Version und einem ausgewählten Modell wiederholen. Die [Servergrenzen für Responses und gespeicherten Gesprächszustand](../lokal/openai-python-lokale-api-vertraege.md) gelten für beide Sprachen. Ein echter Responses-Adapter ist ein eigener, separat abgenommener Pfad. Keine Pakete installiert, keine Netzwerk-/Modellläufe und keine SDK-Kompatibilität aus einem eigenen Lauf behauptet.
+
+[Handbuch 11.2: Modell-Routing](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/02_Modell-Routing.md) und [Agents SDK: Session und RunState](../agentic/openai-agents-sdk-zustandsgrenzen.md) vertiefen Betriebsgrenzen bzw. den darüberliegenden Agentenablauf.
