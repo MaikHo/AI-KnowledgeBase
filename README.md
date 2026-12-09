@@ -33,7 +33,7 @@
 - [Offene Fragen](BACKLOG.md): Was als Nächstes untersucht werden sollte.
 - [Redaktionsregeln](AGENTS.md): Quellen, Deduplizierung und Dokumentformat für Menschen und Agenten.
 
-[Lokaler Sprachkanal für Agenten: Push-to-talk vor Echtzeit](wissen/dotnet/lokaler-sprachkanal-fuer-agenten.md) erklärt die Anbindung ohne Cloud- oder Telefonieanbieter.
+[Lokaler Sprachkanal für Agenten: Push-to-talk vor Echtzeit](wissen/dotnet/lokaler-sprachkanal-fuer-agenten.md) erklärt die Anbindung ohne Cloud- oder Telefonieanbieter. [Whisper für deutsche Transkription](wissen/dotnet/whisper-deutsche-transkription-abnehmen.md) vertieft die Abnahme von Stille, Negationen und Fachsprache.
 
 ## Aufbau
 
