@@ -274,20 +274,7 @@ Zwei frische C#-Prozesse und ein Abschlusslauf produzierten dieselbe Sollausgabe
 
 ## Praxisprobe ML.NET-ONNX-Export ohne Trainingslabel
 
-**Gemessen am 07.12.2026 auf Linux x64/CPU** mit .NET SDK 10.0.404, ML.NET 5.0.0, Microsoft.ML.OnnxConverter 0.23.0 und ONNX Runtime 1.24.4. Vier synthetische Eingaben wurden nach einem Ein-Thread-Training auf 40 anderen synthetischen Zeilen sowohl durch den gefitteten ML.NET-Transformer als auch durch den exportierten ONNX-Graphen ausgewertet. Mittelwert-Imputation für `B`, Verkettung und Min-Max-Transformation laufen in beiden Pipelines; CSV-Parsing und fachliche Einheiten sind hier nicht Teil des Graphen.
-
-| Export bzw. Prüfung | Gemessen |
-| --- | --- |
-| Trainingsschema und Standardexport | Der Graph veröffentlicht `A, B, Label` als Eingänge; Zwischenwerte tauchen als Ausgänge auf. |
-| Trainingsschema und explizite Ausgabeauswahl | Nur die drei gewünschten Ausgänge; `Label` bleibt im Eingabeschema. |
-| Leere `IDataView` mit reinem Serving-Schema plus Ausgabeauswahl | Eingänge nur `A` und `B`; Ausgänge Klasse, Score und Wahrscheinlichkeit. Kein Retraining für den Export. |
-| Rohmerkmale in beiden Runtimes, inklusive `B = NaN` | 4/4 gleiche Labels; toleriert werden 10⁻⁵ beim Score und 10⁻⁶ bei der Wahrscheinlichkeit. Größte beobachtete Wahrscheinlichkeitsdifferenz rund 6 × 10⁻⁸. |
-
-**Negativkontrollen:** Wiederverwendung des Trainingsschemas ließ die Schemaassertion rot werden, obwohl die Ausgabeauswahl unverändert blieb. Eine zweite Mutation verschob nur `A` um zwei Einheiten, bei unverändertem Namen, Typ und Tensorformat; sie scheiterte am numerischen Paritätsorakel. Locked Restore mit vollständigem NuGet-Audit und Strict-Build waren grün. Vier frische Laufprozesse, davon zwei nach Rücknahme der Mutationen, erzeugten dieselbe Sollausgabe (SHA-256 `2e3844c8baac1e62ed940c9f2932d001f291a63dc6f6381f1584767bffb05a0e`). Byteidentische ONNX-Dateien wurden nicht geprüft. [Ausführbare Probe und Sollausgabe](../../beispiele/mlnet-onnx-export/README.md).
-
-**Folgerung:** Definiere vor dem Export ein eigenes **Serving-Schema**, nicht die Zeile des Trainingsimports. Prüfe erlaubte Eingänge **und** Ausgänge am tatsächlichen Artefakt, dann Score und Entscheidung mit Rohmerkmal-Replay. Ein formal korrekter Graph und Ausgabe-Filtering ersetzen keines davon. Nicht jeder ML.NET-Trainer oder Transformer ist laut Microsoft exportierbar; die Beobachtung gilt für diesen Pipeline-/Versionsstand. Ohne Zielplattformtests, Fälle unmittelbar an der Entscheidungsschwelle und fachliche Datenprüfung folgt daraus keine Produktionsfreigabe. Lock/Audit prüfen Paketauflösung und gemeldete Schwachstellen, nicht Lizenzpflichten des vollständigen Verteilpakets.
-
-**Quellen und Zusammenhang:** [Microsoft: Trainierte Modelle speichern und ONNX exportieren](https://learn.microsoft.com/dotnet/machine-learning/how-to-guides/save-load-machine-learning-models-ml-net), [Microsoft: Export-API](https://learn.microsoft.com/en-us/dotnet/api/microsoft.ml.onnxexportextensions.converttoonnx), [Converter 0.23.0 und Paketabhängigkeiten](https://www.nuget.org/packages/Microsoft.ML.OnnxConverter/0.23.0), [ONNX Runtime 1.24.4](https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.24.4), [Handbuch 11.5 Evaluation](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md) zur getrennten Prüfung von Ergebnis und Fehlerklasse.
+Das Exportieren mit ausgewählten Ausgaben entfernt das Trainingslabel in diesem Labor nicht aus den Eingangsmetadaten. Die [eigenständige Übung zum ONNX-Serving-Schema](mlnet-onnx-serving-schema.md) zeigt den Export mit einem reinen Eingabeschema für den Betrieb und prüft vier Rohmerkmalsfälle.
 
 ## Folgeprobe: Geringe Score-Abweichung kann die Fachentscheidung kippen
 
