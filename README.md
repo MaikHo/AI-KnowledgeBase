@@ -20,6 +20,7 @@
 | Lokale Inferenz direkt in C# | [LLamaSharp: In-Process, Worker oder Modellserver?](wissen/dotnet/llamasharp-lokale-inferenz.md) |
 | Open WebUI und Ollama | [Release-Notiz und Update-Prüfplan](wissen/lokal/releases-2026-12-04.md) |
 | Model Context Protocol | [Grundlagen und Vertiefungen](wissen/mcp/protokoll-2026-07-28.md) · [Transport und Versionswahl](wissen/mcp/protokollverhandlung-und-transporte.md) · [Tool-Schemas und Serialisierung](wissen/mcp/tool-schemas-und-serialisierung.md) |
+| Agent Skills | [Skills auswählen und sicher freigeben](wissen/skills/skill-auswahl-und-freigabe.md) · [Hugging Face](wissen/skills/hugging-face-skills.md) · [NVIDIA SkillSpector](wissen/skills/nvidia-skillspector.md) |
 | OpenCode, Qwen Code und Codex | [Offene Vergleichsfragen](BACKLOG.md#coding-agenten) |
 
 - [Wochenberichte](wochenberichte/2026-W49.md): Einstieg mit Kalenderwoche 49.

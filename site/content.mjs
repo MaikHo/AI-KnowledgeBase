@@ -16,6 +16,7 @@ const categories = new Map([
   ['dotnet', ['C# & .NET', 'Lokale Inferenz, Machine Learning und Architektur in .NET.']],
   ['lokal', ['Lokale Modelle', 'Ollama, LM Studio, Open WebUI und Modellprofile.']],
   ['mcp', ['Model Context Protocol', 'Protokoll, Tool-Verträge und Integration.']],
+  ['skills', ['Agent Skills', 'Wiederverwendbare Anleitungen, Auswahl, Sicherheitsprüfung und kontrollierte Freigabe.']],
   ['rag', ['RAG & Gedächtnis', 'Retrieval, Berechtigungen und persistenter Arbeitskontext.']]
 ]);
 const media = new Set(['.png', '.jpeg', '.jpg', '.webp', '.avif', '.gif']);
