@@ -48,12 +48,24 @@ Der Adapter vergleicht anschließend den zurückgegebenen Digest. Passt er, darf
 
 Wenn du die Probe nachbaust, richte einen **frischen, wegwerfbaren lokalen Testcluster** und eine leere Datenbank mit Namen `intake_lab_…` ein. Die Probe legt eine Rolle und eine Tabelle an; verwende sie nicht in einem vorhandenen Cluster. Setze `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` und `ALLOW_DISPOSABLE_PG=1`, dann starte `python3 beispiele/postgresql-auftragsaufnahme/intake_probe.py` aus dem Repository. Die Testverbindung benötigt Rechte zum Anlegen der Rolle und Tabelle.
 
+## Folgeprobe: Derselbe Schlüssel in zwei Projekten
+
+Zwei Projekte dürfen denselben Schlüssel verwenden. Darum umfasst die Eindeutigkeitsregel im Labor **Projekt-ID und Operationsschlüssel**. Die Eindeutigkeit regelt, welcher Auftrag bei einer Wiederholung gemeint ist. **Row-Level Security (RLS)** regelt separat, wessen Zeilen die Datenbank lesen oder anlegen lässt.
+
+Die [SQL-Übung mit zwei Projektrollen](../../beispiele/postgresql-auftragsaufnahme/intake-projektgrenze.sql) lief am 09.12.2026 auf demselben lokalen PostgreSQL 19.0, in einer frischen Testdatenbank. Nach `SET ROLE` prüft das Skript die Zugriffe als jeweilige nicht privilegierte Rolle. Die Einrichtung und der abschließende Kontrollblick erfolgen als Testadministrator.
+
+- **A wiederholt im eigenen Projekt:** A erhält dieselbe ID und denselben gespeicherten Digest.
+- **B fragt A ab:** B sieht keine Zeile. Der Versuch, einen Auftrag für A anzulegen, wird mit fehlender Berechtigung abgewiesen. B erhält dabei keine Quittung von A.
+- **B verwendet den gleichen Schlüssel im eigenen Projekt:** B erhält eine eigene Auftrags-ID. Beim erneuten Aufruf erhält B wieder diese ID. Der administrative Kontrollblick bestätigt zwei verschiedene IDs und unveränderte synthetische Nutzdaten.
+
+Die Probe testet eine feste Zuordnung von Datenbankrolle und Projekt, keine produktive Benutzeranmeldung, keinen Connection Pool und keine dynamische Rechtevergabe. Die Ablehnung betrifft den getesteten Pfad; sie beweist keine Abwesenheit sämtlicher Informationskanäle. Für die eigenen Anwendungstests die [Sonderstellung von Tabellenbesitzern und privilegierten Rollen](https://www.postgresql.org/docs/19/ddl-rowsecurity.html) beachten. Den Test nur in einem wegwerfbaren lokalen Cluster ausführen, da er Rollen und eine Tabelle anlegt.
+
 ## Zusätzliche Abnahmen für deinen Einsatz
 
 - **Gleicher Schlüssel, gleiche Daten:** Zwei physische Sitzungen; eine hält den ersten Insert offen. Nach Commit bekommen beide dieselbe Auftrags-ID; im Store liegt genau eine Zeile.
 - **Erste Sitzung rollt zurück:** Der zweite Versuch darf selbst anlegen; am Ende liegt ebenfalls genau eine Zeile vor.
 - **Gleicher Schlüssel, andere Daten:** Der Adapter meldet Konflikt, ohne gespeicherten Payload oder fachliche Wirkung zu ändern.
-- **Falsches Projekt oder fehlende Rechte:** Keine fremde Auftrags-ID zurückgeben. Unter der tatsächlichen Anwendungsrolle prüfen, nicht als Tabellenbesitzer. Statement- und Commit-Erfolg separat protokollieren.
+- **Echte Anwendungsidentität:** Die lokale Projektprobe mit der realen Rollen- und Verbindungsübergabe wiederholen, einschließlich Pool-Wiederverwendung und entzogenem Zugriff. Statement- und Commit-Erfolg separat protokollieren.
 
 Der lokale Lauf ist ein Beleg für den verwendeten Stand und keine Empfehlung, nur dafür zu migrieren. Auf PostgreSQL 18 bleibt der [geprüfte Quellenpfad mit separatem Leseschritt](../agentic/workflow-checkpoints.md#quellenprobe-konfliktfreiheit-ist-keine-lesbare-empfangsquittung) sinnvoll. Die spätere Tool-Wirkung hat einen eigenen Vertrag; das [Crash-Labor](../agentic/crash-nach-ziel-commit.md) zeigt diesen Unterschied.
 
