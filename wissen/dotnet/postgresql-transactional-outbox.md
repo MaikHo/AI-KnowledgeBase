@@ -30,7 +30,22 @@ Die [Python-Probe mit PostgreSQL 19 und `psql`](../../beispiele/postgresql-auftr
 - **Empfang und Wirkung getrennt quittieren.** Ein Outbox-Eintrag belegt, dass eine Nachricht noch zuzustellen ist. Er belegt weder, dass ein Worker gestartet wurde, noch dass dessen Tool eine Wirkung erzielt hat.
 - **Eine erneute Zustellung einplanen.** Wenn ein Relay nach dem Senden, aber vor seiner Quittung ausfällt, kann es dieselbe Nachricht erneut senden. Der Empfänger braucht einen eigenen Idempotenzvertrag. Der [Crash nach dem Ziel-Commit](../agentic/crash-nach-ziel-commit.md) zeigt diese zweite Grenze getrennt.
 
-Die Probe prüft keine Worker-Ausführung, keinen Versand, keinen Broker, keinen Stromausfall und keine mehrere Systeme überspannende Transaktion. Der [PostgreSQL-Test zur Auftragsannahme](postgresql-auftragsaufnahme-mit-do-select.md) beschreibt, welche Auftrags-ID bei konkurrierenden Aufrufen zurückkommt.
+Die erste Probe prüft keine Worker-Ausführung, keinen Versand, keinen Broker, keinen Stromausfall und keine mehrere Systeme überspannende Transaktion. Der [PostgreSQL-Test zur Auftragsannahme](postgresql-auftragsaufnahme-mit-do-select.md) beschreibt, welche Auftrags-ID bei konkurrierenden Aufrufen zurückkommt.
+
+## Folgeprobe: Der Empfänger hat gespeichert, die Quittung fehlt
+
+Der [Relay-Test](../../beispiele/postgresql-auftragsaufnahme/relay_probe.py) benutzt PostgreSQL für die Outbox und eine **separate SQLite-Datei** für die Wirkung beim Empfänger. Ein Unterprozess liest die offene Ereignis-ID, schreibt die Wirkung in SQLite und endet absichtlich, bevor er die Zustellung in PostgreSQL quittiert. Der Test liest beide Speicher erneut: Die Wirkung ist vorhanden, die Outbox steht noch auf offen.
+
+| Wiederholung | Was beim Empfänger tatsächlich gespeichert ist |
+| --- | --- |
+| Der Empfänger schreibt jedes Mal eine neue Zeile. | Zwei Wirkungen für dieselbe Ereignis-ID. |
+| Der Empfänger erzwingt die Eindeutigkeit der Ereignis-ID und schreibt bei Wiederholung keine neue Zeile. | Genau eine Wirkung, obwohl der Relay zweimal zustellt. |
+
+Erst nach dem zweiten Zustellversuch speichert der Relay die Quittung. Danach findet ein weiterer Aufruf keinen ausstehenden Eintrag. Der Relay allein kann eine doppelte Wirkung also nicht verhindern. Die Ereignis-ID muss bis zum Empfänger reichen, und dort müssen Deduplizierung und Wirkung in derselben transaktionalen Grenze liegen.
+
+**Ausgeführt am 09.12.2026:** Debian 13 x64, PostgreSQL 19.0, Python 3.12.16 und SQLite 3.53.1. Zwei frische PostgreSQL-Testdatenbanken lieferten dieselbe Ausgabe. Zum Nachbauen gelten dieselben Umgebungsvariablen wie oben; in einer frischen Testdatenbank `python3 beispiele/postgresql-auftragsaufnahme/relay_probe.py` ausführen. Die Datei `outbox_probe.py` wird als Hilfsmodul verwendet.
+
+Geprüft ist ein sequenzieller Relay mit lokalem synthetischem Empfänger. Kein echter Broker, keine parallelen Relay-Claims, keine längerfristige Aufbewahrung von Ereignis-IDs und keine globale Exactly-once-Garantie.
 
 ## Quellen
 
