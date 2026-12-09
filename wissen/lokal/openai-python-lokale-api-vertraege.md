@@ -1,0 +1,62 @@
+---
+title: "OpenAI Python SDK: Was bei Ollama und LM Studio wirklich kompatibel ist"
+kind: guide
+updated: 2026-12-09
+tags: [openai, python, ollama, lm-studio, streaming, dotnet]
+---
+
+# OpenAI Python SDK: Was bei Ollama und LM Studio wirklich kompatibel ist
+
+**Empfehlung:** Für neue portable Agenten zunächst den kleinsten benötigten Vertrag nutzen, meist Text über `/v1/chat/completions`, und den Verlauf in der Anwendung führen. `/v1/responses` erst für konkret geprüfte Fähigkeiten aktivieren. Eine Bibliothek, die beide Requests bauen kann, garantiert keine Server-Kompatibilität. Für .NET gelten dieselben Vertragsprüfungen, ohne Python in die Produktanwendung einzubauen.
+
+## Was aus dem SDK folgt und was nicht
+
+Geprüfter Stand am 09.12.2026: [openai-python v3.66.0](https://github.com/openai/openai-python/releases/tag/v3.66.0) vom 07.12.2026, Commit `bad7d98b0ae4`, [Apache-2.0](https://github.com/openai/openai-python/blob/bad7d98b0ae4702a5ce4c7db48552fca25637095/LICENSE).
+
+- **Adresse absichtlich festlegen.** Im normalen Schlüsselpfad ohne Sonderprovider oder mTLS verwendet das SDK ohne explizite URL zunächst `OPENAI_BASE_URL`, ansonsten den öffentlichen OpenAI-Endpunkt. [Quellcode](https://github.com/openai/openai-python/blob/bad7d98b0ae4702a5ce4c7db48552fca25637095/src/openai/lib/_client_auth.py#L219-L256). Für einen lokalen Adapter URL und zulässigen Host vor der ersten Inferenz prüfen. Proxy-/Netz- und Modellfreigaben getrennt durchsetzen: Ein Loopback-Server kann laut [Ollama-Doku](https://docs.ollama.com/api/openai-compatibility#local-server-usage) auch Cloud-Modelle vermitteln. Der Dummy-Key im lokalen Ollama-Beispiel ist keine Serverauthentifizierung.
+- **Retries sind Transportverhalten, kein fachliches Exactly-once.** [SDK-Konstanten](https://github.com/openai/openai-python/blob/bad7d98b0ae4702a5ce4c7db48552fca25637095/src/openai/_constants.py) setzen zwei zusätzliche Versuche und einen großzügigen Timeout (600 s, Connect 5 s). [Retry-Entscheidung](https://github.com/openai/openai-python/blob/bad7d98b0ae4702a5ce4c7db48552fca25637095/src/openai/_base_client.py#L932-L975): u. a. 408, 409, 429 und 5xx, mit Header-Override; [Request-Schleife](https://github.com/openai/openai-python/blob/bad7d98b0ae4702a5ce4c7db48552fca25637095/src/openai/_base_client.py#L1156-L1231) behandelt auch bestimmte Verbindungsfehler. Für Probe und messbare Budgets Retries ausdrücklich abschalten oder nur an einer Stelle verwalten. Eine verlorene Antwort beweist nicht, dass die Gegenstelle nichts getan hat. Externe Tool-Effekte separat autorisieren, korrelieren und bei Unklarheit abgleichen statt den ganzen Agentenlauf automatisch zu wiederholen.
+- **Streamlesen und fachlicher Abschluss sind getrennt.** Der [SSE-Iterator](https://github.com/openai/openai-python/blob/bad7d98b0ae4702a5ce4c7db48552fca25637095/src/openai/_streaming.py#L55-L105) kann bei `[DONE]` abbrechen oder bei Ende seiner Eingabe enden. Bei einem lesenden Timeout kann der Iterator einen `APITimeoutError` melden. Eine beendete Schleife allein beweist weder einen beobachteten Terminal-Status noch validierte Ausgabe. Für Chat Completions und Responses getrennte Parser-/Abnahmeregeln definieren; ein `tool_calls`-Finish ist eine Werkzeuganforderung, kein abgeschlossener Auftrag.
+
+## Zwei lokale Implementierungen, verschiedene Zustandsgarantien
+
+| Server / Quelle | Was in der geprüften Quelle steht | Architekturentscheidung |
+| --- | --- | --- |
+| [Ollama v0.40.21](https://github.com/ollama/ollama/blob/e0e730131950d51c7a75b4381237212d9d1652e1/docs/api/openai-compatibility.mdx#responses-api) | `/v1/responses` ist vorhanden; der fixierte Markdown-Quelltext markiert zustandsbehaftete Requests, `previous_response_id` und `conversation` als nicht unterstützt. Die gerenderte Aufzählung zeigt diese Zeilen ohne sichtbaren Hakenstatus; der erklärende Absatz und die Quell-Checkboxen sind hier eindeutiger. | Benötigten Kontext explizit mitgeben. Aus der bloßen Existenz einer Response-ID oder einem HTTP 200 keinen Verlauf ableiten. Unterstützung einer konkreten Tool-Folge separat testen. |
+| [LM Studio: Responses](https://lmstudio.ai/docs/developer/openai-compat/responses#stateful-followup) | Die Herstellerdoku zeigt einen Follow-up mit `previous_response_id` und Streaming. Kein Nachweis aus einem eigenen Lauf für eine konkrete installierte Version. | Server-ID als Komfortfunktion verwenden, nicht als alleinige Arbeitsakte. Neustart, Lebensdauer, unbekannte IDs und Mandantengrenze im eigenen Client prüfen. |
+
+Weder der Serverzustand noch der SDK-Client ersetzen Task-Status, Tool-Freigaben, Protokolle oder Wiederanlauf. Das gilt auch, wenn der Modellserver einen Gesprächsverlauf speichern kann.
+
+## Abnahme vor dem Einsatz
+
+1. **Lokales Ziel:** Modell und Endpunkt erlauben; vergessene Konfiguration, fremden Host und unbeabsichtigte Umleitung blockieren. In einem Stub prüfen, dass genau der konfigurierte Pfad getroffen wird.
+2. **Antwort und Zustand:** Derselbe Zwei-Turn-Fall einmal mit vollem Verlauf und, wenn dokumentiert, einmal per expliziter Response-ID. Test samt unbekannter ID und simuliertem Neustart durchführen. Ziel ist nachweisbarer Bezug auf eine vorherige, synthetische Information, nicht bloß ein gültiges JSON.
+3. **Streams und Fehler:** Für Responses z. B. vollständiges `response.completed`, `response.failed`, `response.incomplete`, EOF nach einem Delta und Cancel getrennt verarbeiten; bei Chat Completions Terminal-Regel für den konkreten Server prüfen. 429, 503 und Timeout mit begrenzter Zahl beobachteter Aufrufe testen. Beim Abbruch Teiltext höchstens als solchen anzeigen; keine Tools aus halben Argumenten ausführen.
+4. **Struktur und Wirkung:** Modellseitige Schema-Anforderung durch serverunabhängige Validierung ergänzen. Ein synthetischer Tool-Aufruf muss samt ID und Ergebnis zurückgeführt werden können. Ein Timeout nach einem bestätigten Effekt darf keinen zweiten Effekt auslösen.
+
+**Ausgeführte Mini-Probe:** 7/7 Fälle im reinen JavaScript-Klassifizierer mit bereits normalisierten Ereignissen, keine Netzverbindung. Diese Probe testet **weder** SSE-Parsing **noch** das SDK oder einen Modellserver. Sie macht nur die letzte Abnahme nach dem Parser explizit.
+
+```javascript
+function classify(events) {
+  const terminal = events.filter(e => ["completed", "failed", "incomplete"].includes(e));
+  if (terminal.length !== 1 || terminal[0] !== "completed" ||
+      events.at(-1) !== "completed" || events.some(e => ["cancelled", "error"].includes(e))) {
+    return "not-complete";
+  }
+  return events.includes("output-validated") ? "validated" : "output-unverified";
+}
+
+const fixtures = [
+  [["delta", "output-validated", "completed"], "validated"],
+  [["delta"], "not-complete"],
+  [["delta", "error"], "not-complete"],
+  [["delta", "incomplete"], "not-complete"],
+  [["output-validated", "cancelled"], "not-complete"],
+  [["output-validated", "failed"], "not-complete"],
+  [["completed"], "output-unverified"],
+];
+const results = fixtures.map(([events, expected]) => classify(events) === expected);
+if (!results.every(Boolean)) throw new Error(JSON.stringify(results));
+console.table(results);
+```
+
+[Handbuch 11.2: Modell-Routing](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/02_Modell-Routing.md) behandelt erlaubte Endpunkte und begrenzte Fallbacks. [Tool Calling mit kleinen Modellen](../agentic/tool-calling-kleine-modelle.md) vertieft die Validierung auf Anwendungsebene. Keine Installation oder reale SDK-, Ollama-, LM-Studio- oder Cloud-Aufrufe.
