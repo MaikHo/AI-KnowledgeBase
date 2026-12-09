@@ -6,7 +6,7 @@
 
 Genau solche Fragen landen hier auf der Werkbank. Eine offene Wissensbasis für Softwareentwickler, die Agenten bauen, lokale Modelle einsetzen und wissen wollen, was auch im Fehlerfall noch funktioniert.
 
-[**Wissensplattform mit Suche öffnen ↗**](https://maikho.github.io/AI-KnowledgeBase/) · [Direkt ausprobieren](#direkt-ausprobieren-hat-der-agent-das-richtige-tool-aufgerufen) · [Themenübersicht](#wo-möchtest-du-einsteigen) · [Experimente nachbauen](beispiele/) · [Offene Fragen](BACKLOG.md)
+[**Wissensplattform mit Suche öffnen ↗**](https://maikho.github.io/AI-KnowledgeBase/) · [**Drei Einstiege zum Ausprobieren**](wissen/agentic/einstieg-zum-ausprobieren.md) · [Themenübersicht](#wo-möchtest-du-einsteigen) · [Experimente nachbauen](beispiele/) · [Offene Fragen](BACKLOG.md)
 
 ## Direkt ausprobieren: Hat der Agent das richtige Tool aufgerufen?
 
