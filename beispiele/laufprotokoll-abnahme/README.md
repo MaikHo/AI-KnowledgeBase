@@ -22,3 +22,23 @@ Keine Zusatzpakete, kein Modell und kein Netzwerk. Am 09.12.2026 unter Linux mit
 **Grenze:** Der Versuch benutzt getrennte SQLite-Verbindungen, aber keine parallelen Worker, keine echte HTTP-Störung und keinen Prozessabsturz. Die Quellen sind Testdaten, die Zähler keine Verfügbarkeits- oder Durchsatzmessung. Das Labor prüft weder eine produktive Idempotenzgarantie noch die Persistenz des Ausführungsprotokolls selbst.
 
 Quellen: [SQLite UPSERT](https://www.sqlite.org/lang_upsert.html), [OpenTelemetry-Logdatenmodell v1.63.0](https://github.com/open-telemetry/opentelemetry-specification/blob/v1.63.0/specification/logs/data-model.md), [Technisches Handbuch, Kapitel 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md). Die Spezifikation trennt Zeitpunkte; sie bestätigt keine fachliche Wirkung. Das Handbuch trennt Checkpoint und Zielabgleich, seine SQLite-Demo prüft keine externen Aufrufe.
+
+## Folgeprobe: Ein echter HTTP-Verbindungsabbruch
+
+```sh
+python3 -I beispiele/laufprotokoll-abnahme/probe_http.py
+```
+
+Der zweite Versuch nutzt einen lokalen HTTP-Server auf `127.0.0.1`, separate HTTP-Anfragen und SQLite. Er beendet einmal die Antwortverbindung **vor** dem SQLite-Schreiben und einmal **nach** dem Commit, jeweils bevor ein HTTP-Status beim Client ankommt. Der Client beobachtet in beiden Fällen dieselbe Ausnahme (`RemoteDisconnected`) und lässt die Zielwirkung zunächst ungeklärt.
+
+| Situation | Was zählt? |
+| --- | --- |
+| Erstes Schreiben mit bestätigter Neuanlage | Übernommen. |
+| Derselbe Schlüssel aus einem zweiten Lauf | Bereits vorhanden; Ursprung bleibt der erste Lauf. |
+| Verbindungsabbruch nach Commit | Ungeklärt, bis eine getrennte Leseanfrage genau den Schlüssel und den ursprünglichen Lauf nachweist. |
+| Verbindungsabbruch vor Commit | Beim Abgleich fehlt die Quittung. Dieser Adapter schreibt nicht auf Verdacht erneut. |
+| Quittung existiert, gehört aber zu einem anderen Lauf | Keine Bestätigung für den betroffenen Lauf. |
+
+Am 10.12.2026 unter Linux mit Python 3.12.16 und SQLite 3.53.1 zweimal in getrennten Prozessen ausgeführt (`-I` und `-I -O`): je zehn Prüfungen, gleiche Ausgabe. Vier beabsichtigte POST-Anfragen führten zu zwei Datenbankzeilen; die Rücklesung erzeugte keinen weiteren POST. Der [HTTP-Standard zu Idempotenz](https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2) unterscheidet automatische Wiederholungen von bekannt idempotenten Operationen. In dieser Probe stammt die Entduplizierung ausdrücklich vom fachlichen Datenbankschlüssel, nicht von POST.
+
+**Grenze:** Ein absichtlich geschlossener Loopback-Socket ist kein Produktionsproxy, kein Read-Timeout und kein Prozessabsturz. Ein 404 beweist bei fremden Diensten nicht allgemein, dass eine Wirkung ausblieb: Autorisierung, Replikationsverzug und Antwortvertrag sind gesondert zu prüfen. Keine Parallel-Worker, keine Erhebung gegen Drittanbieter und keine C#-Ausführung. Für .NET denselben Prüfsatz mit einem lokalen HTTP-Host, `HttpClient` und `Microsoft.Data.Sqlite` nachbilden; die Behandlung der unterschiedlichen Transportfehler separat prüfen.
