@@ -9,6 +9,26 @@ tags: [openai, python, ollama, lm-studio, streaming, dotnet]
 
 **Empfehlung:** Für neue portable Agenten zunächst den kleinsten benötigten Vertrag nutzen, meist Text über `/v1/chat/completions`, und den Verlauf in der Anwendung führen. `/v1/responses` erst für konkret geprüfte Fähigkeiten aktivieren. Eine Bibliothek, die beide Requests bauen kann, garantiert keine Server-Kompatibilität. Für .NET gelten dieselben Vertragsprüfungen, ohne Python in die Produktanwendung einzubauen.
 
+## Erster Check: Antwortet mein lokaler Modellserver?
+
+Du brauchst einen bereits gestarteten Server auf **demselben Rechner** und `curl` (unter Windows PowerShell gegebenenfalls `curl.exe`). Führe nur die Zeile für deinen Server aus. Die angegebenen Ports sind die Standardwerte. `--noproxy 127.0.0.1` sorgt dafür, dass curl dafür keinen konfigurierten HTTP-Proxy verwendet.
+
+```sh
+# Ollama
+curl --noproxy 127.0.0.1 --max-time 5 -i http://127.0.0.1:11434/v1/models
+
+# LM Studio
+curl --noproxy 127.0.0.1 --max-time 5 -i http://127.0.0.1:1234/v1/models
+```
+
+- **HTTP 200 mit Modell-IDs unter `data`:** Der Server ist erreichbar und bietet diese Modelle über die Schnittstelle an. Verwende für den ersten Chat-Aufruf die genaue `id`, nicht den Anzeigenamen. Eine leere Liste liefert noch keine verwendbare ID.
+- **Verbindung abgelehnt oder Zeitlimit erreicht:** Prüfe zuerst, ob der Modellserver läuft und auf welchem Port er lauscht. LM Studio startet den Server über den Schalter im [Developer-Tab](https://lmstudio.ai/docs/developer/core/server).
+- **HTTP 401 oder 403:** Eine Gegenstelle antwortet, aber der Zugriff wurde abgelehnt. Prüfe bei LM Studio die [Token-Einstellungen](https://lmstudio.ai/docs/developer/core/authentication); schalte vorhandene Authentifizierung für den Test nicht ab.
+
+Der Check sendet keinen Prompt und startet keine Inferenz. Die Liste beweist weder, dass ein Modell schon geladen ist, noch dass dessen Inferenz lokal bleibt, noch dass Streaming oder Tool Calling funktionieren. Für den nächsten Schritt nimm ein ausdrücklich lokal installiertes Modell und einen harmlosen Testprompt. Erst danach lohnt sich der Vergleich der SDKs.
+
+Quellen für diesen Einstieg: [Ollama: OpenAI-Kompatibilität](https://docs.ollama.com/api/openai-compatibility#v1models), [LM Studio: List Models](https://lmstudio.ai/docs/developer/openai-compat/models). Die Befehle sind aus der Herstellerdokumentation abgeleitet; kein eigener Lauf gegen beide Modellserver.
+
 ## Was aus dem SDK folgt und was nicht
 
 Geprüfter Stand am 09.12.2026: [openai-python v3.66.0](https://github.com/openai/openai-python/releases/tag/v3.66.0) vom 07.12.2026, Commit `bad7d98b0ae4`, [Apache-2.0](https://github.com/openai/openai-python/blob/bad7d98b0ae4702a5ce4c7db48552fca25637095/LICENSE).
