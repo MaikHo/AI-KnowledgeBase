@@ -27,3 +27,5 @@ Die [Agent-Skills-Spezifikation](https://agentskills.io/specification) verlangt 
 - [Hugging Face Skills](hugging-face-skills.md): Warum sich reine Recherche nicht zusammen mit Upload, externer Veröffentlichung oder Rechenjob freigeben lässt.
 - [NVIDIA SkillSpector](nvidia-skillspector.md): Statische Vorprüfung, Coverage und Netzwerkgrenzen.
 - [Kleine Modelle und Tool-Verträge](../agentic/tool-calling-kleine-modelle.md): Toolauswahl und deterministische Validierung als getrennte Arbeitsschritte.
+
+Als Einstieg in konkrete Quellen: [Kuratierte Skill-Sammlungen für lokale Coding-Agenten](kuratierte-skill-sammlungen.md).
