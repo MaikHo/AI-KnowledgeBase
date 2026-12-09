@@ -143,3 +143,5 @@ Eine Suche nach einer bekannten Ticket-ID, einem Fehlercode oder einem Symbol ha
 ## Hugging Face Cookbook: Reranking, Eval-Cache und Belege getrennt prüfen
 
 Der vollständige Quellenreview steht unter [Hugging Face Cookbook: Reranking, Eval-Cache und Belege getrennt prüfen](hugging-face-cookbook-rag-evaluation.md).
+
+[HTTP-Folgeprobe in Kestrel und Python](widerruf-und-http-auslieferungsgrenze.md): erste Prüfung, finale Entscheidung und tatsächlich vom Client gelesener Frame getrennt; vier synthetische Fälle je Sprache.
