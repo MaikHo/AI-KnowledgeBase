@@ -9,6 +9,24 @@ tags: [dotnet, python, timeout, cancellation, agent-host]
 
 Ein Agent Host kann aufhören, auf eine Antwort zu warten, während der dazu gestartete Worker weiterläuft. Dann darf er weder den belegten Ausführungsslot als frei behandeln noch aus dem Timeout schließen, dass eine externe Aktion nicht stattgefunden hat.
 
+## Direkt ausprobieren: Ist der Worker wirklich fertig?
+
+Mit Git und Python 3.12. Kein Modellserver, keine zusätzlichen Python-Pakete:
+
+```sh
+git clone https://github.com/MaikHo/AI-KnowledgeBase.git
+cd AI-KnowledgeBase/beispiele/timeout-worker-lebenszyklus
+python3 probe.py
+```
+
+- **`deadline`:** Der Aufrufer wartet nicht mehr. Der Worker läuft zu diesem Zeitpunkt noch und verändert nach Freigabe den Testzähler.
+- **`waiter_cancel`:** Auch der Abbruch des Wartenden ändert nichts daran, dass der Worker hier weiterläuft.
+- **`owner_cancel`:** Der Worker selbst erhält die Cancellation. Der Test wartet auf sein Ende; der Zähler bleibt bei null.
+
+**Gegenprobe:** Ändere in einer Kopie von `probe.py` nur im Block `if mode == "deadline":` die Zeile `await asyncio.shield(worker)` zu `await worker`. Jetzt erreicht der Abbruch durch die Wartefrist in diesem Aufbau auch den Worker. Die Prüfung `assert not worker.done() and effects == 0` schlägt deshalb wie erwartet fehl. Das ist der Nachweis, dass die beiden Varianten unterschiedlich wirken, kein Fehler der Originaldatei. Ohne `python -O` ausführen, damit die Prüfungen aktiv bleiben.
+
+[Dieselben drei Fälle mit C# vergleichen](../../beispiele/timeout-worker-lebenszyklus/README.md). Für den eigenen Agenten ist die praktische Frage: **Wer darf den Lauf beenden und ab wann ist sein Platz wirklich wieder frei?** Ein Timeout allein beantwortet beides nicht.
+
 ## Drei getrennte Signale
 
 | Fall | C# | Python asyncio | Beobachtung |
