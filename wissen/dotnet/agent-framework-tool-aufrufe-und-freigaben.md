@@ -1,0 +1,37 @@
+---
+title: "Microsoft Agent Framework: Wer führt einen Tool-Aufruf aus?"
+kind: guide
+updated: 2026-12-09
+tags: [dotnet, agentic, tool-calling, skills, governance]
+description: "Wie sich Tool-Schleife, parallele Ausführung und fachliche Freigabe am .NET-Agenten voneinander trennen lassen."
+---
+
+# Microsoft Agent Framework: Wer führt einen Tool-Aufruf aus?
+
+Das Modell kann ein Werkzeug vorschlagen. Eine Middleware kann es aufrufen. Die Anwendung muss aber entscheiden, ob **dieser Benutzer in diesem Projekt genau diese Aktion** ausführen darf. Diese drei Aufgaben gehören nicht in dieselbe Entscheidung.
+
+## Eine Tool-Schleife, ein Verantwortlicher
+
+| Aufbau | Wer führt automatisch aus? | Was die Anwendung festlegt |
+| --- | --- | --- |
+| Direktes `IChatClient` | Nur eine ausdrücklich konfigurierte automatische Ausführung, etwa `UseFunctionInvocation`. Ohne sie bekommt der Aufrufer je nach Client/Provider den Tool-Vorschlag zur eigenen Verarbeitung. | Entweder die Middleware ausführen lassen oder den Aufruf selbst kontrolliert abarbeiten. Nicht beides für denselben Vorschlag. |
+| `ChatClientAgent` mit Standardverdrahtung | Der Agent versieht den Client mit seinen Standard-Decorators, darunter Mechanismen für Tool-Aufrufe. | Fachliche Funktionen und Richtlinien registrieren; nicht zusätzlich eine zweite Ausführungsschleife davor bauen. |
+| `ChatClientAgent` mit `UseProvidedChatClientAsIs = true` | Der Agent übernimmt den gelieferten Client unverändert. | Die benötigten Decorators bewusst konfigurieren. Optionen für vom Agenten eingebaute Decorators wirken hier nicht automatisch. |
+
+Geprüft im [Quellcode des Konstruktors](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI/ChatClient/ChatClientAgent.cs#L151-L163), in den [Agent-Optionen](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI/ChatClient/ChatClientAgentOptions.cs#L49-L75) und in der [offiziellen IChatClient-Dokumentation](https://learn.microsoft.com/en-us/dotnet/ai/ichatclient). Referenz: Agent Framework für .NET 1.29.0, Commit `05e5fe82a560672d6a04d688e294f5d1732daefc`, Quellprüfung am 09.12.2026.
+
+**Mehrere Vorschläge sind noch keine parallele Ausführung.** `ChatOptions.AllowMultipleToolCalls` betrifft die Antwort des Modells. `AllowConcurrentInvocation` regelt die Ausführung der vorgeschlagenen Funktionen; beim Standardaufbau ist sie nach den Agent-Optionen standardmäßig nicht parallel. Beim eigenen Client-Stack gilt stattdessen die Einstellung der tatsächlich eingesetzten Middleware.
+
+## Skills einsetzen, ohne ihnen pauschal Rechte zu geben
+
+Der [Skills-Provider](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI/Skills/AgentSkillsProvider.cs#L318-L345) unterscheidet beim geprüften Stand zwischen Skill laden, Ressource lesen und Skript ausführen. Die Werkzeuge werden standardmäßig mit einer Freigabeanforderung versehen, sofern die jeweilige Option nicht deaktiviert wird. Die [optionalen automatischen Freigaberegeln](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI/Skills/AgentSkillsProvider.cs#L83-L142) prüfen den Werkzeugnamen. Das genügt nicht als fachliche Autorisierung.
+
+**Empfehlung:** Reservierte Namen eindeutig halten und nur die tatsächlich im Katalog freigegebene Werkzeugregistrierung verwenden. Prüfe bei der Ausführung zusätzlich Benutzer, Projekt, Ressource und Aktion. Ein Leseschritt kann dadurch automatisch laufen, ohne dass derselbe Agent beliebige Skripte oder Schreibvorgänge ausführen darf. Die Person entscheidet über die Wirkung, etwa „diesen Entwurf veröffentlichen“, nicht darüber, welcher Decorator angeschaltet wird.
+
+## Abnahme vor dem Einsatz
+
+1. Einen synthetischen Modellaufruf mehrere Tools vorschlagen lassen. Ein Aufrufzähler am tatsächlichen Adapter muss für jeden zugelassenen Vorschlag genau eine Ausführung zeigen.
+2. Nach einer Freigabe den Projektzugriff entziehen und den Run wieder aufnehmen. Erwartung: Die Anwendung prüft die aktuellen Rechte und schreibt nichts. Der [eingebaute Abgleich ausstehender Vorschläge mit der aktuellen Tool-Auswahl](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI/ChatClient/ChatClientAgentOptions.cs#L194-L229) ersetzt diese Fachprüfung nicht.
+3. Zwei zulässige Aktionen mit demselben Ziel ausprobieren. Wenn ihre Reihenfolge zählt, darf eine parallele Ausführung den fachlichen Vertrag nicht verletzen. Im Zweifel zunächst sequenziell ausführen.
+
+Das sind **vorgeschlagene Abnahmefälle**, keine ausgeführten .NET-, Provider- oder Modelltests. Die Quellprüfung belegt die Schnittstellen und beschriebenen Defaults, nicht die Qualität des Tool Callings eines bestimmten lokalen Modells. Für kleine Modelle lohnt zusätzlich ein [reproduzierbares Tool-Eval](../agentic/openai-cookbook-tool-eval-python-und-csharp.md).
