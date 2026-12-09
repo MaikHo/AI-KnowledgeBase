@@ -40,6 +40,8 @@ Auch geprüft: B bekommt die Reservierung nicht vor Ablauf der Lease. Nach dem W
 
 Die Probe ersetzt keine Datenbankuhr, keine Heartbeats und keine Prüfung gleichzeitiger Claims. Sie zeigt auch nicht, dass die alte Generation automatisch in einem externen Ziel gesperrt wäre. Dafür gibt es die getrennte [Probe zur Lease-Grenze im Ziel](workflow-checkpoints.md#praxisprobe-ein-lease-wechsel-ist-am-ziel-nicht-sofort-wirksam).
 
+Auch ein Ziel mit Deduplizierung kann einen späten Retry erneut ausführen, wenn es die Operations-ID inzwischen gelöscht hat. Die [Probe zur Retry-Frist bei begrenzter Deduplizierung](retry-frist-und-idempotenz.md) zeigt den Grenzfall und den sicheren Wartezustand.
+
 ## Quellen
 
 - [SQLite: UPSERT und Eindeutigkeitsbedingungen](https://sqlite.org/lang_upsert.html) und [SQLite: Transaktionen](https://www.sqlite.org/lang_transaction.html), geprüft am 09.12.2026.
