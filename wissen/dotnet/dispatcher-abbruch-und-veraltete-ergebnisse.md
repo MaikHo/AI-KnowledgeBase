@@ -9,6 +9,22 @@ tags: [avalonia, dotnet, python, asyncio, cancellation, testing]
 
 Ein Hintergrundjob für Workspace A liefert sein Ergebnis, nachdem A bereits durch B ersetzt wurde. Selbst wenn die Berechnung korrekt war und ihr Abbruch angefordert wurde, kann ein bereits geplanter UI-Callback noch laufen. **Die fachliche Prüfung gehört unmittelbar vor die Veröffentlichung, nicht nur an den Start des Jobs.**
 
+## Direkt ausprobieren: Workspace B ist offen, A liefert noch
+
+Mit Git und Python 3.12. Kein Fenster, kein Modellserver und keine Zusatzpakete:
+
+```sh
+git clone https://github.com/MaikHo/AI-KnowledgeBase.git
+cd AI-KnowledgeBase
+python3 beispiele/dispatcher-publikationsgrenze/probe.py
+```
+
+Der Test plant zwei Ausgaben: `stale` gehört zur alten Generation (Workspace A), `fresh` zur neuen (Workspace B). Er erhöht die Generation, **bevor** die geplanten Ausgaben an die Reihe kommen. Beim Veröffentlichen vergleicht jeder Callback seine Generation mit der aktuellen. Nur `fresh` darf in der Liste der veröffentlichten Ergebnisse landen. Zwei weitere Prüfungen zeigen, dass sich ein vorgemerkter Callback abbrechen lässt, ein bereits gestarteter aber dadurch nicht sofort stoppt.
+
+**Gegenprobe:** Entferne in einer Kopie die Bedingung `if source_epoch == epoch:` in `publish` und rücke `seen.append(value)` um eine Ebene zurück. Jetzt landet auch `stale` in der Liste; `publish-generation-gate` muss fehlschlagen. [Denselben Prüfplan im echten Avalonia-Dispatcher ausführen](../../beispiele/dispatcher-publikationsgrenze/README.md).
+
+**Für deine Oberfläche:** Starte eine Suche in A, halte ihre Antwort zurück, wechsle nach B und lass erst dann A antworten. Prüfe getrennt, dass A weder Treffer noch Fehlertext oder Fortschritt in B überschreibt. Wenn der Worker auch Daten schreibt, brauchst du dafür eine zusätzliche Prüfung am Datenspeicher. Die Übung oben prüft nur die Veröffentlichung im Event Loop.
+
 ## Zwei verschiedene Zusagen
 
 | Frage | Vertrag |
