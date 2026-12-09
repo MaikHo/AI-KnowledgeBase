@@ -6,7 +6,7 @@
 
 Genau solche Fragen landen hier auf der Werkbank. Eine offene Wissensbasis für Softwareentwickler, die Agenten bauen, lokale Modelle einsetzen und wissen wollen, was auch im Fehlerfall noch funktioniert.
 
-[**Wissensplattform mit Suche öffnen ↗**](https://maikho.github.io/AI-KnowledgeBase/) · [Experimente nachbauen](beispiele/) · [Offene Fragen](BACKLOG.md)
+[**Wissensplattform mit Suche öffnen ↗**](https://maikho.github.io/AI-KnowledgeBase/) · [Themenübersicht](#wo-möchtest-du-einsteigen) · [Experimente nachbauen](beispiele/) · [Offene Fragen](BACKLOG.md)
 
 ## Ein Versuch, der hängen bleibt
 
@@ -35,6 +35,17 @@ Ein kompatibler Endpoint ist noch kein kompatibles Verhalten. Vergleiche [Ollama
 ### 03 · Wissen abrufen, dem du trauen kannst
 
 Kannst du beim Treffer auf die richtige PDF-Seite zeigen? Und was bleibt von der Trefferquote übrig, wenn nur erlaubte Dokumente zählen? Starte mit [PDF-Suche samt Seitenherkunft](wissen/rag/dotnet-pdf-inhaltssuche.md), [gefilterter Vektorsuche](wissen/rag/lokale-embeddings.md) oder [nachvollziehbarem Projektgedächtnis](wissen/rag/projektgedaechtnis-entscheidungen-relore.md).
+
+## Wo möchtest du einsteigen?
+
+| Wenn du … | Fang hier an |
+| --- | --- |
+| **Agenten entwerfen** willst | [Vibe Coding oder Agentic Software Engineering?](wissen/agentic/vibe-coding-agentic-engineering.md) · [Agent Loop, Workflow und Wiederanlauf](wissen/agentic/workflow-checkpoints.md) · [n8n als Workflow-Adapter](wissen/agentic/n8n-workflows-kein-agent-host.md) |
+| **Kontext und Werkzeugaufrufe begrenzen** willst | [Kontext- und Run-Budgets](wissen/agentic/kontext-und-run-budgets.md) · [Tool Calling mit kleinen Modellen](wissen/agentic/tool-calling-kleine-modelle.md) · [Gemeinsames Tool-Eval für Python und C#](wissen/agentic/openai-cookbook-tool-eval-python-und-csharp.md) |
+| **RAG und Projektgedächtnis** bauen willst | [Embeddings und gefilterte Vektorsuche](wissen/rag/lokale-embeddings.md) · [PDF-Suche mit Seitenherkunft](wissen/rag/dotnet-pdf-inhaltssuche.md) · [Architekturentscheidungen wiederfinden](wissen/rag/projektgedaechtnis-entscheidungen-relore.md) |
+| **Modelle lokal betreiben** willst | [Ollama und LM Studio mit Python](wissen/lokal/openai-python-lokale-api-vertraege.md) · [Lokaler Chat-Adapter mit .NET](wissen/dotnet/openai-dotnet-lokaler-chat-adapter.md) · [Prefill und KV-Cache](wissen/dotnet/lokale-inferenz-prefill-und-kv-cache.md) |
+| **MCP, Skills und Coding-Agenten** einordnen willst | [MCP-Transporte und Versionswahl](wissen/mcp/protokollverhandlung-und-transporte.md) · [Kuratierte Skill-Sammlungen](wissen/skills/kuratierte-skill-sammlungen.md) · [OpenCode, Qwen Code und Codex im Vergleich](wissen/agentic/coding-harness-erinnerung-nachweis-freigabe.md) |
+| **Mit .NET, Avalonia oder ML arbeiten** willst | [Themenlandkarte zu C#/.NET](wissen/agentic/themenlandkarte-dotnet.md) · [Avalonia-Headless-Tests](wissen/dotnet/avalonia-headless.md) · [ML.NET-Klassifikator](wissen/dotnet/mlnet-klassifikation.md) · [ONNX-Provider nachweisen](wissen/dotnet/onnx-runtime-execution-provider-nachweis.md) |
 
 <details>
 <summary><strong>Mehr Themen: MCP, Skills, Coding-Agenten, .NET und ML</strong></summary>
