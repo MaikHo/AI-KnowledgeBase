@@ -76,6 +76,8 @@ Npgsql kann eine physische Datenbankverbindung nach dem Schließen wiederverwend
 
 Die Zuordnung vom angemeldeten Menschen zum Projekt muss der Host **vor** der Rollenwahl erzwingen. Die technische Anmeldung kann in diesem Labor beide Rollen setzen und gehört deshalb nicht in ein Modell oder frei zugängliches Tool. Geprüft sind Commit, Rollback und sequenzielle Wiederverwendung; keine Lastprobe, kein Identitätsdienst, kein externer Pooler und keine Produktionsfreigabe. Quellen: [PostgreSQL: SET ROLE](https://www.postgresql.org/docs/19/sql-set-role.html), [Transaktionsgrenze von SET LOCAL](https://www.postgresql.org/docs/19/sql-set.html) und [Npgsql-Pool-Optionen](https://www.npgsql.org/doc/connection-string-parameters.html#pooling).
 
+**Nächster Schritt:** [Auftrag und ausstehende Zustellung gemeinsam speichern](postgresql-transactional-outbox.md). Ein separater Test prüft den Zeitraum zwischen Commit und Prozessende.
+
 ## Zusätzliche Abnahmen für deinen Einsatz
 
 - **Gleicher Schlüssel, gleiche Daten:** Zwei physische Sitzungen; eine hält den ersten Insert offen. Nach Commit bekommen beide dieselbe Auftrags-ID; im Store liegt genau eine Zeile.
