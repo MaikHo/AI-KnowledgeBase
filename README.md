@@ -6,7 +6,23 @@
 
 Genau solche Fragen landen hier auf der Werkbank. Eine offene Wissensbasis für Softwareentwickler, die Agenten bauen, lokale Modelle einsetzen und wissen wollen, was auch im Fehlerfall noch funktioniert.
 
-[**Wissensplattform mit Suche öffnen ↗**](https://maikho.github.io/AI-KnowledgeBase/) · [Themenübersicht](#wo-möchtest-du-einsteigen) · [Experimente nachbauen](beispiele/) · [Offene Fragen](BACKLOG.md)
+[**Wissensplattform mit Suche öffnen ↗**](https://maikho.github.io/AI-KnowledgeBase/) · [Direkt ausprobieren](#direkt-ausprobieren-hat-der-agent-das-richtige-tool-aufgerufen) · [Themenübersicht](#wo-möchtest-du-einsteigen) · [Experimente nachbauen](beispiele/) · [Offene Fragen](BACKLOG.md)
+
+## Direkt ausprobieren: Hat der Agent das richtige Tool aufgerufen?
+
+Ein Agent meldet „fertig“. Aber hat er das richtige Werkzeug mit den richtigen Argumenten aufgerufen? Dieses kleine **Tool-Eval** prüft neun aufgezeichnete Beispielabläufe. Es braucht keinen Modellserver, keinen API-Key und keine Python-Pakete.
+
+Mit Git und Python 3.12:
+
+```sh
+git clone https://github.com/MaikHo/AI-KnowledgeBase.git
+cd AI-KnowledgeBase/beispiele/cookbook-tool-eval
+python3 grade.py
+```
+
+Du solltest neun Zeilen sehen. `ambiguous 2/2 true` heißt: Zwei echte Aufrufe lassen sich den zwei Erwartungen zuordnen. `wrong-arg 0/1 false` ist **absichtlich negativ**: Der Prüfer erkennt das falsche Argument. Das Skript meldet erst dann einen Fehler, wenn die Ausgabe vom erwarteten Ergebnis abweicht. Es bewertet die aufgezeichneten Aufrufe, nicht die Qualität eines Sprachmodells.
+
+[Versuch verstehen](wissen/agentic/openai-cookbook-tool-eval-python-und-csharp.md) · [Denselben Test in C# ausführen](beispiele/cookbook-tool-eval/README.md)
 
 ## Ein Versuch, der hängen bleibt
 
