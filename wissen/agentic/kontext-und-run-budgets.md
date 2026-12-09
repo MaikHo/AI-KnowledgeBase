@@ -1,0 +1,43 @@
+---
+title: "Context Engineering: Kontext und Ressourcenverbrauch pro Agentenauftrag begrenzen"
+kind: guide
+updated: 2026-12-09
+tags: [context-engineering, budgets, opencode, local-inference, tools]
+description: "Warum ein Tokenlimit pro Request nicht genügt und wie ein Host Modell-, Werkzeug- und Auftragsbudgets getrennt durchsetzt."
+---
+
+# Context Engineering: Kontext und Ressourcenverbrauch pro Agentenauftrag begrenzen
+
+Ein Modell mit großem Fenster kann trotzdem unverhältnismäßig teuer werden: Der Agent überträgt womöglich denselben Werkzeugkatalog und dieselben Suchergebnisse bei mehreren Modellaufrufen. Umgekehrt spart ein kleinerer Prompt wenig, wenn der Agent wegen fehlender Belege mehrfach nachladen oder neu ansetzen muss. Das Ziel ist **Ressourcenverbrauch je brauchbarem Ergebnis**, nicht die kleinste Promptzahl.
+
+## Drei getrennte Stellschrauben
+
+| Grenze | Was der Host durchsetzt | Was bei Erreichen passiert |
+| --- | --- | --- |
+| **Pro Request** | Systemregeln, Auftrag, geprüfter Projekt-/Aufgabenstand und Ausgabereserve zuerst; danach kurze Belege, relevanter Verlauf und nur die zur Phase passenden Toolschemas. Sichtbarer Text und ggf. Thinking teilen sich das tatsächlich bereitgestellte Ausgabeprofil. | Große Tool-Ergebnisse kürzen oder als zugriffsgeschützte Referenz ausgeben. Wenn Pflichtkontext nicht passt, Aufgabe teilen oder begründet anhalten, nie Schutzregeln entfernen. |
+| **Pro Run** | Kumulierte Input-/Output-Tokens, Modellturns, Tool-Calls, Retries, Laufzeit und Tool-Zeit/Bytes. Ein Retry verbraucht Budget; ein Tool-Time-out ist kein Beweis, dass eine externe Aktion keine Wirkung hatte. Bei fehlender Anbieter-Usage konservativ reservieren statt null zu verbuchen. | Geprüften Zustand, Belege und nächste Aktion speichern. Als unvollständig, wartend oder gestoppt kennzeichnen; für eine bereits angestoßene Wirkung zuerst Quittung/Status abgleichen. |
+| **Pro Maschine** | Interaktive und Hintergrundarbeit separat zulassen. Modellslots/VRAM, CPU-Worker, Storage und Queue-Alter unabhängig begrenzen. Nicht davon ausgehen, dass ein kurzer Chat einen bereits laufenden Modellturn verdrängen kann. | Hintergrund aufschieben, volle Queue sichtbar ablehnen oder in Ruhefenstern verarbeiten; kein stiller Providerwechsel. |
+
+Beispiel für einen eng geschnittenen **Recherche-Run**, keine Universalvorgabe: pro Request maximal 8.192 Input-Tokens plus 1.024 Outputreserve, über den Run maximal 24.000 Input-/3.072 Output-Tokens und vier Modellturns, dazu bis zu drei gezielte Tool-Aufrufe, höchstens ein korrigierender Retry und 90 Sekunden aktive Laufzeit. Vor jedem Dispatch den Rest neu prüfen. Waiting for Approval belegt keinen Rechenslot; Wiederaufnahme benötigt bestätigten Zustand aus Issue, Projektakte oder Task-Store, nicht einen beliebig langen Chat. [Kapitel Kontextverwaltung](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/03_Prompt_und_Context_Engineering/03_Kontextverwaltung.md), [Function Calling und getrennte Autorisierung](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/01_Function_Calling.md).
+
+## OpenCode: Werkzeugkatalog, Tool-Auswahl und Usage nicht gleichsetzen
+
+**Quellenstand 09.12.2026:** [OpenCode v2.5.0](https://github.com/anomalyco/opencode/releases/tag/v2.5.0), Commit `e6b216fd824d`, [MIT für den Repo-Code](https://github.com/anomalyco/opencode/blob/e6b216fd824d02493c7696e0dd012ddead3e6135/LICENSE). Im Runner gibt es einen konkreten Gegenfall: Beim finalen Step-Limit stellt OpenCode weiterhin die Tooldefinitionen bereit, setzt aber `toolChoice: "none"`, um den Cache-Prefix zu erhalten. *Keine Werkzeugaufrufe* ist hier nicht dasselbe wie *kein Werkzeugschema im Request*. [Runner](https://github.com/anomalyco/opencode/blob/e6b216fd824d02493c7696e0dd012ddead3e6135/packages/core/src/session/runner/llm.ts#L298-L328)
+
+Die Kontextdiagnose schätzt Tooldefinitionen anhand serialisierter Namen, Beschreibungen und Eingabeschemata aus der **live ausgewählten** Konfiguration. Fehlt diese, rekonstruiert sie Regeln und weist Tooldefinitionen nicht in gleicher Weise aus. Auch die Bucket-Zuordnung bleibt modelliert, bei plausiblen Änderungen teilweise an Provider-Deltas kalibriert. Die letzte gemeldete Promptgröße, Cache-Hits und die Kategorie-Schätzung beantworten daher unterschiedliche Fragen. [Diagnoselogik](https://github.com/anomalyco/opencode/blob/e6b216fd824d02493c7696e0dd012ddead3e6135/packages/core/src/session/context-usage.ts#L148-L258), [Step-Zuordnung](https://github.com/anomalyco/opencode/blob/e6b216fd824d02493c7696e0dd012ddead3e6135/packages/core/src/session/context-usage.ts#L701-L737), [Schätz- und Usage-Felder](https://github.com/anomalyco/opencode/blob/e6b216fd824d02493c7696e0dd012ddead3e6135/packages/core/src/session/context-usage.ts#L942-L973).
+
+Skills sind ebenfalls zweistufig: Kurzbeschreibung im Katalog, vollständige Anweisung erst beim Laden. [OpenCode Skills](https://opencode.ai/docs/skills/) dokumentiert, dass `opencode/autoinvoke: false` den Eintrag aus der automatischen Liste nimmt, aber keine Ausführungsberechtigung ersetzt. Zum Gegencheck die tatsächlichen Requests vergleichen, statt aus der UI-Sichtbarkeit abzuleiten, was ein bestimmtes Backend tokenisiert. Ein Cache-Hit spart möglicherweise Prefill; er macht die Tokens nicht zu freiem Platz im logischen Fenster. Siehe [KV-Cache und Prefill](../dotnet/lokale-inferenz-prefill-und-kv-cache.md) und [phasenabhängige Toolverträge](tool-calling-kleine-modelle.md).
+
+## Kleine ausgeführte Gegenprobe: Request-Bytes, keine Tokens
+
+In JavaScript wurden sechs synthetische JSON-Requests mit identischem Systemtext serialisiert. Der kurze Auftrag lautete „Hallo.“; der lange bestand aus „Bitte prüfe anhand dieser synthetischen Notiz: “ gefolgt von 120 Wiederholungen von „Projekt A hat den Status offen. “. Jedes Tool hat die Form `{type:"function",function:{name:"sample_01",description:"Lies einen synthetischen Datensatz anhand seiner ID.",parameters:{type:"object",properties:{id:{type:"string",description:"Eindeutige Test-ID."}},required:["id"],additionalProperties:false}}}`, mit aufsteigender zweistelliger Nummer. Der unveränderte Systemtext lautete „Benutze nur die erforderlichen Werkzeuge.“. Gemessen: UTF-8-Bytes des kompakten JSON-Objekts `{messages:[{role:"system",content:system},{role:"user",content:input}],tools}`.
+
+| Werkzeuge im JSON-Array | Nur Array, Bytes | Request kurz, Bytes | Request lang, Bytes |
+| ---: | ---: | ---: | ---: |
+| 0 | 2 | 132 | 4.014 |
+| 2 | 547 | 677 | 4.559 |
+| 20 | 5.461 | 5.591 | 9.473 |
+
+Die 18 zusätzlichen Definitionen kosten in genau dieser Fixture **4.914 Bytes**, unabhängig von der Länge der Nachricht. Das ist eine ausgeführte Serialisierungsprobe, **kein** OpenCode-/Ollama-Lauf, kein Modelltokenizer, keine Laufzeit und kein Rückschluss auf tatsächliche Standard-Tools.
+
+**Nächster belastbarer Test:** Neues Gespräch, gleicher Agent, Modell-Digest, Backend, Kontextprofil und identische Aufgabe. Erst lokale synthetische Requests am Modellendpunkt nach Segmenten erfassen: System/AGENTS, Skill-Katalog und tatsächlich geladene Skills, Tool-Schemas, Nachrichten, Tool-Ergebnisse. Dann immer nur eine Stufe ändern: gleicher Prompt mit 2 oder 20 Tools; danach volles vs. begrenztes Tool-Ergebnis. Pro Fall tatsächliche Provider-Promptzählung und Cache-Anteil getrennt von JSON-Bytes, Zeit bis zum ersten Nutztext, Modellturns und fachlich akzeptierte Ergebnisse vergleichen. Kalt und warm getrennt; keine echten Prompts oder Schlüssel im Diagnoseprotokoll. Kein Resümee „zu viele Skills“, solange die Differenz nicht dem jeweiligen Segment zugeordnet ist.
