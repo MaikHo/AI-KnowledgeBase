@@ -82,3 +82,5 @@ console.table(results);
 [Handbuch 11.2: Modell-Routing](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/02_Modell-Routing.md) behandelt erlaubte Endpunkte und begrenzte Fallbacks. [Tool Calling mit kleinen Modellen](../agentic/tool-calling-kleine-modelle.md) vertieft die Validierung auf Anwendungsebene. Keine Installation oder reale SDK-, Ollama-, LM-Studio- oder Cloud-Aufrufe.
 
 [Rapid-MLX auf Apple Silicon](rapid-mlx-agenten-benchmark-mac.md) vertieft den Vergleich von Tokenrate, Agentenabschluss und verschiedenen Tool-Nachweisen.
+
+[Localhost garantiert weder lokale Inferenz noch einen flüchtigen Chat](localhost-ist-keine-inferenzgrenze.md) trennt den Verbindungstest von Ausführungsort und serverseitiger Chat-Speicherung.
