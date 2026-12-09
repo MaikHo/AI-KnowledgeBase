@@ -242,3 +242,11 @@ Einordnung anhand der Originalberichte von [OpenAI zu einem kleinen Einstieg üb
 ## smolagents: Ergebnistext, Run-Zustand und Effekt auseinanderhalten
 
 Der vollständige Quellenreview steht unter [smolagents: Ergebnistext, Run-Zustand und Effekt auseinanderhalten](smolagents-run-und-effektnachweis.md).
+
+## Getrennte Schichten rund um OpenCode
+
+- [OpenCode Go: optionaler Modellanbieter und gemeinsames Budget](../lokal/opencode-go-modellbudget.md)
+- [OpenTUI: Terminal-Oberfläche als austauschbarer Client](../lokal/opentui-terminal-als-client.md)
+- [OpenCode Browse: Browserprofil als Freigabegrenze](../mcp/opencode-browse-browserprofil.md)
+- [OpenTunnel: öffentlicher Transport ist keine Zugriffsfreigabe](../lokal/opentunnel-tls-keine-freigabe.md)
+- [Hex: lokale Spracheingabe und getrennte Ausgabeschritte](../lokal/hex-diktat-output-und-datengrenzen.md)

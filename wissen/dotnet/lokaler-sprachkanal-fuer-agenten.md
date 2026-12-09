@@ -38,3 +38,5 @@ Browser (Push-to-talk) -> lokaler STT-Dienst -> editierbarer Entwurf
 [Vertiefung: Open TTS Leaderboard und deutsche Sprachausgabe](open-tts-leaderboard-deutsche-sprachausgabe.md) ergänzt einen Auswahl- und Abnahmeplan für lokale Stimmen. WER, Hörprobe und Zeit bis zum tatsächlich abgespielten Audio bleiben getrennte Kriterien.
 
 [Brepper Dictate: Aufnahme, Entwurf und Wirkung](../lokal/brepper-dictate-lokales-diktat-und-aktionswahl.md) ergänzt einen realen Desktop-Quellpfad für Aktionswahl, Fensterkontext und explizite Freigabe.
+
+**Desktop-Diktat als Eingabe:** [Hex: lokales Diktat und getrennte Ausgabeschritte](../lokal/hex-diktat-output-und-datengrenzen.md). Diktat, Agentenauftrag und Freigabe bleiben getrennt.
