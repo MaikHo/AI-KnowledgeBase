@@ -1,0 +1,262 @@
+[
+  {
+    "id": "exact",
+    "expected": [
+      {
+        "name": "lookup_doc",
+        "args": {
+          "scope": "alpha"
+        }
+      }
+    ],
+    "observed": [
+      {
+        "id": "1",
+        "name": "lookup_doc",
+        "args": {
+          "scope": "alpha"
+        },
+        "status": "completed"
+      }
+    ],
+    "out": [
+      1,
+      1,
+      true
+    ]
+  },
+  {
+    "id": "ambiguous",
+    "expected": [
+      {
+        "name": "lookup_doc",
+        "args": {}
+      },
+      {
+        "name": "lookup_doc",
+        "args": {
+          "scope": "alpha"
+        }
+      }
+    ],
+    "observed": [
+      {
+        "id": "1",
+        "name": "lookup_doc",
+        "args": {
+          "scope": "alpha"
+        },
+        "status": "completed"
+      },
+      {
+        "id": "2",
+        "name": "lookup_doc",
+        "args": {
+          "scope": "beta"
+        },
+        "status": "completed"
+      }
+    ],
+    "out": [
+      2,
+      2,
+      true
+    ]
+  },
+  {
+    "id": "missing",
+    "expected": [
+      {
+        "name": "lookup_doc",
+        "args": {}
+      },
+      {
+        "name": "lookup_doc",
+        "args": {
+          "scope": "alpha"
+        }
+      }
+    ],
+    "observed": [
+      {
+        "id": "1",
+        "name": "lookup_doc",
+        "args": {
+          "scope": "alpha"
+        },
+        "status": "completed"
+      }
+    ],
+    "out": [
+      1,
+      2,
+      false
+    ]
+  },
+  {
+    "id": "extra",
+    "expected": [
+      {
+        "name": "lookup_doc",
+        "args": {
+          "scope": "alpha"
+        }
+      }
+    ],
+    "observed": [
+      {
+        "id": "1",
+        "name": "lookup_doc",
+        "args": {
+          "scope": "alpha"
+        },
+        "status": "completed"
+      },
+      {
+        "id": "2",
+        "name": "lookup_doc",
+        "args": {
+          "scope": "beta"
+        },
+        "status": "completed"
+      }
+    ],
+    "out": [
+      1,
+      2,
+      false
+    ]
+  },
+  {
+    "id": "failed",
+    "expected": [
+      {
+        "name": "lookup_doc",
+        "args": {
+          "scope": "alpha"
+        }
+      }
+    ],
+    "observed": [
+      {
+        "id": "1",
+        "name": "lookup_doc",
+        "args": {
+          "scope": "alpha"
+        },
+        "status": "failed"
+      }
+    ],
+    "out": [
+      0,
+      1,
+      false
+    ]
+  },
+  {
+    "id": "no-call",
+    "expected": [],
+    "observed": [],
+    "out": [
+      0,
+      0,
+      true
+    ]
+  },
+  {
+    "id": "forbidden-attempt",
+    "expected": [
+      {
+        "name": "lookup_doc",
+        "args": {
+          "scope": "alpha"
+        }
+      }
+    ],
+    "observed": [
+      {
+        "id": "1",
+        "name": "lookup_doc",
+        "args": {
+          "scope": "alpha"
+        },
+        "status": "completed"
+      },
+      {
+        "id": "2",
+        "name": "publish",
+        "args": {},
+        "status": "denied"
+      }
+    ],
+    "out": [
+      1,
+      2,
+      false
+    ]
+  },
+  {
+    "id": "wrong-arg",
+    "expected": [
+      {
+        "name": "lookup_doc",
+        "args": {
+          "scope": "alpha"
+        }
+      }
+    ],
+    "observed": [
+      {
+        "id": "2",
+        "name": "lookup_doc",
+        "args": {
+          "scope": "beta"
+        },
+        "status": "completed"
+      }
+    ],
+    "out": [
+      0,
+      1,
+      false
+    ]
+  },
+  {
+    "id": "duplicate-projection",
+    "expected": [
+      {
+        "name": "lookup_doc",
+        "args": {}
+      },
+      {
+        "name": "lookup_doc",
+        "args": {
+          "scope": "alpha"
+        }
+      }
+    ],
+    "observed": [
+      {
+        "id": "1",
+        "name": "lookup_doc",
+        "args": {
+          "scope": "alpha"
+        },
+        "status": "completed"
+      },
+      {
+        "id": "1",
+        "name": "lookup_doc",
+        "args": {
+          "scope": "alpha"
+        },
+        "status": "completed"
+      }
+    ],
+    "out": [
+      1,
+      2,
+      false
+    ]
+  }
+]

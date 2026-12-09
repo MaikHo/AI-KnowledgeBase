@@ -14,6 +14,8 @@ Agentic AI Engineering, Agenten-Orchestrierung und Agent Factories, Microsoft Ag
 
 Bei substanziellen Recherchefragen ist ein übermitteltes Repository der Einstieg, nicht die ganze Recherche: Suche zusätzlich öffentlich im Web nach Originalstudien, technischen Betreiberberichten, offiziellen Alternativen und nachvollziehbaren Gegenbefunden. Prüfe die Fundstellen selbst. Erläutere Geltungsbereich, abweichende Ergebnisse, eine umsetzbare Empfehlung und deren Abnahme. Ungeprüfte Treffer, Herstellerangaben und eigene Messungen nicht gleichsetzen; eine einzige Quelle als solche markieren statt künstlich Quellen zu sammeln.
 
+Bei übertragbaren technischen Beispielen Python und C#/.NET gleichwertig berücksichtigen. Wenn beide Wege sinnvoll sind, am selben Vertrag oder Prüfsatz vergleichen. Sprachvorgaben konkreter Projekte bleiben unverändert; keine zweite Variante nur der Vollständigkeit halber.
+
 ## Artikelgrenzen und Navigation
 
 Eine Seite beantwortet eine klar benennbare Frage. Ergänze einen vorhandenen Artikel nur, wenn der neue Befund seine Leitfrage weiter beantwortet. Eigene Fragestellungen, selbstständige Labore oder Produktintegrationen erhalten eine eigene Seite, sobald sie ohne den Grundlagenartikel verständlich sind. Grundlagen verlinken gezielt auf Vertiefungen; Themenübersichten ersetzen keinen Fachartikel. Keine Doppelpflege oder künstliche Stückelung zusammengehöriger Versuche. Bei einer Aufteilung den alten Pfad und verwendete Sprungmarken als Wegweiser erhalten; Prüfnachweise, Quellen und Reproduktionslinks mitnehmen.

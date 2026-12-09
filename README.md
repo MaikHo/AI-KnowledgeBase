@@ -11,7 +11,7 @@
 | Vibe Coding und Agentic Software Engineering | [Lesetext](wissen/agentic/vibe-coding-agentic-engineering.md) · [Technische Grundlagen und Labor](wissen/agentic/vibe-coding-agentic-engineering-grundlagen.md) |
 | Agentic AI Engineering, Orchestrierung, Agent Factories, Microsoft Agent Framework | [Agent Loop oder Workflow?](wissen/agentic/workflow-checkpoints.md) · [Rust-Factory](wissen/agentic/factory-rust-daemon-herdr.md) · [Claude Software Factory](wissen/agentic/claude-software-factory-flk.md) |
 | Projektgedächtnis und Architekturentscheidungen | [Begründungen finden und am Code prüfen](wissen/rag/projektgedaechtnis-entscheidungen-relore.md) |
-| Evals und Tracing für Agenten | [Reproduzierbarer .NET-Versuchsplan](wissen/agentic/agenten-evals-tracing-dotnet.md) |
+| Evals und Tracing für Agenten | [Gemeinsames Tool-Eval in Python und C#](wissen/agentic/openai-cookbook-tool-eval-python-und-csharp.md) · [Reproduzierbarer .NET-Versuchsplan](wissen/agentic/agenten-evals-tracing-dotnet.md) |
 | Tool Calling, JSON-Schemas und Werkzeugverträge | [Fallstudie mit kleinen lokalen Modellen](wissen/agentic/tool-calling-kleine-modelle.md) · [Kontext- und Run-Budgets](wissen/agentic/kontext-und-run-budgets.md) |
 | Human in the Loop, Scope und Wiederanlauf | [Menschliche Freigaben einmalig einlösen (.NET)](wissen/agentic/freigaben-einmalig-dotnet.md) |
 | C#/.NET, AvaloniaUI, Softwarearchitektur und Clean Code | [UI-Tests ohne sichtbares Fenster](wissen/dotnet/avalonia-headless.md) · [.NET-Publish: Paket-Lock, Dateiinventar und native Abnahme](wissen/dotnet/dotnet-publish-artefaktnachweis.md) |
