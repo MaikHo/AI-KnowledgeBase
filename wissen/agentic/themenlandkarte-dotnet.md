@@ -1,7 +1,7 @@
 ---
 title: "Themenlandkarte: Agentic AI mit C# und .NET"
 kind: guide
-updated: 2026-12-05
+updated: 2026-12-09
 tags: [dotnet, agentic, lernpfad, evaluation, architektur]
 ---
 
@@ -39,6 +39,22 @@ Die Abnahmen in der rechten Spalte sind Vorschläge. Ausgeführte Versuche stehe
 **Bezug zum Handbuch:** [Kap. 2.6 Provider und APIs](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/06_Provider_und_APIs.md), [Kap. 7.6 Checkpoints](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) und [Kap. 8.4 Vektordatenbanken](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/08_Memory_RAG_und_Domain_Knowledge/04_Vektordatenbanken.md) behandeln die Schichten im Detail. Die Praxisnotizen trennen ausdrücklich belegte Befunde von Lern- und Testvorschlägen.
 
 Für lange Projekte: [Ereignisgesteuerte Agenten und fortsetzbare Aufgaben](ereignisgesteuerte-agenten-fortsetzbare-aufgaben.md) trennt Chat, Kontext, Projektakte, Task-State und Inferenzkapazität.
+
+## Sieben Übungen: vom Streaming zum Handoff
+
+**Ergänzung 09.12.2026.** Die Reihenfolge ist ein Lernvorschlag, keine Framework-Pflicht und keine Schätzung von sieben Wochen. Ein durchgängiges Beispiel reicht: ein lokaler Assistent für synthetische technische Dokumente. Jede Übung hat ein eigenes Prüfkriterium und erweitert denselben Assistenten. Microsoft.Extensions.AI ist ein sinnvoller Einstieg für 1–3; für 4–7 ist Microsoft Agent Framework ein Kandidat, kein Muss. Die Belege unten stammen aus den jeweiligen Originaldokumentationen; die Übungen wurden dafür nicht ausgeführt.
+
+| Schritt | Kleines Projekt | Abnahmevorschlag |
+| --- | --- | --- |
+| 1 · LLM-API | Konsolenchat mit [`IChatClient.GetStreamingResponseAsync`](https://learn.microsoft.com/de-de/dotnet/ai/ichatclient); zuerst Fake, dann bewusst konfigurierter lokaler Provider. | Teilantworten erscheinen vor Ende; Abbruch stoppt die Verarbeitung kontrolliert. |
+| 2 · Tool Calling | Eine lesende C#-Methode über [`AIFunctionFactory`](https://learn.microsoft.com/en-us/dotnet/ai/conceptual/ai-tools) bereitstellen, etwa Stichwort → Dokument-ID. | Richtiger Tool-Aufruf, korrekte Parameter und bewusstes Nichtaufrufen prüfen; ungültige Argumente lösen keine Operation aus. |
+| 3 · PDF-RAG | Eine PDF-Frage mit wenigen synthetischen PDFs und Seitenbeleg beantworten; [Microsoft-Quickstart](https://learn.microsoft.com/dotnet/ai/quickstarts/quickstart-ai-chat-with-data) belegt RAG-Grundmechanik, nicht PDF-Auslesequalität. Separat: [PDF-Inhaltssuche](../rag/dotnet-pdf-inhaltssuche.md). | Zitat zeigt die richtige PDF-Revision und Seite; fehlender Beleg führt zu Nichtwissen, nicht erfundener Seitenzahl. |
+| 4 · Gesprächsgedächtnis | [AgentSession speichern und laden](https://learn.microsoft.com/en-us/agent-framework/agents/conversations/storage), getrennt von Projektgedächtnis und Aufgabenledger. | Neue Anwendung lädt nur die berechtigte Session; ein neuer Nutzer sieht nichts davon. Kein Produktauftrag gilt wegen einer Chat-Zeile als erledigt. |
+| 5 · Workflow | Recherche in ausgeprägte Schritte teilen: Fundstellen → Belege prüfen → Entwurf. [MAF Workflows](https://learn.microsoft.com/en-us/agent-framework/concepts/workflows/) oder kleiner typisierter Ablauf. | Nach Neustart setzt der Host an der passenden Stufe fort; kein bestätigter Effekt wird doppelt ausgelöst. |
+| 6 · Evals | [Microsoft.Extensions.AI.Evaluation](https://learn.microsoft.com/en-us/dotnet/ai/evaluation/libraries) für Antwortkriterien prüfen; Tool, Parameter und beobachtete Wirkung separat deterministisch testen. | Gute Formulierung kann falsche ID, fehlenden Nachweis oder einen unzulässigen Effekt nicht als Erfolg markieren. |
+| 7 · Multi-Agent | Recherche- und Prüferrolle koppeln, etwa mit [MAF Handoff](https://learn.microsoft.com/en-us/agent-framework/workflows/orchestrations/handoff). | Handoff hat klaren Scope, Budget und Ergebnisformat. Gleiche Fixtures gegen die Ein-Agenten-Baseline prüfen; nur bei belegtem Vorteil übernehmen. |
+
+Evals stehen in der Reihenfolge als eigene Übung, **einfache Prüforakel kommen aber ab Schritt 1 mit**. Die kleine Übungsreihe ersetzt weder [Revisionsfreigabe](freigaben-einmalig-dotnet.md) noch [Wiederanlaufnachweis](workflow-checkpoints.md).
 
 ## Primärquellen
 
