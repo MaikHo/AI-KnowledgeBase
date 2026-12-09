@@ -1,7 +1,7 @@
 ---
 title: "MCP 2026-07-28: Protokollzustand und Anwendungszustand trennen"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-10
 tags: [mcp, tool-use, architecture, authorization]
 ---
 
@@ -32,6 +32,7 @@ Die [Versionierungsregeln für 2026-07-28](https://modelcontextprotocol.io/speci
 | Welche Revision wurde ausgehandelt, und brauche ich eine Session? | [Protokollverhandlung über STDIO und HTTP](protokollverhandlung-und-transporte.md) |
 | Stimmt die Antwort mit dem angekündigten Tool-Schema überein? | [Tool-Schemas und Serialisierung](tool-schemas-und-serialisierung.md) |
 | Wie schütze ich einen neu erzeugten .NET-MCP-Server? | [.NET-Servervorlage und Autorisierung](dotnet-mcp-servervorlage-und-autorisierung.md) |
+| Handelt ein Hintergrundagent selbst oder für einen Nutzer? | [Workload Authorization Grant und Nutzerdelegation](workload-authorization-grant.md) |
 | Was lässt sich aus einem echten Server und einem Client lernen? | [Hugging Face MCP Server](hugging-face-mcp-server.md) · [OpenCode-MCP-Pooling](opencode-mcp-pooling.md) |
 
 ## Quellen
