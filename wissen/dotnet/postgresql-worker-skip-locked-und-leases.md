@@ -35,6 +35,23 @@ Ohne `-O` ausführen. Die Probe legt eine Testtabelle an. Sie bestimmt die Reihe
 
 **Ausgeführt am 09.12.2026:** Debian 13 x64, PostgreSQL 19.0, Python 3.12.16; zwei frische Testdatenbanken, je vier Sollfälle mit gleicher Ausgabe. Der Lock-Timeout trat in der Gegenprobe ein. Der Testserver wurde danach gestoppt.
 
+## Folgeprobe: Ein Heartbeat kann keine abgelaufene Lease wiederbeleben
+
+Ein **Heartbeat** ist hier ein Verlängerungsversuch für eine laufende Reservierung. Der Worker übermittelt Auftrags-ID und Generation. Die Datenbank verlängert nur, wenn der Auftrag nicht abgeschlossen ist, Besitzer und Generation passen und die bisherige Lease zum Prüfzeitpunkt noch gültig ist. Sie prüft diese Bedingungen im selben `UPDATE`, das die Laufzeit ändert.
+
+Der [Heartbeat-Test](../../beispiele/postgresql-auftragsaufnahme/lease_heartbeat_probe.py) benutzt wieder die synthetische Uhr. Die Zahlen sind Testzeitpunkte, keine Empfehlung zur Dauer einer Lease.
+
+| Situation | Beobachtung |
+| --- | --- |
+| Generation 1 hat eine Lease bis 10; ein Heartbeat kommt bei 6. | Die Lease läuft jetzt bis 16. Ein älterer Verlängerungswert verkürzt sie nicht. |
+| Der nächste Heartbeat trifft genau bei 16 ein. | Keine Zeile wird geändert. Erst ein neuer Claim darf den Auftrag übernehmen. |
+| Der neue Versuch hat denselben Worker-Namen, aber Generation 2. | Der alte Heartbeat bleibt wirkungslos. Nur Generation 2 kann verlängern. |
+| Generation 2 hat den Auftrag bereits abgeschlossen. | Ein weiterer Heartbeat reaktiviert ihn nicht. |
+
+**Ausgeführt am 09.12.2026:** Debian 13 x64, PostgreSQL 19.0, Python 3.12.16; zwei frische Testdatenbanken, dieselbe Ausgabe. Zum Nachbauen mit den Verbindungseinstellungen oben `python3 beispiele/postgresql-auftragsaufnahme/lease_heartbeat_probe.py` ausführen. Die Probe legt eine Tabelle an; verwende eine neue Testdatenbank.
+
+Im Betrieb sollte die Anwendung die Zeitgrenze nicht aus einer vom Client frei übermittelten Uhr ableiten. PostgreSQL unterscheidet den Transaktionsbeginn (`now()`), den Statementbeginn und die tatsächliche Uhrzeit beim Funktionsaufruf. [PostgreSQL 19: Zeitfunktionen](https://www.postgresql.org/docs/19/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT). Welche Grenze die Anwendung braucht, hängt auch von Wartezeiten an Locks ab. Der Test belegt die Zustandsübergänge, nicht die Eignung einer Produktionsuhr oder den genauen Heartbeat-Rhythmus.
+
 ## Grenzen für den eigenen Worker
 
 Ein leerer Claim kann bedeuten, dass gerade **kein geeigneter, nicht gesperrter Auftrag** gefunden wurde. Er bedeutet nicht zwingend, dass die Queue leer ist. `SKIP LOCKED` garantiert keine strikte Reihenfolge und überspringt keine allgemeine Tabellensperre. Der Test misst weder Durchsatz noch Wartezeit unter Last.
