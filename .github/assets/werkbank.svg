@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="336" viewBox="0 0 1000 336" role="img" aria-labelledby="title description">
+  <title id="title">Werkbank für Agenten und lokale KI</title>
+  <desc id="description">Dunkle technische Zeichnung. Ein Signal läuft vom Agenten zum Gateway. Eine vertikale Markierung zeigt den Widerruf, dahinter liegt die offene Auslieferungsfrage.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#14242a"/>
+      <stop offset="1" stop-color="#0b151a"/>
+    </linearGradient>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M20 0H0V20" fill="none" stroke="#244047" stroke-width="1"/>
+    </pattern>
+    <clipPath id="frame"><rect x="1" y="1" width="998" height="334" rx="18"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1000" height="336" fill="url(#background)"/>
+    <path d="M565 0H1000V336H565Z" fill="url(#grid)" opacity=".55"/>
+    <path d="M565 0V336" stroke="#365058"/>
+    <path d="M32 54V28H58M942 28H968V54M32 282V308H58M942 308H968V282" fill="none" stroke="#5b777e" stroke-width="2"/>
+    <path d="M50 246H533" stroke="#365058"/>
+    <g font-family="DejaVu Sans Mono,monospace" font-size="17" font-weight="700" letter-spacing="2">
+      <circle cx="58" cy="61" r="6" fill="#ffc177"/>
+      <text x="77" y="67" fill="#ffc177">TECHNISCHE WERKBANK</text>
+      <text x="51" y="278" fill="#afc7c9" font-size="15" letter-spacing="1">AGENTEN</text>
+      <path d="M133 265V280" stroke="#5e8188"/>
+      <text x="148" y="278" fill="#afc7c9" font-size="15" letter-spacing="1">LOKALE KI</text>
+      <path d="M255 265V280" stroke="#5e8188"/>
+      <text x="270" y="278" fill="#afc7c9" font-size="15" letter-spacing="1">C# / PYTHON</text>
+    </g>
+    <g font-family="DejaVu Sans, sans-serif" font-weight="700" font-size="55" letter-spacing="-2.6">
+      <text x="49" y="143" fill="#f3f7f6">Bauen. Messen.</text>
+      <text x="49" y="211" fill="#80dfd2">Widersprechen.</text>
+    </g>
+    <g font-family="DejaVu Sans Mono,monospace">
+      <text x="606" y="68" fill="#afc7c9" font-size="16" letter-spacing="2">SCHALTBILD / RAG</text>
+      <path d="M605 126H954M605 175H954M605 224H954" stroke="#3b535a" stroke-dasharray="3 7"/>
+      <path d="M616 175H661L674 146H714L727 195H781" stroke="#80dfd2" stroke-width="4" fill="none" stroke-linejoin="round"/>
+      <path d="M781 195H834L848 156H932" stroke="#ffc177" stroke-width="4" stroke-dasharray="6 8" fill="none" stroke-linejoin="round"/>
+      <path d="M781 102V234" stroke="#ffc177" stroke-width="1.5"/>
+      <circle cx="616" cy="175" r="6" fill="#101d22" stroke="#80dfd2" stroke-width="3"/>
+      <circle cx="781" cy="195" r="7" fill="#ffc177" stroke="#101d22" stroke-width="3"/>
+      <circle cx="932" cy="156" r="7" fill="#101d22" stroke="#ffc177" stroke-width="3"/>
+      <g font-size="14" font-weight="700" letter-spacing="1">
+        <text x="605" y="258" fill="#afc7c9">ABFRAGE</text>
+        <text x="781" y="258" text-anchor="middle" fill="#ffc177">WIDERRUF</text>
+        <text x="954" y="258" text-anchor="end" fill="#afc7c9">AUSGABE?</text>
+      </g>
+      <path d="M605 278H954" stroke="#365058"/>
+    </g>
+  </g>
+  <rect x="1" y="1" width="998" height="334" rx="18" fill="none" stroke="#3a555c" stroke-width="2"/>
+</svg>
