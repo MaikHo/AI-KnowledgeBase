@@ -60,6 +60,22 @@ Die [SQL-Übung mit zwei Projektrollen](../../beispiele/postgresql-auftragsaufna
 
 Die Probe testet eine feste Zuordnung von Datenbankrolle und Projekt, keine produktive Benutzeranmeldung, keinen Connection Pool und keine dynamische Rechtevergabe. Die Ablehnung betrifft den getesteten Pfad; sie beweist keine Abwesenheit sämtlicher Informationskanäle. Für die eigenen Anwendungstests die [Sonderstellung von Tabellenbesitzern und privilegierten Rollen](https://www.postgresql.org/docs/19/ddl-rowsecurity.html) beachten. Den Test nur in einem wegwerfbaren lokalen Cluster ausführen, da er Rollen und eine Tabelle anlegt.
 
+## Folgeprobe: Zwei Projekte teilen eine gepoolte Verbindung
+
+Npgsql kann eine physische Datenbankverbindung nach dem Schließen wiederverwenden. Deshalb gilt in dieser Probe die Projektrolle nur **für die jeweilige Transaktion**: Die Anwendung setzt `SET LOCAL ROLE`, liest die zulässigen Zeilen und beendet die Transaktion. Danach prüft sie auf derselben noch geöffneten Verbindung, ob wieder die Basisrolle gilt.
+
+[Ausführbares C#-Labor](../../beispiele/postgresql-rollenpool/PoolProbe.csproj) mit [synthetischer Einrichtung](../../beispiele/postgresql-rollenpool/setup.sql). Erneut nur im wegwerfbaren lokalen PostgreSQL-19-Cluster ausführen; das SQL legt Rollen und eine Tabelle an. Lege die leere Datenbank `intake_lab_pool` an und führe `psql -X -v ON_ERROR_STOP=1 -d intake_lab_pool -f setup.sql` als Testadministrator aus. Für den C#-Lauf `PGDATABASE=intake_lab_pool`, einen lokalen `PGPORT` ab 20000 und `ALLOW_DISPOSABLE_PG=1` setzen. Das Projekt verwendet im Test die ausdrücklich eingerichtete Anmeldung `pool_login` und bindet sich nur an Loopback. Im Beispielordner `dotnet restore --locked-mode` und `dotnet run -c Release --no-restore` ausführen.
+
+| Schritt | Beobachtung |
+| --- | --- |
+| Erste Ausleihe, Projekt A, dann Commit | Unter Rolle A ist nur Marker A sichtbar. Direkt nach dem Commit gilt die Basisrolle und sieht keine Projektzeile. |
+| Zweite Ausleihe, Projekt B, dann Rollback | Dieselbe PostgreSQL-Prozess-ID belegt die Wiederverwendung. Unter Rolle B ist nur Marker B sichtbar. Direkt nach dem Rollback gilt wieder die Basisrolle. |
+| Dritte Ausleihe ohne Projektrolle | Noch immer dieselbe Prozess-ID; keine Projektzeile sichtbar. |
+
+**Ausgeführt am 09.12.2026:** Debian 13 x64, PostgreSQL 19.0, Npgsql 10.0.3, .NET SDK 10.0.404, Poolgröße eins, normaler Npgsql-Reset aktiviert. Locked Restore, Release-Build ohne Warnungen und Fehler; zwei Prozesse mit übereinstimmender Ausgabe. Der Testserver wurde wieder gestoppt.
+
+Die Zuordnung vom angemeldeten Menschen zum Projekt muss der Host **vor** der Rollenwahl erzwingen. Die technische Anmeldung kann in diesem Labor beide Rollen setzen und gehört deshalb nicht in ein Modell oder frei zugängliches Tool. Geprüft sind Commit, Rollback und sequenzielle Wiederverwendung; keine Lastprobe, kein Identitätsdienst, kein externer Pooler und keine Produktionsfreigabe. Quellen: [PostgreSQL: SET ROLE](https://www.postgresql.org/docs/19/sql-set-role.html), [Transaktionsgrenze von SET LOCAL](https://www.postgresql.org/docs/19/sql-set.html) und [Npgsql-Pool-Optionen](https://www.npgsql.org/doc/connection-string-parameters.html#pooling).
+
 ## Zusätzliche Abnahmen für deinen Einsatz
 
 - **Gleicher Schlüssel, gleiche Daten:** Zwei physische Sitzungen; eine hält den ersten Insert offen. Nach Commit bekommen beide dieselbe Auftrags-ID; im Store liegt genau eine Zeile.
