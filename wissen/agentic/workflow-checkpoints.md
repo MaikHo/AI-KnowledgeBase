@@ -1,7 +1,7 @@
 ---
 title: "Agent Loop oder Workflow? Checkpoints in .NET"
 kind: guide
-updated: 2026-12-08
+updated: 2026-12-09
 tags: [agentic-ai, orchestration, dotnet, microsoft-agent-framework]
 ---
 
@@ -190,6 +190,14 @@ Ein Fencing Token ist eine fortlaufende Generation. Ein Ziel, das nur die höchs
 Ein Test, der nur den Endwert prüft, lässt in allen drei Fällen denselben Zustand durch. Die Probe wertet deshalb jeden Schreibstatus und den Zwischenwert aus. Zwei identische Ausführungen mit 3/3 Reihenfolgen; ohne den separaten Ziel-Fence scheitert der dritte Fall, obwohl sein Endwert unverändert korrekt aussieht. Ein zweites Objekt bleibt in allen Spuren unverändert. Kein verteiltes Timing, HTTP-Dienst, Stromausfall oder Duplikatverhalten geprüft.
 
 **Konsequenz:** Bei einem Ziel, das diese Semantik unterstützt, „Handover aktiv“ erst nach bestätigter Zielgeneration melden. Bei unklarer Bestätigung zunächst den Zustand des Ziels prüfen. Vor diesem Zeitpunkt kann die alte Generation dort noch wirken; die Aktivierung macht keinen bereits eingetretenen Effekt rückgängig. Ohne überprüfbare, atomare Schranke am Ziel darf der Host seine eigene Versionsprüfung nicht als Garantie für externe Schreibvorgänge ausgeben. Die [stabile Operations-ID aus Handbuch Kap. 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) beantwortet weiterhin eine andere Frage: ob derselbe fachliche Auftrag bei einer Wiederholung erneut wirkt.
+
+## Typidentität im Checkpoint ist kein Migrationsvertrag
+
+**Versionierter Quellbefund (09.12.2026):** In [Agent Framework .NET 1.9.0, `TypeId.IsMatch`](https://github.com/microsoft/agent-framework/blob/afa7834e2ec8a93b2224fe7ab184b97fbcaa8c9a/dotnet/src/Microsoft.Agents.AI.Workflows/Checkpointing/TypeId.cs#L72-L89) geht `Assembly.FullName` einschließlich Assembly-Version in den Vergleich ein. In [1.29.0 vom 08.12.2026](https://github.com/microsoft/agent-framework/releases/tag/dotnet-1.29.0) verwendet [`TypeId.IsMatch`](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI.Workflows/Checkpointing/TypeId.cs#L98-L124) stattdessen den einfachen Assemblynamen und den normalisierten Typnamen. Das grenzt den [historischen Fehlerbericht #6466](https://github.com/microsoft/agent-framework/issues/6466) ein: Er beschreibt nicht mehr die Vergleichsregel der geprüften neueren Fassung. Der Aufbau des Workflows wird [separat geprüft](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI.Workflows/Checkpointing/WorkflowInfo.cs#L46-L106), darunter Executor-Zuordnung, Kanten und Typen der Request-Ports.
+
+**Eigene Probe:** [Isoliertes C#-Labor](../../beispiele/checkpoint-typidentitaet/README.md), Linux x64, SDK 10.0.404, NuGet-Pakete 1.9.0 und 1.29.0. Vier Fälle je Version nach JSON-Rundlauf, alle acht erwartungsgemäß: Beide akzeptierten die unveränderte Kennung; nur 1.29.0 akzeptierte eine Kennung mit anderer Assembly-Version. Beide lehnten anderen Assemblynamen und anderen Typ ab. Die Metadatenvariation simuliert nur die Typidentität. Kein Upgrade eines echten laufenden Workflows, kein Modell, kein gemessener externer Effekt.
+
+**Entwurfsregel:** Autoritativen Aufgabenstatus, Freigaben und bestätigte externe Effekte außerhalb des SDK-Checkpoints versionieren. Eine gelockerte Typprüfung migriert weder Felder noch fachliche Bedeutung. Ergänzend zu [Handbuch Kap. 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) lautet der nächste Abnahmeschritt: Einen echten synthetischen Run im alten Build vor einer Freigabe stoppen, im Zielbuild den gespeicherten Zustand laden und Berechtigungsprüfung, Fortsetzung sowie Anzahl der Zielwirkungen unabhängig prüfen. Einen unlesbaren oder fachlich inkompatiblen Checkpoint nicht still verwerfen und den Auftrag nicht blind erneut ausführen.
 
 ## Quellenprobe: Der nächste Termin ist keine Quittung für diesen Lauf
 
