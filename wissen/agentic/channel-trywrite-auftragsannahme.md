@@ -1,0 +1,49 @@
+---
+title: "C# Channels: TryWrite bestätigt keine Auftragsannahme"
+kind: guide
+updated: 2026-12-09
+tags: [dotnet, channel, queue, backpressure, orchestration]
+description: "Eine C#-Übung zu bounded Channels, verworfenen Nachrichten und verlässlicher Auftragsannahme."
+---
+
+# C# Channels: TryWrite bestätigt keine Auftragsannahme
+
+Ein Channel mit zwei Plätzen ist voll. Du bietest Auftrag C an. `TryWrite(C)` liefert `true`, aber kein Leser bekommt C. Das passiert im Modus `DropWrite`: Der Channel verwirft den neu angebotenen Eintrag. Wenn deine API aus dem Rückgabewert „Auftrag angenommen“ macht, verspricht sie mehr, als der Channel zusichert.
+
+## Direkt ausprobieren
+
+Mit Git und .NET 10 SDK. Keine weiteren Pakete, kein Modellserver:
+
+```sh
+git clone https://github.com/MaikHo/AI-KnowledgeBase.git
+cd AI-KnowledgeBase
+dotnet run --file beispiele/channel-auftragsvertrag/ChannelContract.cs
+```
+
+Der [C#-Versuch](../../beispiele/channel-auftragsvertrag/ChannelContract.cs) befüllt einen Channel der Größe zwei mit A und B und bietet dann C an. Bis dahin liest niemand. Anschließend leert der Test den Channel und vergleicht Rückgabewert, gelesene Elemente und den Drop-Callback getrennt.
+
+| Voll-Modus | `TryWrite(C)` | Leser erhält | Drop-Callback erhält |
+| --- | --- | --- | --- |
+| `Wait` | `false` | A, B | nichts |
+| `DropNewest` | `true` | A, C | B |
+| `DropOldest` | `true` | B, C | A |
+| `DropWrite` | `true` | A, B | C |
+
+Zwei weitere Fälle zeigen: `WriteAsync` wartet im Modus `Wait` auf freien Platz. Ein neu erstellter Channel enthält keinen alten Weckhinweis; der Test stellt ihn aus einer getrennten **In-Memory-Liste** offener Aufträge wieder her.
+
+**Gegenprobe:** Ändere in einer Kopie der Datei die Erwartung für `DropWrite` von `(true, "A,B", "C")` auf `(false, "A,B", "C")`. Starte die Kopie statt des Originals. Der Test bricht ab, weil das beobachtete `true` eben nicht bedeutet, dass C beim Leser ankommt.
+
+**Erneut ausgeführt am 09.12.2026:** Linux x64, .NET SDK 10.0.404. Sechs Sollfälle bestanden, die Gegenprobe schlug am erwarteten Vergleich fehl. Der neu erzeugte Channel simuliert den Verlust eines flüchtigen Hinweises. Kein Absturz eines realen Prozesses, keine Datenbankpersistenz, keine Aussage zu Durchsatz oder Fairness.
+
+## Ein Annahmevertrag für echte Aufträge
+
+1. **Auftrag speichern:** Wenn er einen Neustart überstehen muss, schreibt die API zuerst den Auftrag mit eindeutiger ID in den autoritativen Speicher. Erst ein bestätigter Commit rechtfertigt „Auftrag angenommen“. Das heißt noch nicht „Worker gestartet“.
+2. **Worker wecken:** Der Channel kann danach die ID als Hinweis transportieren. Ein Drop ist ein nützliches Telemetriesignal, aber kein Update am fachlichen Auftrag.
+3. **Offene Arbeit wiederfinden:** Beim Start und über einen begrenzten Abgleich liest der Worker offene Aufträge aus dem führenden Speicher. So kann er auch den Fall behandeln, dass der Auftrag gespeichert wurde, der Prozess aber vor dem Weckhinweis ausfiel. Vor der Ausführung braucht er einen gültigen Claim.
+
+Das ist ein Entwurf, keine Messung der Produktionszuverlässigkeit. Der nächste überprüfbare Schritt ist die [Reservierung erst nach Commit](sqlite-claim-erst-nach-commit.md). Der [Crash nach der Zielwirkung](crash-nach-ziel-commit.md) ist eine weitere, getrennte Abnahme.
+
+## Quellen
+
+- Microsoft: [System.Threading.Channels und Verhalten bei vollem Channel](https://learn.microsoft.com/de-de/dotnet/core/extensions/channels#vollmodusverhalten), geprüft am 09.12.2026.
+- [Technisches Handbuch, Kapitel 7.6: Checkpoints](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) zum getrennten Auftragszustand.
