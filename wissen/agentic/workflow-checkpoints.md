@@ -202,6 +202,20 @@ Die einfachen Strings stehen für einen im Host gebundenen Payload-Digest. Der V
 
 Das ergänzt [Handbuch 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) und dessen [sequenzielles SQLite-Beispiel](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Beispiele/checkpoints.py) um eine PostgreSQL-spezifische Frage. Es ist kein Fehlerbefund am SQLite-Beispiel.
 
+## Quellenprobe: Ausführungsprotokoll vom Zeitplan trennen
+
+**Dokumentarisch geprüft am 09.12.2026, kein neuer Laufzeitversuch.** [OpenTelemetry 1.63.0](https://github.com/open-telemetry/opentelemetry-specification/blob/v1.63.0/specification/logs/data-model.md#field-timestamp) unterscheidet den Zeitpunkt am Ursprung (`Timestamp`) von der Beobachtung durch die Sammlung (`ObservedTimestamp`). Ist der Ursprung unbekannt, darf dessen Zeitfeld fehlen. Die Spezifikation liefert Log-Felder, aber weder fachliche Quittungen noch einen Auftragsspeicher. [Handbuch Kap. 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) grenzt konsistenten Wiederanlauf bereits vom Event-Log ab; im [SQLite-Beispiel](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Beispiele/checkpoints.py) gibt es bewusst keine externen Effekte.
+
+**Für einen eigenen Host:** Pro Ausführungsversuch etwa `run_id`, `trigger_kind` (Zeitplan/manuell), geplanten Zeitpunkt, tatsächlich beobachteten Start, Ende und Zeitpunkt der Protokollierung getrennt speichern. Ein direkter manueller Start wird separat protokolliert und verändert den nächsten automatischen Termin nicht automatisch. Eine bloße Startanforderung bekommt keinen erfundenen Zeitstempel im Feld „gestartet“. Bei Wiederholung bleibt die fachliche Auftrags-ID stabil, die Ausführungs-ID kann neu sein.
+
+| Zählt was? | Beleg / Abgrenzung |
+| --- | --- |
+| Geprüfte Quellen und geprüfte Projektionen | Je Quelle bzw. Ziel erst zählen, wenn die jeweils definierte Prüfung abgeschlossen ist. Beide Zahlen haben unterschiedliche Grundgesamtheiten. |
+| Erkannte, bereits vorhandene und neu übernommene Schlüssel | Erkannte Schlüssel innerhalb eines Laufs eindeutig machen. Vorhandene aktive **oder archivierte** Einträge sind kein Neuzugang. Neu übernommen erst nach dauerhaft bestätigtem Schreibvorgang mit passendem Schlüssel zählen. |
+| Klärung und Fehler | Ein nicht erreichbares System ist kein leeres Suchergebnis. Bei unbekannter Zielwirkung „ungeklärt“ führen und nachlesen; niemals als bestätigten Übergang zählen. Null setzt eine tatsächlich vorgenommene Prüfung voraus. |
+
+**Abnahmevorschlag, noch nicht ausgeführt:** Eine Test-Fixture liefert aus zwei erreichbaren Quellen drei geeignete Schlüssel. Zwei sind bereits bekannt, einer wird neu gespeichert. Eine dritte Quelle ist nicht erreichbar. Erwartet: zwei geprüfte Quellen, drei erkannte Schlüssel, zwei vorhandene, eine bestätigte Übernahme und ein Quellfehler. Ein separater Fehlerfall verliert die Antwort nach dem Speichern; bis zum bestätigten Readback bleibt der Ausgang ungeklärt, kein zweiter Schreibversuch auf Verdacht. Die tabellarische Ansicht ist nur eine Projektion. Ein Log oder ein Summenzähler darf weder eine fehlende Autorisierung ersetzen noch allein einen Wiederanlauf auslösen.
+
 ## Quellen
 
 - [Microsoft Agent Framework: Überblick](https://learn.microsoft.com/agent-framework/overview/)
