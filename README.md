@@ -18,6 +18,7 @@
 | Machine Learning mit C# | [Eigener ML.NET-Klassifikator mit Testdaten](wissen/dotnet/mlnet-klassifikation.md) · [Datensatzvorschau und Vollständigkeit](wissen/dotnet/datensatzvorschau-und-vollstaendigkeit.md) · [timm-Bildmodelle in .NET](wissen/dotnet/timm-onnx-bildvorverarbeitung.md) · [ONNX-Provider nachweisen](wissen/dotnet/onnx-runtime-execution-provider-nachweis.md) |
 | Lokale LLMs, Ollama, LM Studio, RAG und persistentes Agentengedächtnis | [Embeddings austauschbar machen](wissen/rag/lokale-embeddings.md), [.NET-PDF-Suche mit Seitenherkunft](wissen/rag/dotnet-pdf-inhaltssuche.md), [Prefill und KV-Budget](wissen/dotnet/lokale-inferenz-prefill-und-kv-cache.md), [OpenEuroLLM Prelude 9B](wissen/lokal/openeurollm-prelude-9b.md), [Plato’s Key und Modellgedächtnis](wissen/agentic/platos-key-modellaktivierungen.md) |
 | Modellartefakte für lokale Inferenz | [Hugging Face Hub: Revisionen, Prüfsummen und Offline-Übergabe](wissen/dotnet/modellartefakte-hugging-face-hub.md) |
+| Private Bot-Kanäle | [Discord-Werkbank mit C# und Ollama](wissen/dotnet/discord-werkbank-lokaler-ollama-bot.md) |
 | Lokale Bilderzeugung | [Diffusers: lokaler Bildworker neben laufender Textinferenz](wissen/dotnet/diffusers-lokaler-bildworker.md) |
 | Lokale Inferenz direkt in C# | [LLamaSharp: In-Process, Worker oder Modellserver?](wissen/dotnet/llamasharp-lokale-inferenz.md) |
 | Open WebUI und Ollama | [Release-Notiz und Update-Prüfplan](wissen/lokal/releases-2026-12-04.md) |
