@@ -51,3 +51,5 @@ Geprüft ist ein sequenzieller Relay mit lokalem synthetischem Empfänger. Kein 
 
 - [PostgreSQL 19: Transaktionen](https://www.postgresql.org/docs/19/tutorial-transactions.html), geprüft am 09.12.2026.
 - [AWS Prescriptive Guidance: Transactional Outbox Pattern](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html) zum Muster und zu wiederholten Zustellungen. Das Labor nutzt keine AWS-Dienste.
+
+Für die Benutzeroberfläche ist das Gegenstück die [persistente Inbox statt alleiniger SignalR-Zustellung](signalr-reconnect-ist-keine-inbox.md).
