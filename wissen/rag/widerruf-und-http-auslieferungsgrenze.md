@@ -30,3 +30,5 @@ Ein Nutzer verliert den Zugriff auf eine Quelle, während eine Antwort schon vor
 - **Nächster belastbarer Schritt:** Dieselben Markerfälle mit dem tatsächlich eingesetzten Proxy und einer gemeinsamen Freigabequelle für zwei Gateway-Instanzen wiederholen. Danach Messung von ANN-Recall und Unterfüllung unter selektiven ACLs als eigenes Thema behandeln, nicht mit Vertraulichkeit verrechnen.
 
 Grundlage: [Technisches Handbuch 8.4 zu Vektordatenbanken und Filtern](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/08_Memory_RAG_und_Domain_Knowledge/04_Vektordatenbanken.md) und [bisherige ACL-/Snapshot-Nachweise](lokale-embeddings.md#praxisprobe-ein-widerruf-darf-nicht-auf-den-reindex-warten). Suchfilter, frischer Datenbank-Sichtstand und tatsächliche HTTP-Ausgabe sind unterschiedliche Grenzen.
+
+[Mehrinstanz-Folgeprobe mit Loopback-Proxy](widerruf-mehrere-gateways-und-proxy.md) prüft lokalen Altstand und einen bereits außerhalb des Gateways gepufferten Body in Python und C#.
