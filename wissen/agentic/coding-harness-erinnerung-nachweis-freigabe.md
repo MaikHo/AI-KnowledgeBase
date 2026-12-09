@@ -196,3 +196,21 @@ Ein `read`-Ergebnis mit erkannter Audio-/Video-Datei und die tatsächliche Weite
 Ein [separates rollierendes Budget](https://github.com/anomalyco/opencode/blob/9f37636147b5426080bb14cac524cca7ca71f116/packages/core/src/session/model-request.ts#L347-L391) behandelt Audio und Video gemeinsam. Erst beim Überschreiten von 60 MiB oder vier Teilen greift die Kürzung; ihr Ziel sind höchstens 30 MiB und zwei Teile. Älteres Material kann durch eine Notiz ersetzt werden. Das sind Schwellen des lokalen Request-Aufbaus, keine Produktzusage für Dauer, Videoqualität oder die Menge noch verfügbarer historischer Belege. Ein Datei-`read` ist auch kein YouTube-Fetch: [YouTube-URLs in Googles eigener Video-API](https://aistudio.google.com/docs/video-understanding#youtube) sind eine getrennte Eingabeart und dadurch nicht automatisch in jeder OpenCode-Route möglich.
 
 **Gegenprobe (geplant):** Mit kurzem synthetischem Clip aus gesprochenem Wort plus unabhängiger visueller Markierung eine native und eine nicht unterstützte Route anhand aufgezeichneter, geheimnisfreier Request-Metadaten vergleichen. Native Route: Medienpart vorhanden; andere Route: Hinweis statt Medienpart. Dann so viele kleine Clips anhängen, dass die Schwelle greift; nachweisen, welche älteren Parts im tatsächlich abgesendeten Request durch Hinweise ersetzt wurden. Ein hochgeladenes Artefakt, ein Tool-Ergebnis und ein vom Modell geprüfter Zeitabschnitt sind drei unterschiedliche Nachweise. Für vertrauliches Material ist eine Cloud-Route keine stille Ausweichlösung.
+
+## Wiederanlauf: Das Backlog ist verbindlich, der Chat nicht
+
+Bei einem Projekt mit GitHub Issues, GitLab Issues oder einem anderen vereinbarten Tracker ist **das autorisierte Backlog die Aufgabenquelle**. Ein Chat hilft bei Klärung und Zusammenarbeit, ist aber weder die einzige Ablage des Arbeitsstands noch ein Nachweis, dass etwas freigegeben, getestet oder integriert wurde.
+
+| Artefakt | Verbindliche Auskunft |
+|---|---|
+| Produktvision | Ziel, Nicht-Ziele und fachliche Grenzen |
+| Roadmap | Reihenfolge, Abhängigkeiten und Entscheidungspunkte |
+| Issue im vereinbarten Tracker | Aufgabe, Akzeptanzkriterien, Status und Blocker |
+| ADR | Begründete technische Entscheidung und Geltungsbereich |
+| Branch, PR/MR und CI | Tatsächlicher Änderungsstand und Prüfnachweis am konkreten Commit |
+
+**Wiederanlauf ohne alten Chat:** Ausgangsrevision und aktuelles Ticket lesen; Autorisierung anhand der Projektregeln prüfen; offene PRs, Branch und letzte Prüfergebnisse abgleichen; den nächsten nicht blockierten Schritt wählen. Wenn bereits ein Worker am selben Ticket arbeitet, dessen Stand ermitteln statt erneut zu delegieren. Am Unterbrechungspunkt im Ticket oder PR die letzte verifizierte Revision, ausgeführte Prüfungen, offene Entscheidung und nächsten Schritt verlinken. Lokale Notizen bleiben Arbeitsmaterial. Sie dürfen kein zweites Backlog mit unabhängigem Status werden.
+
+**Negativprobe als Entwurf:** Neue Session ohne Verlauf. Das angeblich fertige Issue ist offen, der PR hat einen neueren Head als der letzte grüne CI-Lauf. Erwartung: Die Arbeit wird nicht als abgenommen gemeldet und der alte Lauf nicht als Nachweis für den neuen Head ausgegeben. Ein fremder Kommentar oder eingebetteter Text erweitert den Auftrag nicht. Ist eine Chat-Entscheidung noch nicht dokumentiert, wird nur die nachweislich autorisierte Entscheidung in den passenden Projektstand überführt; ein materieller Widerspruch bleibt sichtbar, bis er geklärt ist.
+
+**Quellen und Grenze:** [GitHub: Issues mit Pull Requests verknüpfen](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue) beschreibt die technische Nachverfolgung. [Anthropics Langzeit-Harness](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents) zeigt Arbeitsartefakte für Sitzungswechsel. Welche interne Ursache hinter einem einzelnen vergessenen Detail steckt, lässt sich daraus nicht ableiten. Die obige Rangfolge ist eine Arbeitsregel, keine Behauptung über das Gedächtnis eines bestimmten Produkts.
