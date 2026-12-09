@@ -25,6 +25,7 @@
 | Agent Skills | [Skills auswählen und sicher freigeben](wissen/skills/skill-auswahl-und-freigabe.md) · [Hugging Face](wissen/skills/hugging-face-skills.md) · [NVIDIA SkillSpector](wissen/skills/nvidia-skillspector.md) |
 | OpenCode, Qwen Code und Codex | [Offene Vergleichsfragen](BACKLOG.md#coding-agenten) |
 
+- [Hugging Face: Werkzeuglandkarte und Fachartikel](wissen/lokal/hugging-face-werkzeuglandkarte.md): Daten, Modellartefakte, lokale Inferenz, Agenten und CI; mit zwei Software-Fabrik-Fallstudien.
 - [Wochenberichte](wochenberichte/2026-W49.md): Einstieg mit Kalenderwoche 49.
 - [Handbuch-Quellenreview](wissen/agentic/handbuch-quellenreview.md): geprüfte Bezüge, Grenzen und vertiefende Experimente.
 - [Offene Fragen](BACKLOG.md): Was als Nächstes untersucht werden sollte.
