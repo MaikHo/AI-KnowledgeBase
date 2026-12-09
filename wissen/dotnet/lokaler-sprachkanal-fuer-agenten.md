@@ -36,3 +36,5 @@ Browser (Push-to-talk) -> lokaler STT-Dienst -> editierbarer Entwurf
 [Vertiefung: Speech-to-Speech, Abspielstand und Unterbrechung](speech-to-speech-unterbrechung-und-wiedergabe.md) vergleicht den Hugging-Face-Quellcode mit LiveKit und formuliert die Abnahme für den optionalen Echtzeitkanal.
 
 [Vertiefung: Open TTS Leaderboard und deutsche Sprachausgabe](open-tts-leaderboard-deutsche-sprachausgabe.md) ergänzt einen Auswahl- und Abnahmeplan für lokale Stimmen. WER, Hörprobe und Zeit bis zum tatsächlich abgespielten Audio bleiben getrennte Kriterien.
+
+[Brepper Dictate: Aufnahme, Entwurf und Wirkung](../lokal/brepper-dictate-lokales-diktat-und-aktionswahl.md) ergänzt einen realen Desktop-Quellpfad für Aktionswahl, Fensterkontext und explizite Freigabe.
