@@ -1,0 +1,37 @@
+---
+title: "Timeout ist kein Worker-Stopp: C# und asyncio im Vergleich"
+kind: guide
+updated: 2026-12-09
+tags: [dotnet, python, timeout, cancellation, agent-host]
+---
+
+# Timeout ist kein Worker-Stopp: C# und asyncio im Vergleich
+
+Ein Agent Host kann aufhören, auf eine Antwort zu warten, während der dazu gestartete Worker weiterläuft. Dann darf er weder den belegten Ausführungsslot als frei behandeln noch aus dem Timeout schließen, dass eine externe Aktion nicht stattgefunden hat.
+
+## Drei getrennte Signale
+
+| Fall | C# | Python asyncio | Beobachtung |
+| --- | --- | --- | --- |
+| Wartefrist läuft ab | `Task.WaitAsync(TimeSpan.Zero)` am noch laufenden Worker | abgelaufenes `asyncio.timeout_at` mit `asyncio.shield(worker)` | Wartender bekommt Timeout; Worker ist noch offen und erzielt nach Freigabe den synthetischen Effekt. |
+| Wartender bricht ab | separater CancellationToken für `WaitAsync` | separate wartende Task abbrechen, Worker mit `shield` schützen | Abbruch beim Wartenden, kein Abbruch beim Worker. |
+| Worker-Owner bricht kooperativ ab | Owner-Token wird innerhalb des Workers beobachtet | `worker.cancel()` und Ende abwarten | Worker hat seine Aufräumphase erreicht; im Prüffall kein Effekt. |
+
+**Wichtig:** Das ist kein Vergleich aller Timeout-APIs. [`Task.WaitAsync`](https://learn.microsoft.com/dotnet/api/system.threading.tasks.task.waitasync?view=net-10.0) liefert die Warteaufgabe; sein Token wird nicht automatisch in die laufende Arbeit injiziert. Python [`asyncio.wait_for`](https://docs.python.org/3.12/library/asyncio-task.html#asyncio.wait_for) unterscheidet sich ohne `shield`: Es beantragt beim Timeout die Cancellation des Awaitables und wartet auf die Cancellation. [`shield`](https://docs.python.org/3.12/library/asyncio-task.html#shielding-from-cancellation) schützt vor der Cancellation des wartenden Aufrufers, nicht vor einem direkten Abbruch des Workers. Auch der direkte Abbruch bleibt kooperativ.
+
+## Was tatsächlich ausgeführt wurde
+
+[Reproduzierbares Labor](../../beispiele/timeout-worker-lebenszyklus/README.md): Linux x64, .NET SDK 10.0.404 / Runtime 10.0.15 und Python 3.12.16; je **3/3 Prüfungen in jeweils drei Durchläufen**, alle sechs Konsolenausgaben bytegleich, C# Release-Build ohne Fehler oder Warnungen. Ereignisse und offene Gates setzen die Reihenfolge; die Timeout-Fälle nutzen eine sofort ablaufende Frist statt modellierter Netzlatenz. Der Marker ist ein Zähler im selben Prozess. Keine Messung realer IO, kein Prozess-Kill, keine GPU- oder Providerfreigabe nachgewiesen.
+
+## Entwurfsfolge für Agent Hosts
+
+1. **Warten, Ausführung und Wirkung getrennt erfassen.** Ein UI-Timeout kann zu einem weiter laufenden Versuch oder einem Abgleich führen. Er ist keine Abnahme und kein Beweis, dass eine Aktion nicht stattgefunden hat.
+2. **Slots am tatsächlichen Owner-Ende freigeben.** Bei einem Modellserver gegebenenfalls erst dessen bestätigtes Run-Ende oder den definierten Abbruchvertrag auswerten. Kein zweiter Versuch allein deshalb, weil die erste Wartefrist abgelaufen ist.
+3. **Späte Ergebnisse prüfen.** Ein alter Versuch darf einen neueren Workspace-Zustand nicht überschreiben. Für irreversible Fachwirkungen den Zielzustand oder einen belastbaren Idempotenzvertrag prüfen, nicht still erneut senden.
+
+Das ergänzt die [Publikationsgrenze bei verspäteten UI-Ergebnissen](dispatcher-abbruch-und-veraltete-ergebnisse.md) und die [Wiederanlaufprobe für externe Effekte](../agentic/workflow-checkpoints.md). Als Grundlagenvergleich: [Technisches Handbuch, Kapitel 7.6 Checkpoints](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md).
+
+## Quellen
+
+- Microsoft: [Task.WaitAsync](https://learn.microsoft.com/dotnet/api/system.threading.tasks.task.waitasync?view=net-10.0).
+- Python 3.12: [Timeouts](https://docs.python.org/3.12/library/asyncio-task.html#timeouts), [Shielding](https://docs.python.org/3.12/library/asyncio-task.html#shielding-from-cancellation) und [Task Cancellation](https://docs.python.org/3.12/library/asyncio-task.html#task-cancellation).
