@@ -14,11 +14,15 @@ Genau solche Fragen landen hier auf der Werkbank. Eine offene Wissensbasis für 
 
 Wir lassen zwei Gateways denselben Widerruf sehen. Eines fragt die Freigabe frisch ab und blockiert die nächste Ausgabe. Der Testproxy kann dem Client aber noch einen Inhalt zustellen, den er **vor** dem Widerruf übernommen hat. Das sind zwei verschiedene Grenzen, die eine Anwendung getrennt prüfen muss.
 
+![Ablauf im RAG-Labor: Der Proxy übernimmt Inhalt vor dem Widerruf. Danach wird ein neuer Ausgabeversuch blockiert; der bereits gepufferte Inhalt erreicht den Client.](.github/assets/rag-widerruf.svg)
+
 **Nachgebaut mit Python und C#** · je 6 Prüffälle, dreimal ausgeführt · echter HTTP-Verkehr auf Loopback, kontrollierter Testproxy
 
 [**Versuch und Ergebnisse lesen →**](wissen/rag/widerruf-mehrere-gateways-und-proxy.md) · [Code und Startbefehle](beispiele/rag-widerruf-zwei-gateways/README.md) · [Was bei PostgreSQL und nginx noch zu prüfen ist](wissen/rag/widerruf-postgresql-und-nginx.md)
 
 ## Drei Wege in die Werkbank
+
+![Entwurfsmuster: Das Modell schlägt ein Tool vor. Die Anwendung prüft Schema und Rechte. Sie führt es aus und prüft das Ergebnis oder stoppt und fragt bei Bedarf nach.](.github/assets/tool-freigabe.svg)
 
 ### 01 · Einen Agenten bauen, der sich steuern lässt
 

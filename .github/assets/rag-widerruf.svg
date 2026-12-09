@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="360" viewBox="0 0 720 360" role="img" aria-labelledby="rag-title rag-desc">
+  <title id="rag-title">RAG-Labor: zwei Ausgaben, ein Widerruf</title>
+  <desc id="rag-desc">Vor dem Widerruf übernimmt der Testproxy einen erlaubten Inhalt. Nach dem Widerruf blockiert die aktuelle Prüfung einen neuen Versuch, aber der bereits übernommene Inhalt erreicht im Labor noch den Client.</desc>
+  <rect x="1" y="1" width="718" height="358" rx="16" fill="#111e24" stroke="#3a555c" stroke-width="2"/>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0 0L6 3L0 6Z" fill="#779298"/>
+    </marker>
+  </defs>
+  <g font-family="DejaVu Sans Mono,monospace" font-size="18" font-weight="700" letter-spacing="2">
+    <text x="34" y="44" fill="#80dfd2">LABOR / RAG</text>
+    <text x="686" y="44" fill="#afc7c9" text-anchor="end">BEOBACHTETE EREIGNISSE</text>
+  </g>
+  <path d="M34 61H686" stroke="#3a555c"/>
+  <path d="M34 84H686V145H34Z" fill="#20343b"/>
+  <text x="53" y="123" fill="#f3f7f6" font-family="DejaVu Sans,sans-serif" font-size="26">Testproxy übernimmt erlaubten Inhalt.</text>
+  <path d="M360 146V166" fill="none" stroke="#779298" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <rect x="246" y="171" width="228" height="48" rx="8" fill="#ffc177"/>
+  <text x="360" y="202" fill="#17232a" font-family="DejaVu Sans Mono,monospace" font-size="23" font-weight="700" text-anchor="middle" letter-spacing="2">WIDERRUF</text>
+  <path d="M360 219V233H192V246" fill="none" stroke="#779298" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <path d="M360 233H528V246" fill="none" stroke="#779298" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <rect x="34" y="254" width="316" height="75" rx="9" fill="#172d31" stroke="#487571"/>
+  <rect x="370" y="254" width="316" height="75" rx="9" fill="#332a24" stroke="#82614a"/>
+  <g font-family="DejaVu Sans,sans-serif" text-anchor="middle">
+    <text x="192" y="283" fill="#f3f7f6" font-size="23">Neuer Ausgabeversuch</text>
+    <text x="192" y="312" fill="#80dfd2" font-size="23" font-weight="700">wird blockiert</text>
+    <text x="528" y="283" fill="#f3f7f6" font-size="23">Inhalt aus dem Puffer</text>
+    <text x="528" y="312" fill="#ffc177" font-size="23" font-weight="700">erreicht den Client</text>
+  </g>
+</svg>

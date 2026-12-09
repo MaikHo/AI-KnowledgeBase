@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="349" viewBox="0 0 720 349" role="img" aria-labelledby="agent-title agent-desc">
+  <title id="agent-title">Agenten-Workflow: Das Modell schlägt vor, die Anwendung entscheidet</title>
+  <desc id="agent-desc">Der Auftragskontext kommt als Eingabe. Das Modell schlägt ein Werkzeug vor. Die Anwendung prüft Auftrag, Schema und Rechte. Sie führt bei Freigabe den Aufruf aus und prüft das Ergebnis. Andernfalls stoppt sie oder fragt nach.</desc>
+  <rect x="1" y="1" width="718" height="347" rx="16" fill="#111e24" stroke="#3a555c" stroke-width="2"/>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0 0L6 3L0 6Z" fill="#779298"/>
+    </marker>
+  </defs>
+  <g font-family="DejaVu Sans Mono,monospace" font-size="18" font-weight="700" letter-spacing="2">
+    <text x="34" y="44" fill="#80dfd2">BAUPLAN / TOOL CALLING</text>
+    <text x="686" y="44" fill="#afc7c9" text-anchor="end">ENTWURFSMUSTER</text>
+  </g>
+  <path d="M34 61H686" stroke="#3a555c"/>
+  <path d="M34 82H326V181H34Z" fill="#20343b"/>
+  <path d="M394 82H686V181H394Z" fill="#20343b"/>
+  <path d="M327 132H382" fill="none" stroke="#779298" stroke-width="3" marker-end="url(#arrow)"/>
+  <path d="M540 182V205H362V223" fill="none" stroke="#779298" stroke-width="2.5"/>
+  <path d="M362 223H192V233" fill="none" stroke="#779298" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <path d="M362 223H528V233" fill="none" stroke="#779298" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <path d="M34 243H350V316H34Z" fill="#172d31" stroke="#487571"/>
+  <path d="M370 243H686V316H370Z" fill="#332a24" stroke="#82614a"/>
+  <g font-family="DejaVu Sans,sans-serif">
+    <text x="53" y="116" fill="#80dfd2" font-size="21" font-weight="700">01 · MODELL</text>
+    <text x="53" y="153" fill="#f3f7f6" font-size="25">Schlägt ein Tool vor</text>
+    <text x="413" y="116" fill="#80dfd2" font-size="21" font-weight="700">02 · ANWENDUNG</text>
+    <text x="413" y="153" fill="#f3f7f6" font-size="25">Prüft Tool und Rechte</text>
+    <text x="53" y="272" fill="#80dfd2" font-size="20" font-weight="700">ERLAUBT</text>
+    <text x="53" y="300" fill="#f3f7f6" font-size="22">Ausführen und prüfen</text>
+    <text x="389" y="272" fill="#ffc177" font-size="20" font-weight="700">NICHT FREIGEGEBEN</text>
+    <text x="389" y="300" fill="#f3f7f6" font-size="22">Stoppen oder nachfragen</text>
+  </g>
+</svg>
