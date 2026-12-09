@@ -27,6 +27,7 @@ Ein Einstieg nach **Aufgabe**, keine Empfehlung, alle Komponenten einzusetzen. D
 | [smolagents](https://github.com/huggingface/smolagents) | Tool Calling und modellgenerierte Codeausführung vergleichen; Run-Ende nicht mit bestätigtem Effekt gleichsetzen. | [Run- und Effektnachweis](../agentic/smolagents-run-und-effektnachweis.md) |
 | [Hugging Face MCP Server](https://github.com/huggingface/hf-mcp-server) | Identitätsabhängigen Tool-Katalog gegen tatsächliche Freigabe und Ergebnisse abgrenzen. | [Tool-Liste, Freigabe und Ergebnis](../mcp/hugging-face-mcp-server.md) |
 | [Hugging Face Skills](https://github.com/huggingface/skills) und [NVIDIA SkillSpector](https://github.com/NVIDIA/SkillSpector) | Skills als wiederverwendbare Arbeitsanleitungen prüfen. Ein Scanner ist ein Prüfschritt, keine Ausführungsfreigabe. | [Hugging Face Skills](../skills/hugging-face-skills.md) · [NVIDIA SkillSpector](../skills/nvidia-skillspector.md) |
+| [Transformers](https://github.com/huggingface/transformers) | Modellklasse, Tokenizer und Chat-Template als Referenz prüfen; Import in Ollama getrennt abnehmen. | [Transformers v5 und der lokale Modellvertrag](transformers-v5-lokaler-modellvertrag.md) |
 | [Transformers CI](https://github.com/huggingface/transformers-ci) | Einen Fix gegen die tatsächlich fehlschlagende Basis belegen und fehlende Testergebnisse erkennen. | [CI-Reproduktion und Fixnachweis](../agentic/ci-reproduktion-und-fixnachweis.md) |
 
 ## Dazu passend: zwei Software-Fabrik-Ansätze
