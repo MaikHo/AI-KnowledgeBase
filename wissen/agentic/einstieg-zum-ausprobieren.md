@@ -19,4 +19,6 @@ Du musst keinen Agenten bauen, um die AI-KnowledgeBase zu nutzen. Such dir eine 
 
 Formuliere zuerst, was du wirklich belegen willst. „Die Seite wurde gefunden“, „der richtige Aufruf wurde beobachtet“ und „die Anfrage wurde beantwortet“ sind jeweils verschiedene Prüfkriterien. Schreib dann einen Fall auf, der bestehen soll, und einen, den die Prüfung zurückweisen muss. Der zweite Fall zeigt dir, ob du dem ersten Ergebnis trauen kannst.
 
+**Wenn du danach tiefer einsteigen willst:** [Prüfe, ob ein Worker nach einem Timeout weiterläuft](../dotnet/timeout-ist-kein-worker-stopp.md#direkt-ausprobieren-ist-der-worker-wirklich-fertig). Dasselbe Labor gibt es in Python und C#.
+
 Die verlinkten Artikel trennen ausgeführte Versuche, Herstellerdokumentation und offene Fragen. Dort stehen auch die jeweiligen Versionen und technischen Grenzen. Wenn eine Anleitung bei dir anders läuft, hilft ein [GitHub-Issue](https://github.com/MaikHo/AI-KnowledgeBase/issues) mit Betriebssystem, Versionen, Schritt und Ergebnis. Bitte keine Schlüssel oder vertraulichen Dokumente anhängen.
