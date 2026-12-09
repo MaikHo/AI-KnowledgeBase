@@ -38,6 +38,29 @@ Die native Ollama-API liefert [NDJSON](https://docs.ollama.com/api/streaming). I
 
 **Einordnung für den Orchestrator:** Kurze interaktive und lange Hintergrundaufgaben separat budgetieren; Tokenarbeit, nicht nur Anzahl Requests, begrenzen. Ein wartender Auftrag braucht nicht automatisch einen Inferenzslot. Vor einer Hochstufung die vereinbarte TTFT und Annahmerate je Klasse gemeinsam prüfen. Die [SQLite-Queue-Probe](../agentic/workflow-checkpoints.md#praxisprobe-ein-admission-limit-tauscht-wartezeit-gegen-ablehnungen) zeigt diesen Zielkonflikt für eine synthetische Anwendungsqueue, nicht für einen Modellserver. [Handbuch Kap. 2.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/05_Ollama_und_LM_Studio.md) verortet Modellladen, Queueing und Zeit bis zum ersten Token; diese Notiz ergänzt das getrennte Lastorakel.
 
+## Ollama: Cache-Treffer verändern den Prefill-Nenner
+
+**Quellstand:** Ollama [v0.40.21](https://github.com/ollama/ollama/releases/tag/v0.40.21), geprüft am 09.12.2026. Auf dem geprüften lokalen Runner-Pfad gilt: `prompt_eval_count` enthält bei vorhandenem `cache_n` neue **und** wiederverwendete Prompt-Tokens. Das native `prompt_eval_cached_count` ist optional. Der [Runner bildet die Summe](https://github.com/ollama/ollama/blob/v0.40.21/llm/llama_server.go#L1688-L1701), der [Chat-Handler reicht die Zähler durch](https://github.com/ollama/ollama/blob/v0.40.21/server/routes.go#L3425-L3444), und die [Ollama-CLI rechnet die Prefill-Rate mit der Differenz](https://github.com/ollama/ollama/blob/v0.40.21/api/types.go#L1214-L1229). Die [OpenAI-kompatible Chat-Usage](https://github.com/ollama/ollama/blob/v0.40.21/openai/openai.go#L272-L283) kann Cached Tokens getrennt führen; daraus folgt keine Verfügbarkeit der nativen Dauerfelder auf derselben Route. Die [native Chat-Doku](https://docs.ollama.com/api/chat) beschreibt die Prefill-Dauer ausdrücklich für nicht wiederverwendete Tokens.
+
+Für vergleichbare Messreihen:
+
+- Den vollständigen Abschlussframe der [NDJSON-Antwort](https://docs.ollama.com/api/streaming) auswerten. Vorher gemessene Text-TTFT separat speichern; ein Fehlerframe nach HTTP 200 zählt nicht als Erfolg. Bei fehlendem Cache-Zähler den Cache-Anteil **unbekannt** lassen, statt den Lauf automatisch als kalt einzustufen. Ein explizites nulltrefferiges Präfix sagt nichts über die Modellresidenz aus.
+- Bei vollständigen plausiblen Zählern: neu berechnete Tokens = Gesamtzahl − Cache-Tokens; Prefill-Rate = neu berechnete Tokens / Prefill-Sekunden. Bei 0 neuen Tokens zeigt der Rechenwert 0 keine Prefill-Geschwindigkeit an. Getrennt kennzeichnen; nicht in den Vergleich von tatsächlicher Prefill-Arbeit einbeziehen.
+- Für einen A/B-Test mit gepinntem Modell und identischem Ausgabe-Limit explizit dokumentieren: Serverpfad, Präfixgleichheit, Modellladezeit, neue und gecachte Tokens, Text-TTFT, Abschlussquote. Keine Schwelle aus einem fremden Benchmark ableiten.
+
+**Synthetische Rechenkontrolle**, ausgeführt in JavaScript, 6/6 Sollwerte. Kein Modellserver beteiligt:
+
+| Gesamt | Cache | Dauer in ns | Rate neuer Tokens/s |
+| ---: | ---: | ---: | ---: |
+| 832 | 640 | 240.000.000 | 800 |
+| 832 | 0 | 250.000.000 | 3.328 |
+| 832 | fehlt | 240.000.000 | nicht ausweisen |
+| 64 | 128 | 240.000.000 | ungültige Zähler |
+| 832 | 640 | 0 | nicht ausweisen |
+| 832 | 832 | 240.000.000 | 0; keine neue Prefill-Arbeit |
+
+Rechenregel für valide Daten: `(total - cached) * 1e9 / durationNs`. So werden in der ersten Zeile 192 statt 832 Tokens als neu bewertet; die naive Gesamtrate von rund 3.467 Tokens/s hätte die Prefill-Arbeit mit dem Präfix vermischt. **Offen:** Profil- und Backend-spezifische Verfügbarkeit und reale Latenz bei gleicher Hardware, einmal wiederverwendet, einmal mit kontrolliert anderem Präfix. Das [Handbuch Kap. 2.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/05_Ollama_und_LM_Studio.md) fordert bereits separate Protokoll- und Lasttests; hier wird das Messorakel für einen konkreten Pfad ergänzt.
+
 ## HyperQwen: 1.000 Tokens/s sind kein Einzelchat
 
 **Quellencheck vom 08.12.2026, kein eigener GPU-Lauf.** Die Größenordnung steht in den Primärquellen von HyperQwen für eine einzelne RTX 3090 (24 GB, Referenz mit 250 W), mit einem quantisierten Qwen3.8-27B und projektangepasstem vLLM. Die Werte stammen aus verschiedenen Profilen bzw. Messungen; sie dürfen nicht als dieselbe Konfiguration gelesen werden.
