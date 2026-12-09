@@ -127,22 +127,7 @@ Quellen: [SQLite WAL: Schreibkonkurrenz](https://sqlite.org/wal.html#concurrency
 
 ## Praxisprobe: Ein erfolgreicher Channel-Write bestätigt keinen Auftrag
 
-[System.Threading.Channels](https://learn.microsoft.com/de-de/dotnet/core/extensions/channels) bietet begrenzten In-Memory-Puffer und verschiedene Voll-Modi. Das ist Backpressure, aber kein persistenter Auftragszustand. Insbesondere darf ein `true` aus `TryWrite` nicht automatisch als Annahme der fachlichen Arbeit an den Client gehen.
-
-**Ausgeführt:** [Kleines .NET-10-Beispiel](../../beispiele/channel-auftragsvertrag/ChannelContract.cs) auf Linux x64 mit SDK 10.0.404, ohne Zusatzpakete. `dotnet run --file beispiele/channel-auftragsvertrag/ChannelContract.cs` aus dem Repository. Kapazität zwei, A und B liegen bereits in der Queue, C wird per `TryWrite` angeboten. Kein paralleler Leser; danach den Channel vollständig leeren und den tatsächlichen Drop-Callback getrennt beobachten.
-
-| Voll-Modus | `TryWrite(C)` | Geliefert | Drop-Callback |
-| --- | --- | --- | --- |
-| `Wait` | `false` | A, B | keiner |
-| `DropNewest` | `true` | A, C | B |
-| `DropOldest` | `true` | B, C | A |
-| `DropWrite` | `true` | A, B | **C** |
-
-Zwei vollständige Läufe lieferten identische Ausgabe, jeweils **6/6 Sollfälle**. Die beiden weiteren Fälle: `WriteAsync` im Wait-Modus blieb offen, bis der Leser Platz machte; eine neu erzeugte Queue hatte den alten Weckhinweis nicht und wurde aus einer getrennten synthetischen Liste offener Aufträge neu befüllt. Das simuliert einen flüchtigen Neustart mit **In-Memory-Fixture**, keinen Prozesscrash oder betrieblichen Wiederanlauf. Negativkontrolle: Mit der falschen Annahme `DropWrite → false` brach der Test am beobachteten `true` ab.
-
-**Entwurfsfolge:** Wenn Arbeit nach einer Annahme weiterbestehen muss, zuerst den autoritativen Auftrag mit stabiler ID erfassen; dann kann ein bounded Channel optional den Worker wecken. Wenn der Channel einen Weckhinweis verwirft, muss der gespeicherte Auftrag trotzdem auffindbar bleiben. Der Worker findet offene Aufgaben beim Start sowie per begrenztem Abgleich wieder und prüft vor der Ausführung Claim, gültigen Stand und Zielquittung. Ist die Aufnahme selbst begrenzt, ausdrücklich `nicht angenommen` oder einen bereits persistierten Wartezustand melden; den Drop-Callback für Telemetrie verwenden, nicht als einziges Log. Keine Annahme über Fairness, realen Durchsatz oder Exactly-once: dafür getrennte Orakel und tatsächliche Persistenz-/Prozessproben.
-
-[Handbuch Kap. 7.6: Checkpoints und idempotente Wiederaufnahme](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) behandelt die getrennte Auftragsakte und das Crashfenster am Ziel. Die Channel-Probe ergänzt die Grenze davor: Eine erfolgreiche lokale Signalisierung ist keine dauerhafte Auftragsannahme.
+Ein voller In-Memory-Channel kann `TryWrite(C) == true` melden und C im Modus `DropWrite` dennoch verwerfen. Die [eigenständige C#-Übung mit Startbefehl und Gegenprobe](channel-trywrite-auftragsannahme.md) misst Rückgabewert, gelesene Elemente und Drops getrennt. Für einen dauerhaften Auftrag kommt der bestätigte Commit vor dem Weckhinweis.
 
 ## Modellprobe: Aufgabenpriorität ist keine Ausführungsgarantie
 
