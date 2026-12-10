@@ -28,3 +28,19 @@ Die Zeit- und Bytebudgets sind Testparameter, keine Produktionsvorgabe; das Body
 Vier zusätzliche Fälle verwenden eine synthetische Uhr, die pro beobachtetem Frame um einen Tick weiterläuft. Thinking bei 1, leerer Text bei 2 und nichtleerer Text bei 3 müssen unterscheidbar bleiben. Tool-only hat keinen Textzeitpunkt. Ein Streamfehler nach Text belässt den vorläufigen Textzeitpunkt, liefert aber keinen erfolgreichen Abschluss und keine Usage. Ein für diese Probe nicht akzeptiertes `length`-Ende liefert ebenfalls keine Usage. In einem Produktionsclient wäre die Uhr monoton ab Request-Beginn zu messen und der Ausgang unabhängig von den Zeitmarken zu erfassen.
 
 Rote Kontrolle: Im `Text`-Zweig von `FrameMeter.Observe` vorübergehend `HasText(message, "content")` durch `HasText(message, "thinking")` ersetzen. Die Probe meldet fälschlich Text bei Tick 1 statt 3 und endet mit Exitcode 1. Diese vier Tests messen Parser- und Metrik-Semantik; sie erzeugen keine reale TTFT oder Lastmessung. [Einordnung](../../wissen/dotnet/lokale-inferenz-prefill-und-kv-cache.md#net-praxisprobe-thinking-ist-kein-erstes-sichtbares-token).
+
+## HTTP-Stream-Deadlines: Header, Lesepause und Gesamtbudget
+
+**Praxisprobe, 10.12.2026:** Auf Linux x64 mit .NET SDK 10.0.404, Python 3.12.16 und HTTPX 0.28.1 lief derselbe synthetische HTTP-Server zweimal mit **12/12** erwarteten Fällen. Der Server lauscht nur auf Loopback. Er gibt einfache Textzeilen aus, keine echten Ollama-Nachrichten. Kein Modellserver, kein GPU- oder Lasttest.
+
+| Antwort der Fixture | .NET nur Header-Timeout | .NET mit Gesamtbudget | Python nur HTTPX-Timeout | Python mit Gesamtbudget |
+| --- | --- | --- | --- | --- |
+| Text und Abschluss sofort | Vollständig | Vollständig | Vollständig | Vollständig |
+| Header sofort, danach 850 ms still | Vollständig | Gesamtbudget abgelaufen | Lese-Timeout | Lese-Timeout |
+| 100-ms-Häppchen über insgesamt 800 ms | Vollständig | Gesamtbudget abgelaufen | Vollständig | Gesamtbudget abgelaufen |
+
+Die Fixture verwendet 300 ms für die Client-Vorgabe und 550 ms für das Gesamtbudget. Die Werte erzeugen unterscheidbare synthetische Fälle und sind **keine Empfehlung** für reale Modelllaufzeiten. [Microsoft dokumentiert](https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httpcompletionoption?view=net-10.0#remarks), dass `HttpClient.Timeout` mit `ResponseHeadersRead` nicht die anschließende Body-Lesephase abdeckt. Der C#-Code reicht das eigene Token bis in `ReadLineAsync` durch. Der [HTTPX Read Timeout](https://www.python-httpx.org/advanced/timeouts/#fine-tuning-the-configuration) misst die Wartezeit bis zum nächsten Stück, nicht die Dauer des gesamten Streams. `asyncio.timeout` umschließt deshalb den ganzen Request einschließlich Body.
+
+**Für Agenten:** Headerfrist, zulässige Zeit ohne Daten und Gesamtdauer getrennt benennen. Kleine Datenstücke können einen Lese-Timeout immer wieder vermeiden, obwohl noch keine vollständige Tool-Nachricht angekommen ist. Ohne validierten Abschluss keinen Erfolg melden und partielle Argumente nicht ausführen. Ein Client-Abbruch beweist nicht, wann der Modellserver seine Arbeit beendet. Das ergänzt die [Adapter- und Abbruchregeln des Handbuchs, Kap. 2.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/06_Provider_und_APIs.md#eine-stabile-interne-schnittstelle).
+
+**Nachstellen:** Im Ordner [`http-deadlines/`](http-deadlines/) mit .NET 10 und Python ≥ 3.11 in einer isolierten Umgebung HTTPX 0.28.1 bereitstellen, dann `dotnet build -c Release` und `python3 probe.py` ausführen. Auf stark ausgelasteten Rechnern können zeitbasierte Fixture-Tests abweichen; ein solches Resultat protokollieren, nicht automatisch als Erfolg behandeln.
