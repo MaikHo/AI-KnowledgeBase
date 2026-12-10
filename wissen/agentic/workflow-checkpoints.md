@@ -216,6 +216,10 @@ Das ergänzt [Handbuch 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Tec
 
 **Abnahmevorschlag, noch nicht ausgeführt:** Eine Test-Fixture liefert aus zwei erreichbaren Quellen drei geeignete Schlüssel. Zwei sind bereits bekannt, einer wird neu gespeichert. Eine dritte Quelle ist nicht erreichbar. Erwartet: zwei geprüfte Quellen, drei erkannte Schlüssel, zwei vorhandene, eine bestätigte Übernahme und ein Quellfehler. Ein separater Fehlerfall verliert die Antwort nach dem Speichern; bis zum bestätigten Readback bleibt der Ausgang ungeklärt, kein zweiter Schreibversuch auf Verdacht. Die tabellarische Ansicht ist nur eine Projektion. Ein Log oder ein Summenzähler darf weder eine fehlende Autorisierung ersetzen noch allein einen Wiederanlauf auslösen.
 
+## Vertiefung
+
+[Planner und Writer mit Microsoft Agent Framework](design-patterns-maf-planner-writer.md) zeigt den Gegenfall: ein getypter In-Process-Workflow mit eindeutigem Abschluss, aber ohne persistenten Task oder Freigabe.
+
 ## Quellen
 
 - [Microsoft Agent Framework: Überblick](https://learn.microsoft.com/agent-framework/overview/)
