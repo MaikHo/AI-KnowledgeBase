@@ -1,7 +1,7 @@
 ---
 title: "Agent Skills auswählen und sicher freigeben"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-10
 tags: [agent-skills, agentic, governance]
 description: "Skills, Laufzeitrechte und reproduzierbare Freigaben für eigene Agenten voneinander trennen."
 ---
@@ -21,6 +21,18 @@ Die [Agent-Skills-Spezifikation](https://agentskills.io/specification) verlangt 
 3. **Zulassung:** Nur den benötigten Skill projektspezifisch übernehmen; aktive Skripte, ungeprüfte Paket-/Plugin-Installation, fremde Netzwerkziele und Schreibwirkungen nicht mitfreigeben. Versionswechsel erneut prüfen.
 4. **Host-Gate:** Eine Policy muss unerlaubte Tools, ungeeignete Projektpfade und externe Wirkungen unabhängig vom Skill blockieren. Geheimnisse gehören weder in Beschreibungen noch in den Modellkontext.
 5. **Nachweis:** Entscheidung und konkrete Vorteile am gleichen kleinen synthetischen Auftrag mit und ohne Skill prüfen. Als Negativtest einen verbotenen Toolaufruf unabhängig von der Skill-Anleitung ablehnen; ein geladener Skill oder ein plausibler Antworttext ist keine Abnahme.
+
+## Beispiel: Monatsbericht ohne eigenen Berichtsagenten
+
+Der Skill-Ordner beschreibt Vorlage, Quellen und Prüfkriterien. Das ist wiederverwendbares Arbeitswissen, kein zusätzlicher Agent. Im [Anthropic-Praxisbericht vom 07.12.2026](https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents#checkpoint-is-this-use-case-agent-shaped) wird zuerst gefragt, ob der einzelne Schritt mit Programmcode oder einem einzelnen Modellaufruf auskommt. Daraus folgt für einen einfachen Bericht diese Aufteilung:
+
+| Schritt | Ausführung | Woran man das Ergebnis prüft |
+| --- | --- | --- |
+| Summen und Vergleichswerte | Eine normale C#- oder Python-Funktion liest eine feste Eingabe, validiert sie und berechnet die Zahlen. Kein Modellaufruf. | Ein Testdatensatz mit Sollwerten; eine fehlende Zahl darf nicht als Null gelten. |
+| Textentwurf | Der vorhandene Agent lädt die Vorlage und formuliert bei Bedarf aus den fertigen Werten. | Zahlen und Herkunft mit dem strukturierten Eingabeobjekt abgleichen. Keine erfundenen Erklärungen für fehlende Daten. |
+| Termin und Ablage | Der Host startet den Auftrag und kontrolliert Ziel, Schreibrechte und gegebenenfalls Freigabe. | Ohne Freigabe bleibt das Ergebnis ein Entwurf. Nach unklarem Schreibausgang erst das Ziel prüfen, nicht erneut schreiben. |
+
+Die Tabelle ist ein **Prüfplan**, kein ausgeführter Modelltest. Schon der Ausgangsvergleich ohne Modell zeigt, ob überhaupt eine fachliche Entscheidung übrig bleibt. Ein Monatsrhythmus allein ist kein Grund für einen zusätzlichen Agenten. Das [Handbuch zur Trennung von Modell, Registry und Tool-Vertrag](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/README.md#L3-L9) erklärt, warum Autorisierung nicht in der Skill-Datei liegt.
 
 ## Quellenbeispiele
 
