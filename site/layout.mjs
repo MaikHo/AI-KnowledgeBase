@@ -24,13 +24,13 @@ export function renderPage(d) {
   const topicLinks = nav.map((item) => {
     const active = currentPath === item.url;
     const containsActive = item.articles?.some((article) => currentPath === article.url);
-    const articles = containsActive
-      ? `<ul class="topic-articles">${item.articles.map((article) =>
-        `<li>${navLink(article.url, article.title, article.url === currentPath)}</li>`).join('')}</ul>`
-      : '';
-    return `<li class="topic-item">${navLink(item.url, item.title, active)}${articles}</li>`;
+    const articles = (item.articles ?? []).map((article) =>
+      `<li>${navLink(article.url, article.title, article.url === currentPath)}</li>`).join('');
+    return `<li class="topic-item"><details class="topic-group"${active || containsActive ? ' open' : ''}>
+      <summary>${escape(item.title)}</summary>
+      <ul class="topic-articles"><li>${navLink(item.url, `Übersicht: ${item.title}`, active)}</li>${articles}</ul>
+    </details></li>`;
   }).join('');
-  const mobileLinks = nav.map((item) => `<li>${navLink(item.url, item.title, currentPath === item.url)}</li>`).join('');
   const date = dateLabel(updated);
   const relatedCategory = nav.find((item) => item.title === category);
   const breadcrumb = kind === 'article' && relatedCategory ? `<nav class="crumbs" aria-label="Pfad" data-pagefind-ignore>
@@ -97,7 +97,7 @@ export function renderPage(d) {
       <ul>${topicLinks}</ul>
     </nav>
     <div class="mobile-topic-nav" data-pagefind-ignore>
-      <details><summary>Wissensbereiche anzeigen</summary><nav aria-label="Themen"><ul>${mobileLinks}</ul></nav></details>
+      <details><summary>Wissensbereiche anzeigen</summary><nav aria-label="Themen"><ul>${topicLinks}</ul></nav></details>
     </div>
     <main id="main-content" tabindex="-1" class="reading-layout${toc.length ? ' has-outline' : ''}${kind === 'home' ? ' home-layout' : ''}">
       <div class="reading-head">
