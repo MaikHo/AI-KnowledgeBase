@@ -1,7 +1,7 @@
 ---
 title: "Agent Loop oder Workflow? Checkpoints in .NET"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-10
 tags: [agentic-ai, orchestration, dotnet, microsoft-agent-framework]
 ---
 
@@ -215,6 +215,14 @@ Das ergänzt [Handbuch 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Tec
 | Klärung und Fehler | Ein nicht erreichbares System ist kein leeres Suchergebnis. Bei unbekannter Zielwirkung „ungeklärt“ führen und nachlesen; niemals als bestätigten Übergang zählen. Null setzt eine tatsächlich vorgenommene Prüfung voraus. |
 
 **Abnahmevorschlag, noch nicht ausgeführt:** Eine Test-Fixture liefert aus zwei erreichbaren Quellen drei geeignete Schlüssel. Zwei sind bereits bekannt, einer wird neu gespeichert. Eine dritte Quelle ist nicht erreichbar. Erwartet: zwei geprüfte Quellen, drei erkannte Schlüssel, zwei vorhandene, eine bestätigte Übernahme und ein Quellfehler. Ein separater Fehlerfall verliert die Antwort nach dem Speichern; bis zum bestätigten Readback bleibt der Ausgang ungeklärt, kein zweiter Schreibversuch auf Verdacht. Die tabellarische Ansicht ist nur eine Projektion. Ein Log oder ein Summenzähler darf weder eine fehlende Autorisierung ersetzen noch allein einen Wiederanlauf auslösen.
+
+## Quellenprüfung: UI-Verlauf und pausierte Ausführung sind zwei Speicher
+
+**Stand 10.12.2026; dokumentierter Python-Integrationspfad, kein eigener Laufzeittest.** Microsoft unterscheidet beim AG-UI-Adapter zwei Zustände: Der Thread-Snapshot hält den von der Oberfläche benötigten Gesprächs- und Anzeigezustand. Der Workflow-Checkpoint hält den Ausführungszustand der Executor und die wartenden Anforderungen. Ein aus der Historie wieder angezeigter Dialog reicht daher nicht aus, um auf eine frühere Freigabeanforderung zu antworten. [Microsoft Learn: AG-UI und Workflows](https://learn.microsoft.com/en-us/agent-framework/integrations/by-component/ui/ag-ui/workflows#persist-and-resume-workflow-checkpoints).
+
+Bei einer dokumentierten Unterbrechung kann der Client die vom Adapter gelieferte Checkpoint-ID zusammen mit der Antwort auf die wartende Anforderung zurückgeben. Der Adapter stellt den Zustand vor Zustellung der Antwort wieder her und prüft bei neuen Checkpoints die Zuordnung zu Snapshot-Scope und Thread. Das ersetzt keine Endpunkt-Autorisierung, keine fachliche Freigabeprüfung und keinen Nachweis einer bereits erfolgten Zielwirkung. Der Beispiel-Store im Speicher überlebt keinen Prozessneustart. Die entsprechende Implementierung für .NET ist damit nicht belegt. [Unterbrechung und Checkpoint-Bindung](https://learn.microsoft.com/en-us/agent-framework/integrations/by-component/ui/ag-ui/workflows#persist-and-resume-workflow-checkpoints) · [Wartende Anforderungen beim Wiederanlauf](https://learn.microsoft.com/en-us/agent-framework/workflows/human-in-the-loop).
+
+**Abnahmevorschlag:** Mit einer harmlosen Testaufgabe vor einem Freigabepunkt stoppen. Nach Prozessneustart getrennt prüfen: (1) Die Oberfläche zeigt den alten Thread. (2) Die richtige, noch offene Anforderung ist erneut adressierbar; ein anderer Scope wird abgewiesen. (3) Der Host prüft die Freigabe neu und verarbeitet die fachliche Wirkung höchstens einmal. Dieselbe Oberfläche muss „Verlauf verfügbar, Fortsetzung nicht möglich“ anzeigen können, falls nur der UI-Zustand geladen wurde. Das ergänzt die Wiederanlaufgrenze aus [Handbuch 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md), statt eine neue Quelle der Aufgabenwahrheit einzuführen.
 
 ## Vertiefung
 
