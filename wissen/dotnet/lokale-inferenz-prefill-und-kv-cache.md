@@ -116,6 +116,8 @@ Die [Open-WebUI-Anbindung](https://docs.openwebui.com/features/chat-conversation
 
 **Abnahmematrix für einen späteren lokalen Versuch:** Ohne Token, mit nicht gültigem Token und mit vorgesehenem Testtoken dieselbe harmlose Anfrage gegen ausdrücklich eingerichtete Testprofile senden. Bei einem Profil mit Tokenpflicht müssen die ersten beiden Aufrufe abgelehnt werden; beim lokalen Ollama-Profil sind sie kein Nachweis eines aktiven Schutzes. Am Empfänger die tatsächlich benutzte Route und die Zahl der Anfragen prüfen, ohne Schlüssel oder Request-Inhalte zu protokollieren. Kein Provider installiert oder ausgeführt; das ist ein Testentwurf aus den Quellen, kein eigener Sicherheitsnachweis.
 
+Für eine getrennte Vertiefung zum **Gewichtscache** siehe [MoE-Experten von SSD laden](../lokal/moe-experten-von-ssd.md). Expertencache und KV-Cache beanspruchen Speicher für verschiedene Dinge.
+
 ## Accelerate: Modellplatzierung ist kein Serving
 
 Der vollständige Quellenreview steht unter [Accelerate: Modellplatzierung ist kein Serving](accelerate-geraeteplatzierung.md).
