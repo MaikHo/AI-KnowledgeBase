@@ -7,6 +7,8 @@ tags: [skills, codex, qwen-code, opencode, dotnet]
 
 # Kuratierte Skill-Sammlungen für lokale Coding-Agenten
 
+**Weiterlesen:** [Agent Skills mit NuGet ausliefern](nuget-paket-skills.md): Paketversion, geprüfte Übernahme und Erkennung in OpenCode getrennt betrachten.
+
 Stand: **09.12.2026**. Auswahl nach einem konkreten Arbeitsschritt, nicht nach Sternen, Downloads oder Zahl der Skills. Geprüft wurden öffentliche Kataloge und ausgewählte `SKILL.md` samt Lizenzhinweisen. **Kein Skill installiert oder ausgeführt**, keine Kompatibilität in einem bestimmten Client oder mit einem bestimmten Modell gemessen.
 
 ## Offiziell ist nicht gleich portabel oder lokal
