@@ -1,7 +1,7 @@
 ---
 title: "Coding-Harness: Erinnerung, Nachweis und Freigabe trennen"
 kind: guide
-updated: 2026-12-08
+updated: 2026-12-10
 tags: [agentic, coding-agenten, opencode, evaluation, architektur]
 ---
 
@@ -250,3 +250,13 @@ Der vollständige Quellenreview steht unter [smolagents: Ergebnistext, Run-Zusta
 - [OpenCode Browse: Browserprofil als Freigabegrenze](../mcp/opencode-browse-browserprofil.md)
 - [OpenTunnel: öffentlicher Transport ist keine Zugriffsfreigabe](../lokal/opentunnel-tls-keine-freigabe.md)
 - [Hex: lokale Spracheingabe und getrennte Ausgabeschritte](../lokal/hex-diktat-output-und-datengrenzen.md)
+
+## Was das Harness Leaderboard tatsächlich vergleicht
+
+Das [Harness Leaderboard von Joel Niklaus](https://huggingface.co/spaces/harness-hub/harness-leaderboard/blob/main/README.md#method-in-short) fragt, mit welchem Coding-Harness ein bestimmtes Modell definierte Aufgaben löst. Pro Vergleich fixiert der Betreiber Modellgewichte, Harness-Version, Reasoning-Einstellung und Aufgabenbedingungen. Welche Prompts, Tools, Kontextkompression und Wiederholungen ein Harness verwendet, bleibt Teil des Vergleichs. Der Betreiber nutzt auch als gleichwertig geprüfte Provider; identische Gewichte bedeuten hier nicht zwingend denselben Server.
+
+- **Erfolg und Streuung:** Terminal-Bench 2.1 und DeepSWE 1.1, drei Versuche je Aufgabe. Bei der Rangbildung zählt das gepaarte 95-%-Bootstrap-Intervall der Ergebnisdifferenz. Umfasst es null, trennt die Rangliste die beiden Harnesses nicht. Das ist kein Nachweis ihrer Gleichwertigkeit. Der Anteil der Aufgaben, die **in allen drei Versuchen** gelöst wurden, beantwortet eine andere Frage als der beste Einzellauf.
+- **Ressourcen:** Aufgabenzeit ist begrenzt, Schritte, Tokens und Kosten je Aufgabe sind nicht gedeckelt. Ein gleicher Reasoning-Modus erzwingt deshalb weder gleich viele Aufrufe noch denselben Verbrauch. Ergebnisse, Zeit, Tokens und separat erfasste Infrastrukturfehler nebeneinander lesen. Manche ältere DeepSWE-Läufe behalten laut Methodik ihre Online-Bedingung; den konkreten Lauf prüfen.
+- **Nachvollziehbarkeit:** Viele Laufprotokolle sind öffentlich. Die Quelle verzeichnet aber ausdrücklich [fehlende Agentenlogs](https://huggingface.co/spaces/harness-hub/harness-leaderboard/blob/main/docs/agent-log-gaps.json) und [fehlende oder unvollständige Trajektorien](https://huggingface.co/spaces/harness-hub/harness-leaderboard/blob/main/docs/trajectory-gaps.json). Ein fehlendes Protokoll ist weder ein sauberer Lauf noch ein Verstoß. Ergebnisse sind Angaben des Betreibers, keine eigene Messung (Quellenstand 10.12.2026).
+
+**Für einen lokalen Vergleich würde ich das Versuchsdesign übernehmen, nicht das Ranking:** Dasselbe lokale Modell mit identischer Quantisierung, Laufzeitversion, Kontextgrenze und Tool-Berechtigungen verwenden. Zwei Harnesses auf denselben synthetischen Doku- und Bugfix-Aufgaben in frischen Arbeitsverzeichnissen vergleichen; Reihenfolge abwechseln und pro Aufgabe mindestens drei Durchläufe vorsehen. Tests und Referenzergebnisse getrennt halten; der Agent meldet den Abschluss, eine unabhängige Prüfung bewertet Diff, Sollverhalten und Seiteneffekte. Erfolgsquote, wiederholbare Erfolge, Tokenverbrauch, Laufzeit und fehlende Nachweise getrennt berichten. So bleibt sichtbar, ob mehr gelöste Aufgaben auch mehr Ressourcen beanspruchen. Der Vorschlag ist nicht ausgeführt; aus dem öffentlichen Ranking folgt keine Empfehlung für ein anderes lokales Modell.
