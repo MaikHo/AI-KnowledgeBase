@@ -1,0 +1,76 @@
+---
+title: "OpenCode-Langlauf: Wie ein Agent mit einem Startauftrag weiterarbeitet"
+kind: guide
+updated: 2026-12-10
+tags: [opencode, context-engineering, budgets, agentic-ai, evaluation]
+description: "Was der SQLite-Versuch zeigt, wie OpenCode lange Sessions organisiert und welche Messwerte für einen Kontextnachweis fehlen."
+---
+
+# OpenCode-Langlauf: Wie ein Agent mit einem Startauftrag weiterarbeitet
+
+**Ein Startauftrag ist nicht ein Modellaufruf.** OpenCode kann aus einem Auftrag eine Folge von Modell- und Werkzeugaufrufen machen, Zwischenergebnisse im Projekt ablegen und Arbeit an getrennte Sessions delegieren. Ob der Agent dabei im verfügbaren Kontext bleibt und sinnvoll vorankommt, sind zwei verschiedene Fragen.
+
+## Was der SQLite-Versuch zeigt
+
+Tristan Behrens berichtet, dass Qwen4 35B mit OpenCode im besten Lauf in 236 Minuten eine SQL-Engine gebaut hat. Nach dem Start habe er nicht eingegriffen. Als Setup nennt er `/goal` in der Terminaloberfläche, experimentell aktivierten Code Mode, parallel beauftragte Agenten, eine `AGENTS.md` samt Skill für lange Läufe und einen prüfbaren Auftrag mit echtem SQLite als Referenz. Die Inferenz lief laut ihm bei einem Hosting-Anbieter. Ein eigener Rechner oder ein lokales Inferenz-Setup wurde damit nicht nachgewiesen. [Originalbericht zum SQLite-Versuch][sqlite-post]
+
+Der beste von 15 Läufen habe 253 von 255 zurückgehaltenen Tests und 300 von 300 zuvor ungesehenen Zufallsabfragen bestanden. Zwei Läufe lieferten nach sechs Stunden nichts; die Verteilung der übrigen Ergebnisse geht aus dem Beitrag nicht hervor. Die Quoten beschreiben die gemeldeten Prüfsätze, nicht das vollständige Verhalten von SQLite, etwa bei konkurrierenden Schreibzugriffen, nach einem Absturz oder beim Öffnen bestehender Datenbankdateien. [Originalbericht][sqlite-post], [SQLite-Testdokumentation][sqlite-testing]
+
+Der [Platformer-Versuch desselben Autors][platformer] ist ein zweiter Selbstbericht: eine Hauptsession, vier Agenten, 193 Minuten, 2.347 Quelltextzeilen und 37 Mio. Tokens ohne Aufschlüsselung. Das ist keine kontrollierte Vergleichsmessung zum SQLite-Fall. Beide Berichte lassen weder die höchste Kontextbelegung noch Output-Tokens pro Sekunde ableiten. Codezeilen pro Stunde messen keine Qualität.
+
+## Wer im Langlauf was übernimmt
+
+| Teil | Aufgabe | Was daraus nicht folgt |
+| --- | --- | --- |
+| **Modell** | Schlägt den nächsten Schritt vor, wertet Ergebnisse aus und entscheidet, wann es erneut einen Test oder ein Werkzeug braucht. | Dauer und Qualität folgen nicht allein aus dem Modellnamen. |
+| **OpenCode und `/goal`** | Das Harness führt die Session weiter; die dokumentierte Goal-Funktion lässt einen Reviewer prüfen, ob das Ziel als erreicht gilt. | Der interne Reviewer ist keine unabhängige fachliche Freigabe und kein Zeit- oder Kostendeckel. |
+| **Code Mode und Subagenten** | Werkzeuge können kombiniert und Zwischenergebnisse vor der Rückgabe verdichtet werden. Subagenten arbeiten in eigenen Sessions und melden dem Hauptlauf ihre Ergebnisse. | Der Aufwand verschwindet nicht. Die einzelnen Sessions müssen getrennt gemessen werden. |
+| **Compaction** | Wenn ein Kontextfenster knapp wird, kann OpenCode älteren Gesprächsverlauf zusammenfassen und neuere Details behalten. | Zusammenfassen ist verlustbehaftet. Es belegt weder, dass es in diesem Versuch passiert ist, noch dass kein Request an die Grenze kam. |
+| **Projekt und Abnahme** | Eine dokumentierte Anforderung, Dateistand und Prüfergebnisse geben dem Agenten überprüfbare Anhaltspunkte. Zurückgehaltene Fälle prüfen das Ergebnis unabhängig von der Selbstmeldung. | Das Repository ist nur dann ein Wiederanlaufpunkt, wenn ein brauchbarer Arbeitsstand tatsächlich gespeichert und beim Weiterarbeiten gelesen wird. |
+
+Das Diagramm erklärt das **Arbeitsprinzip**, nicht den beobachteten Ablauf der 236 Minuten. Die aktuelle Dokumentation beschreibt die Funktionen; der Autor nennt OpenCode ab 2.4.3 für sein Setup. Ohne Laufprotokoll lässt sich nicht prüfen, welche Einstellungen und internen Übergänge im konkreten Lauf wirksam waren. [OpenCode-Changelog][goal], [Werkzeuge und Subagenten][tools], [Compaction][compaction]
+
+```mermaid
+flowchart TD
+  A["Startauftrag und überprüfbares Ziel"] --> B["OpenCode führt die Session fort"]
+  B --> C["Modell plant den nächsten Schritt"]
+  C --> D["Werkzeuge oder getrennte Subsessions"]
+  D --> E["Zwischenstand und Prüfergebnisse"]
+  E --> F{"Weiterarbeiten nötig?"}
+  F -->|Ja, Kontext wird knapp| G["Älteren Gesprächsverlauf zusammenfassen, falls aktiviert"]
+  G --> B
+  F -->|Ja, Kontext reicht| B
+  F -->|Nein| H["Ergebnis separat abnehmen"]
+```
+
+Auch ohne Diagramm: Der Agent arbeitet nach dem Start in Schleifen weiter. Werkzeugergebnisse oder Meldungen aus Subsessions gehen zurück in den Hauptlauf. Bei Bedarf kann ältere Unterhaltung verdichtet werden; gespeichert wird der belastbare Arbeitsstand besser außerhalb des Gesprächs. Die eigentliche Abnahme bleibt von der Modellmeldung getrennt.
+
+## Wie man die Kontextfrage belastbar beantwortet
+
+Die 665 Mio. Tokens aus dem SQLite-Bericht sind eine **Summe über den Lauf**, nicht die höchste Belegung eines Requests. Älterer Kontext kann in mehreren Aufrufen erneut auftauchen, gegebenenfalls aus dem Prompt-Cache. Ob ein Token in der Summe einmal oder wiederholt gezählt wurde, lässt der Beitrag offen. Ohne Logs bleiben auch Compaction, Kontextfehler und Wiederaufnahme offen.
+
+| Messbereich | Für jeden Lauf festhalten |
+| --- | --- |
+| **Pro Anfrage** | Modell, tatsächlich konfiguriertes Eingabelimit, Input inklusive Tool-Schemas, aufgeschlüsselte Cache-Hits, Output und Reasoning soweit messbar. Höchsten Input und verbleibende Reserve pro Session berichten. |
+| **Hauptlauf und Subsessions** | Session-/Parent-ID, Run-Zeit, Modellturns, Tool-Aufrufe, Länge der Werkzeugausgaben, Wartezeiten und Tests einschließlich Browserchecks. Cache-Hits nicht nochmals zur Gesamtsumme addieren, wenn sie im Input schon enthalten sind. |
+| **Kontextübergänge** | Zeitpunkt und Ergebnis jeder Compaction, Anfragegröße davor/danach, Ablehnungen durch den Anbieter, interne Wiederholungen und die Quelle, aus der ein Lauf seinen Arbeitsstand wiederherstellte. |
+| **Auftragsabschluss** | Fester Auftrag, Abbruchgrenze und unabhängige Prüffälle vorab; pro Lauf erfolgreich, unvollständig, angehalten oder fehlgeschlagen ausweisen. Neben dem besten Lauf die Verteilung aller Versuche zeigen. |
+
+Für einen übertragbaren Versuch würde ich zuerst einen kleinen Auftrag mit eindeutiger Abnahme und künstlichen Daten wählen. Danach dieselbe Modellvariante und Quantisierung, Provider, Hardware und OpenCode-Version für alle Wiederholungen dokumentieren. Eine zweite Variantenreihe kann eine einzige zulässige Einstellung ändern. Erst dann lohnt sich eine Aussage darüber, was Code Mode oder Compaction im eigenen Workflow wirklich gebracht haben. Es wurde für diesen Artikel kein Modelllauf durchgeführt.
+
+## Nutzen für OpenCode-Projekte
+
+Ins Handbuch gehört die Trennung von **Ziel, Kontext pro Anfrage, Run-Budget und Abnahme**. Ein Team kann `/goal` auf einer isolierten Aufgabe erproben und die Sessiondaten gegen den tatsächlichen Arbeitsstand im Repository prüfen. Experimentelle Einstellungen sollten weder ein Default noch eine stillschweigende Erweiterung der Werkzeugrechte sein. Eine erfolgreich erzeugte Demo ist keine Produktionsfreigabe. Ergänzend: [Kontext- und Run-Budgets](kontext-und-run-budgets.md), [Checkpoints und Wiederanlauf](workflow-checkpoints.md) und [Kontextverwaltung im technischen Handbuch](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/03_Prompt_und_Context_Engineering/03_Kontextverwaltung.md).
+
+## Quellen
+
+- [Tristan Behrens: SQLite-Versuch][sqlite-post] und [Platformer-Versuch][platformer] (Selbstberichte, geprüft am 10.12.2026).
+- [OpenCode-Changelog][goal], [OpenCode-Werkzeuge][tools], [OpenCode Compaction][compaction] und [Qwen4-35B-A3B-Modellkarte](https://huggingface.co/Qwen/Qwen4-35B-A3B).
+- [How SQLite Is Tested][sqlite-testing] (Referenz für den Umfang systematischer Datenbanktests, nicht die Quelle der gemeldeten Testzahlen).
+
+[sqlite-post]: https://de.linkedin.com/posts/dr-tristan-behrens-734967a2_%CE%B5%E1%BD%95%CF%81%CE%B7%CE%BA%CE%B1-ich-habs-gepackt-ich-habe-eine-activity-7536415835704287233-0n5-
+[platformer]: https://de.linkedin.com/posts/dr-tristan-behrens-734967a2_qwen4-35b-a3b-plus-opencode-plus-codemode-activity-7536474582837489664-s1yb
+[goal]: https://opencode.ai/changelog
+[tools]: https://opencode.ai/docs/tools/
+[compaction]: https://opencode.ai/docs/compaction/
+[sqlite-testing]: https://www.sqlite.org/testing.html
