@@ -34,3 +34,27 @@ Für jeden Vorgang eine ID und die Modell-/Regelversion festhalten; getrennt dok
 Den bestehenden C#-Klassifikator mit synthetischen Fällen unter zwei vorab festgelegten Ankunftsraten messen und denselben Messvertrag im Python-Client gegen einen lokalen Testendpunkt gegenprüfen. Akzeptanz: jede geplante Anfrage hat genau ein beobachtbares Ende oder einen expliziten Status für Abweisung/Abbruch; Wartezeit fällt im Leerlauf nicht systematisch an und wird bei injizierter Pause sichtbar; die Auswertung nennt Umfang und Fehlerquote je Lauf. Prüfarbeit wird davon getrennt in einem Offline-Audit protokolliert. Keine Aussage über Kosten oder Geschwindigkeit eines konkreten Deployments vor diesem Lauf.
 
 Das [Handbuchkapitel zur Evaluation](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md) trennt Erfolg, Kosten und Latenz. Hier wird derselbe Grundsatz für lokale Modelle auf Ankunftszeit, Ausführung und Labelarbeit konkretisiert. Für Streaming siehe außerdem [Prefill, Stream und KV-Cache](lokale-inferenz-prefill-und-kv-cache.md).
+
+## Ausgeführter Folgelauf mit ML.NET und Python
+
+Am 10.12.2026 unter Linux x64 mit .NET SDK 10.0.404, ML.NET 5.0.0 und Python 3.12.16 geprüft: Der Labor-Klassifikator trainiert auf den vorhandenen synthetischen Daten. Ein einzelner im selben Prozess aufgewärmter `PredictionEngine` wertet denselben Satz von 100 Eingaben pro Kombination aus. Der Sollzeitpunkt hängt nicht vom Ende der vorherigen Anfrage ab. Eine injizierte Worker-Pause von 80 ms vor Anfrage mit ID 40 bleibt außerhalb der eigentlichen `Predict`-Messung, aber innerhalb der Ende-zu-Ende-Zeit.
+
+```bash
+cd beispiele/mlnet-klassifikation
+dotnet restore --locked-mode
+dotnet build -c Release --no-restore -warnaserror
+dotnet run -c Release --no-build -- trainieren ./latenz-model
+dotnet run -c Release --no-build -- inferenz-latenz ./latenz-model > latenz.jsonl
+python3 auswertung-latenz.py latenz.jsonl
+```
+
+| Solltakt | Injizierte Pause | p95 Ende zu Ende, Lauf 1 / 2 | Maximum, Lauf 1 / 2 |
+| --- | --- | ---: | ---: |
+| 2 ms | Nein | 0,005 / 0,008 ms | 0,194 / 0,395 ms |
+| 2 ms | Ja | 70,159 / 70,150 ms | 80,155 / 80,147 ms |
+| 20 ms | Nein | 0,773 / 0,156 ms | 15,543 / 18,573 ms |
+| 20 ms | Ja | 1,604 / 0,361 ms | 80,147 / 80,157 ms |
+
+Das Python-Skript kontrollierte in beiden Läufen je 400 Datensätze, Zeitreihenfolge und eindeutige IDs. Eine absichtlich doppelte ID wurde abgewiesen. Release-Build mit Warnungen als Fehler sowie die bisherigen CLI-Wege für Training und Vorhersage liefen. Beim ersten Build stellte sich heraus, dass die eigenständige Datei `SelectiveLabels.cs` als zweiter Top-Level-Einstieg mitkompiliert wurde. Sie ist jetzt nur vom Hauptprojekt ausgenommen und wurde als separate File-App erneut erfolgreich ausgeführt.
+
+**Einordnung:** Bei 20 ms Takt verdeckt der p95 den einzelnen Stillstand fast vollständig; das Maximum macht ihn in beiden Läufen sichtbar. Die Schwankungen ohne injizierte Pause zeigen, dass dieser Kleinstversuch auch vom Betriebssystem und der Umgebung beeinflusst wird. Der Versuch misst keine Dienst- oder HTTP-Latenz und modelliert weder Queue-Limits noch Abweisung oder Benutzerparallelität. Das Abnahmeziel für den späteren Endpunkt bleibt die vollständige Bilanz aller geplanten Anfragen und eine getrennte Messung der Labelarbeit.

@@ -8,5 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.ML" Version="5.0.0" />
+    <Compile Remove="SelectiveLabels.cs" />
   </ItemGroup>
 </Project>
