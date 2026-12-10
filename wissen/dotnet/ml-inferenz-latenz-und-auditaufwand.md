@@ -115,3 +115,23 @@ python3 transport-probe.py http://127.0.0.1:PORT
 **Warum das zählt:** Eine fehlende Client-Antwort allein unterscheidet weder volle Queue noch Abbruch nach Aufnahme; dafür braucht es eine korrelierbare Rückmeldung oder einen eigenen serverseitigen Beleg. Die Probe erfasst noch keinen Abbruch während der eigentlichen Modellrechnung, keine Latenzverteilung und keine reale Last. Der nächste Messschritt ersetzt die fiktive Berechnung durch denselben ML.NET-Klassifikator und verwendet den oben beschriebenen Takt- und Zeitvertrag.
 
 Quellen für die Transportgrenze: [Microsoft Learn: Kestrel-Endpunkte und dynamische Ports](https://learn.microsoft.com/aspnet/core/fundamentals/servers/kestrel/endpoints#dynamic-port-binding), [`HttpContext.RequestAborted`](https://learn.microsoft.com/aspnet/core/fundamentals/use-http-context#requestaborted), [Python 3.12: Asyncio-Streams](https://docs.python.org/3.12/library/asyncio-stream.html).
+
+## Zwei echte Vorhersagen über HTTP gegen die CLI geprüft
+
+**Fakten und eigener Lauf, 10.12.2026:** [Der Loopback-Endpunkt](../../beispiele/mlnet-http-labor/ModellTransport.cs) lädt jetzt das trainierte ML.NET-5.0.0-Modell aus dem bestehenden Labor. Vor dem Start prüft er, ob Modell-Hash, Schema und Entscheidungsschwelle zum Vertrag passen. Ein einzelner Worker verwendet nach einem Aufwärmaufruf denselben `PredictionEngine` für die beiden festen Eingaben der CLI. [Der Python-Client](../../beispiele/mlnet-http-labor/modell-transport.py) liest die vollständige HTTP-Antwort und vergleicht ID, Hash, Schwelle, gerundeten Score und Entscheidung mit der CLI bzw. den lokalen Artefakten. Nur synthetische Eingaben, keine produktiven Daten.
+
+```bash
+# Im Hauptordner des Repositories, mit .NET 10 und Python 3.12:
+dotnet restore beispiele/mlnet-klassifikation --locked-mode
+dotnet run --project beispiele/mlnet-klassifikation -c Release --no-restore -- trainieren /tmp/mlnet-http-modell
+dotnet run --project beispiele/mlnet-klassifikation -c Release --no-build -- vorhersagen /tmp/mlnet-http-modell > /tmp/mlnet-cli.txt
+dotnet run --file beispiele/mlnet-http-labor/ModellTransport.cs -- /tmp/mlnet-http-modell
+# Zweites Terminal: PORT durch den tatsächlich ausgegebenen Port ersetzen.
+python3 beispiele/mlnet-http-labor/modell-transport.py http://127.0.0.1:PORT /tmp/mlnet-http-modell /tmp/mlnet-cli.txt
+```
+
+Der Artefaktordner muss für das Training neu sein; die CLI überschreibt kein vorhandenes Modell. Unter Linux x64 mit SDK 10.0.404 und Python 3.12.16 stimmten in zwei frisch gestarteten Serverprozessen jeweils beide Antworten mit derselben lokalen CLI überein. Bei Schwelle 0,25 ergab Eingabe 1 rund 0,013 ohne Prüfhinweis, Eingabe 2 rund 0,767 mit Prüfhinweis. Eine absichtlich geänderte SHA-256-Angabe ließ den Server vor dem Binden des Ports abbrechen.
+
+**Einordnung:** Die erste vollständige HTTP-Antwort dauerte in diesen beiden Läufen rund 73–74 ms, die zweite rund 1,8–2,8 ms; `Predict` lag separat bei rund 0,015–0,056 ms. Das sind vier Einzelbeobachtungen, keine Latenzverteilung. Der erste Modellaufruf war bereits vor dem Start des HTTP-Servers warmgelaufen. Daraus folgt nur, dass hier selbst bei warmem Modell mehr Zeit im gesamten Dienstpfad als in `Predict` anfiel. Die Differenz lässt sich damit noch nicht auf HTTP, Serialisierung, Laufzeit oder Betriebssystem aufteilen. `bisPredictMs` umfasst die Wartezeit und die lokale Eingabevorbereitung ab Erzeugung des Auftrags; es ist keine reine Queue-Metrik. Client- und Serverdauer stammen aus ihren jeweiligen monotonen Uhren; absolute Zeitstempel werden nicht verglichen.
+
+**Nächster Versuch:** Den bereits beschriebenen offenen Solltakt anwenden und Start-/Abbruch-/Abweisungsbilanz je ID mit dem echten Modell prüfen. Erst dann Verteilungen nach Ankunftsrate und Last berichten. Einen nicht threadsicheren [PredictionEngine](https://learn.microsoft.com/en-us/dotnet/api/microsoft.ml.predictionengine-2?view=ml-dotnet) nicht für parallele HTTP-Requests direkt freigeben. Die hier benutzte Ein-Worker-Anordnung ist eine Laborentscheidung, keine Produktionsvorgabe. Die Trennung von Qualität und Latenz folgt dem [Handbuch zur Evaluation](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md); der CLI-Vergleich belegt Auslieferung für zwei feste Eingaben, keine neue Bewertung der Modellqualität.
