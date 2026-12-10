@@ -46,6 +46,12 @@ Geprüfter Stand am 09.12.2026: [openai-python v3.66.0](https://github.com/opena
 
 Weder der Serverzustand noch der SDK-Client ersetzen Task-Status, Tool-Freigaben, Protokolle oder Wiederanlauf. Das gilt auch, wenn der Modellserver einen Gesprächsverlauf speichern kann.
 
+## Ollama: Eine Ausgabegrenze ersetzt kein Kontextfenster
+
+**Geprüft am 10.12.2026, kein Modelllauf.** In der [nativen Ollama-API](https://docs.ollama.com/faq#how-can-i-specify-the-context-window-size) lässt sich das Kontextfenster über `options.num_ctx` anfordern. Für [`/v1/chat/completions`](https://docs.ollama.com/api/openai-compatibility#setting-the-local-context-size) dokumentiert Ollama dagegen ein separat benanntes Modellprofil mit `PARAMETER num_ctx` im Modelfile. Im [geprüften Quellstand v0.15.5](https://github.com/ollama/ollama/blob/v0.15.5/openai/openai.go#L98-L132) führt der kompatible Request kein `num_ctx`; der [Adapter](https://github.com/ollama/ollama/blob/v0.15.5/openai/openai.go#L531-L548) übersetzt `max_tokens` in `num_predict`. Das begrenzt die Ausgabe und vergrößert nicht den Speicher für den Gesprächskontext.
+
+**Konsequenz für Python und C#:** Im Adapter ein Ausgabe-Budget und ein Kontextprofil getrennt modellieren. Nicht annehmen, dass SDK-Zusatzfelder das Kontextfenster erhöhen. Bei einem isolierten Test den verwendeten Ollama-Build und Modell-Digest notieren, zwei Profile oder native Kontextanforderungen separat laden und `context_length` über [`/api/ps`](https://docs.ollama.com/api/ps) zurücklesen. Eine Änderung am Ausgabe-Budget separat prüfen und nicht als Kontextnachweis werten. [Betriebsgrenzen und Laufzeitprüfung](../dotnet/lokale-inferenz-prefill-und-kv-cache.md#ollama-standardwert-anfrage-und-gemeldete-kontextlänge).
+
 ## Abnahme vor dem Einsatz
 
 1. **Lokales Ziel:** Modell und Endpunkt erlauben; vergessene Konfiguration, fremden Host und unbeabsichtigte Umleitung blockieren. In einem Stub prüfen, dass genau der konfigurierte Pfad getroffen wird.
