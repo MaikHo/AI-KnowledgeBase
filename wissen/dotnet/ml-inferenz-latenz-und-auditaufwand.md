@@ -62,6 +62,18 @@ Das Python-Skript kontrollierte in beiden Läufen je 400 Datensätze, Zeitreihen
 
 **Einordnung:** Bei 20 ms Takt verdeckt der p95 den einzelnen Stillstand fast vollständig; das Maximum macht ihn in beiden Läufen sichtbar. Die Schwankungen ohne injizierte Pause zeigen, dass dieser Kleinstversuch auch vom Betriebssystem und der Umgebung beeinflusst wird. Der Versuch misst keine Dienst- oder HTTP-Latenz und modelliert weder Queue-Limits noch Abweisung oder Benutzerparallelität. Das Abnahmeziel für den späteren Endpunkt bleibt die vollständige Bilanz aller geplanten Anfragen und eine getrennte Messung der Labelarbeit.
 
+## Deterministische Vorabprüfung der Warteschlange
+
+Der nächste Schritt prüft zuerst den Aufnahmevertrag ohne HTTP und ohne Modell. Eine [.NET-10-Dateianwendung](../../beispiele/mlnet-http-labor/QueueVertrag.cs) lässt einen Auftrag im Worker am Signal warten. Damit ist der Zeitpunkt eindeutig: Ein zweiter Auftrag belegt den einzigen Queue-Platz; der dritte muss abgewiesen werden. Jetzt wird der zweite abgebrochen, während er noch wartet. Beim anschließenden Auslesen überspringt der Worker die Berechnung und gibt den Platz für einen vierten Auftrag frei.
+
+```bash
+dotnet run beispiele/mlnet-http-labor/QueueVertrag.cs
+```
+
+**Geprüft am 10.12.2026, Linux x64, .NET SDK 10.0.404:** Vier IDs pro Lauf, drei angenommen, eine ausdrücklich abgewiesen; von den angenommenen wurde eine vor der Berechnung abgebrochen, zwei wurden berechnet. Der Test läuft ohne Sleeps; die Zehn-Sekunden-Grenze dient nur als Sicherung gegen einen hängenden Lauf. In einer getrennten Negativprobe führt der Wechsel zu `DropWrite` absichtlich zum Fehlschlag des Abweisungsorakels.
+
+**Folge für den HTTP-Entwurf:** Einen Abbruch nach Aufnahme nicht als Überlastabweisung zählen. Der Eintrag bleibt in dieser einfachen Queue bis zum Auslesen belegt. `TryWrite(false)` bedeutet im kontrollierten Fall „voll“; in der Anwendung müssen geschlossen und voll unterscheidbar bleiben. [Microsoft dokumentiert die Unterschiede der Voll-Modi](https://learn.microsoft.com/en-us/dotnet/core/extensions/channels#full-mode-behavior). Bei bereits begonnener Modellrechnung ist Abbruch weiterhin ein eigener Fall. Diese Probe enthält weder `Predict` noch HTTP-Transport und misst keine Latenz.
+
 ## Nächster Versuch: Welche Latenz sieht der HTTP-Client?
 
 Der Einzelprozessversuch misst noch nicht, wann die Antwort beim Aufrufer vollständig ankommt. Für den nächsten Laborschritt bleibt das trainierte Modell mitsamt Schwellwert und SHA-256 unverändert. Neu hinzu kommen genau zwei Prozessgrenzen: ein ASP.NET-Core-HTTP-Endpunkt auf Loopback und ein separater Python-Lasttreiber. Der Vergleich untersucht den Dienstpfad, nicht die Modellqualität.
