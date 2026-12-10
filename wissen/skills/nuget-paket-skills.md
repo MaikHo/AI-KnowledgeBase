@@ -22,6 +22,12 @@ Die [OpenCode-Dokumentation](https://opencode.ai/docs/skills/) führt `.agents/s
 
 **Empfehlung für eigene Pakete:** Einen kleinen, versionsgebundenen Skill mitliefern und auf Verbraucherseite erst nach Sichtprüfung bewusst übernehmen. Herkunft (Paket-ID, Version und Pfad) festhalten, Begleitdateien und ihre Lizenzen prüfen, keine vom Paket gelieferten Skripte oder Befehle automatisch starten. Ein Build, der automatisch Agenten-Dateien schreibt, sollte die Ausnahme sein: nur mit ausdrücklicher Aktivierung, einem klar begrenzten Ziel und ohne Überschreiben handgepflegter Skills.
 
+### Was nach einem Paketwechsel liegen bleiben kann
+
+Die [NuGet-Paketdokumentation für `dotnet-package-skills` 0.1.0-beta.26530.1](https://www.nuget.org/packages/dotnet-package-skills/0.1.0-beta.26530.1) unterscheidet zwei Fälle: Bei einer Aktualisierung kann `install` Skills entfernen, die die neue Paketversion nicht mehr liefert. Verschwindet dagegen die **gesamte Paketreferenz**, bleiben ihre Skills zunächst liegen; der volle Projektabgleich meldet sie als veraltet. Laut Paketdokumentation lässt sich ihre Entfernung mit `uninstall --stale --dry-run` vorab prüfen. `list` kopiert nichts. Bei mehreren Versionen können gleichnamige Ziele kollidieren; dann übernimmt das Tool diese Kandidaten nicht. Für die Auswahl einer bestimmten Version `Paket-ID@Version` statt einer unversionierten Angabe verwenden.
+
+**Prüfgrenze:** Das ist die dokumentierte Semantik genau dieser Vorabversion, kein eigener Lauf. Nicht vom Erfolg eines Imports auf vollständige Bereinigung schließen: Nach Paketentfernung das Inventar, die Besitzzuordnung und das tatsächlich sichtbare Skill-Verzeichnis separat prüfen.
+
 ## Was gehört hinein?
 
 Das konkrete Beispiel aus Peusers Test-SDK: Eine Testkette kann grün aussehen, obwohl der eigentliche HTTP-Aufruf fehlt. Genau so eine wiederkehrende, versionsabhängige Falle gehört in einen Skill. Für Snapshot-Tests sollte die Anleitung zwischen „Antwort hat sich verändert“ und „Änderung ist beabsichtigt“ unterscheiden. Ein neuer grüner Snapshot beweist nicht, dass die API weiterhin den erwarteten Vertrag erfüllt.
