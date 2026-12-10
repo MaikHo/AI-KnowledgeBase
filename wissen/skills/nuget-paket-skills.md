@@ -1,7 +1,7 @@
 ---
 title: "Agent Skills mit NuGet ausliefern"
 kind: guide
-updated: 2026-12-10
+updated: 2026-12-11
 tags: [skills, nuget, dotnet, opencode, msbuild]
 ---
 
@@ -25,6 +25,9 @@ Die [OpenCode-Dokumentation](https://opencode.ai/docs/skills/) führt `.agents/s
 ### Was nach einem Paketwechsel liegen bleiben kann
 
 Die [NuGet-Paketdokumentation für `dotnet-package-skills` 0.1.0-beta.26530.1](https://www.nuget.org/packages/dotnet-package-skills/0.1.0-beta.26530.1) unterscheidet zwei Fälle: Bei einer Aktualisierung kann `install` Skills entfernen, die die neue Paketversion nicht mehr liefert. Verschwindet dagegen die **gesamte Paketreferenz**, bleiben ihre Skills zunächst liegen; der volle Projektabgleich meldet sie als veraltet. Laut Paketdokumentation lässt sich ihre Entfernung mit `uninstall --stale --dry-run` vorab prüfen. `list` kopiert nichts. Bei mehreren Versionen können gleichnamige Ziele kollidieren; dann übernimmt das Tool diese Kandidaten nicht. Für die Auswahl einer bestimmten Version `Paket-ID@Version` statt einer unversionierten Angabe verwenden.
+
+
+**Interaktiv auswählen ist nicht aktualisieren.** Dieselbe Paketdokumentation beschreibt `install --interactive` als Auswahl nur für noch nicht installierte Skills. Es aktualisiert oder entfernt keine vorhandenen Kopien. Beim vollständigen Projektabgleich ohne `--package` kann der Dialog bei veralteten Einträgen sogar ausbleiben. Auch ein bewusst außerhalb der Projektreferenzen hinzugefügter Skill gilt bei `uninstall --stale` als veraltet. Deshalb die Vorschau gegen das erwartete Projekt und Zielverzeichnis prüfen, bevor etwas entfernt wird. Für OpenCode bleibt unabhängig davon die Werkzeugfreigabe des Hosts maßgeblich; ein importierter Skill ersetzt sie nicht. Siehe dazu [Berechtigungen im technischen Handbuch](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/06_Berechtigungen.md).
 
 **Prüfgrenze:** Das ist die dokumentierte Semantik genau dieser Vorabversion, kein eigener Lauf. Nicht vom Erfolg eines Imports auf vollständige Bereinigung schließen: Nach Paketentfernung das Inventar, die Besitzzuordnung und das tatsächlich sichtbare Skill-Verzeichnis separat prüfen.
 
