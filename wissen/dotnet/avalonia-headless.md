@@ -109,6 +109,10 @@ Die [Upstream-Fälle](https://github.com/AvaloniaUI/Avalonia/blob/12.2.1/tests/A
 
 **Grenze:** Quellprüfung, keine eigene Ausführung der Avalonia-Tests und kein Beleg für native GPU- oder DPI-Eigenschaften. Erst bei einem konkreten eigenen Cache-Einsatz den Test auf der gesperrten Projektversion wiederholen; kein allgemeiner Grund für ein Framework-Upgrade. Die Testintegrität folgt [Handbuch Kap. 9.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/09_Professionelle_Softwareentwicklung/05_Tests.md): den vom Fehler veränderten Zustand und eine frühe Negativkontrolle prüfen.
 
+## Vertiefung
+
+[Die Avalonia-One-Shot-Galerie als GUI-Fallstudie](../agentic/avalonia-one-shots-ui-abnahme.md) trennt einen sichtbaren WebAssembly-Prototyp von Headless-Nachweisen und plattformspezifischer Abnahme.
+
 ## Quellen
 
 - [Avalonia: Headless Testing with xUnit](https://docs.avaloniaui.net/docs/testing/headless-xunit)
