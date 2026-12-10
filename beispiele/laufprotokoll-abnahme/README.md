@@ -17,7 +17,7 @@ Keine Zusatzpakete, kein Modell und kein Netzwerk. Am 09.12.2026 unter Linux mit
 | Nur die Quelle ist ausgefallen | 0 | 1 | 0 | 0 | 0 | 0 |
 | Die Quelle ist erreichbar, aber leer | 1 | 0 | 0 | 0 | 0 | 0 |
 
-**Für die eigene Implementierung:** Eine Wiederzustellung bekommt nicht automatisch den Status eines neuen fachlichen Auftrags. Bewahre die stabile Auftrags-ID getrennt von der ID des Versuchs auf. Wie die Rücklesung dem ursprünglichen Versuch zugeordnet wird, muss das Zielsystem selbst belegen können; die Protokollzeile allein reicht nicht. Ein .NET-Host kann denselben Prüfsatz mit `Microsoft.Data.Sqlite` nachbauen; eine C#-Ausführung ist hier nicht belegt.
+**Für die eigene Implementierung:** Eine Wiederzustellung bekommt nicht automatisch den Status eines neuen fachlichen Auftrags. Bewahre die stabile Auftrags-ID getrennt von der ID des Versuchs auf. Wie die Rücklesung dem ursprünglichen Versuch zugeordnet wird, muss das Zielsystem selbst belegen können; die Protokollzeile allein reicht nicht. Eine getrennte [C#-Folgeprobe](#gegenprobe-in-c-kestrel-und-httpclient) prüft den HTTP-Fall.
 
 **Grenze:** Der Versuch benutzt getrennte SQLite-Verbindungen, aber keine parallelen Worker, keine echte HTTP-Störung und keinen Prozessabsturz. Die Quellen sind Testdaten, die Zähler keine Verfügbarkeits- oder Durchsatzmessung. Das Labor prüft weder eine produktive Idempotenzgarantie noch die Persistenz des Ausführungsprotokolls selbst.
 
@@ -41,4 +41,20 @@ Der zweite Versuch nutzt einen lokalen HTTP-Server auf `127.0.0.1`, separate HTT
 
 Am 10.12.2026 unter Linux mit Python 3.12.16 und SQLite 3.53.1 zweimal in getrennten Prozessen ausgeführt (`-I` und `-I -O`): je zehn Prüfungen, gleiche Ausgabe. Vier beabsichtigte POST-Anfragen führten zu zwei Datenbankzeilen; die Rücklesung erzeugte keinen weiteren POST. Der [HTTP-Standard zu Idempotenz](https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2) unterscheidet automatische Wiederholungen von bekannt idempotenten Operationen. In dieser Probe stammt die Entduplizierung ausdrücklich vom fachlichen Datenbankschlüssel, nicht von POST.
 
-**Grenze:** Ein absichtlich geschlossener Loopback-Socket ist kein Produktionsproxy, kein Read-Timeout und kein Prozessabsturz. Ein 404 beweist bei fremden Diensten nicht allgemein, dass eine Wirkung ausblieb: Autorisierung, Replikationsverzug und Antwortvertrag sind gesondert zu prüfen. Keine Parallel-Worker, keine Erhebung gegen Drittanbieter und keine C#-Ausführung. Für .NET denselben Prüfsatz mit einem lokalen HTTP-Host, `HttpClient` und `Microsoft.Data.Sqlite` nachbilden; die Behandlung der unterschiedlichen Transportfehler separat prüfen.
+**Grenze:** Ein absichtlich geschlossener Loopback-Socket ist kein Produktionsproxy, kein Read-Timeout und kein Prozessabsturz. Ein 404 beweist bei fremden Diensten nicht allgemein, dass eine Wirkung ausblieb: Autorisierung, Replikationsverzug und Antwortvertrag sind gesondert zu prüfen. Keine Parallel-Worker und keine Erhebung gegen Drittanbieter. Die .NET-Variante ist separat beschrieben.
+
+## Gegenprobe in C#: Kestrel und HttpClient
+
+```sh
+dotnet restore beispiele/laufprotokoll-abnahme/csharp-http --locked-mode
+dotnet build beispiele/laufprotokoll-abnahme/csharp-http -c Release --no-restore
+dotnet beispiele/laufprotokoll-abnahme/csharp-http/bin/Release/net10.0/HttpReceiptProbe.dll
+```
+
+[Quellcode](csharp-http/Program.cs) und [NuGet-Lockdatei](csharp-http/packages.lock.json). Ausgeführt am 10.12.2026 auf Linux x64 mit SDK 10.0.404, `Microsoft.Data.Sqlite` 10.0.15 und SQLite 3.53.3. Locked Restore, Release-Build und zwei getrennte Programmläufe waren erfolgreich. Beide Läufe meldeten je zehn bestandene Prüfungen, dieselbe Ausgabe, vier empfangene POSTs und genau zwei Datenbankzeilen. Dieselben fachlichen Fälle wie in Python, aber **kein identischer Transport**: Kestrel bricht ab, nachdem es ein synthetisches Request-Byte gelesen hat; Python schließt die Ausgabehälfte der Verbindung bei leerem Request.
+
+- **Fehlgeschlagener Ansatz:** Nur die äußeren Kategorien `ResponseEnded` und `ConnectionError` zu behandeln, reichte auf diesem Linux-Setup nicht. Der erste Lauf brach bei `HttpRequestException` mit einem verschachtelten Socketfehler ab. Der enge Testadapter erkennt zusätzlich `IOException → SocketException(ConnectionReset)`, ohne unbekannte Fehler pauschal zu verschlucken.
+- **Gemessene Unterscheidbarkeit:** Vor und nach Commit beobachtete der Client jeweils `HttpRequestError.Unknown / SocketError.ConnectionReset`. Der Fehlercode verrät den fachlichen Zustand nicht. Erst eine getrennte Leseanfrage entscheidet, ob die Quittung für genau diesen Lauf vorhanden ist. Die Leseprobe löste keinen neuen POST aus; dieser Befund gilt für diesen Prüfsatz, nicht als allgemeines Versprechen von HttpClient über Retries.
+- **Nicht geprüft:** HTTP/2 oder HTTP/3, Makro-Retries, Lesen über Replikate, Last, Drittanbieter, Prozessabsturz, Nicht-Linux und produktive Wiederholgarantien. Ein fehlender Eintrag ist nur in diesem lokal festgelegten Vertrag aussagekräftig. Modellentscheidungen sind an diesem Vorgang nicht beteiligt.
+
+Technische Primärquellen: [Microsoft: Kategorien von HttpRequestError](https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httprequesterror?view=net-10.0), [RFC 9110 §9.2.2](https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2), [SQLite UPSERT](https://www.sqlite.org/lang_upsert.html).
