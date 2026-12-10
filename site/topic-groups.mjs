@@ -18,6 +18,18 @@ const groups = {
 };
 
 export function groupArticles(category, articles) {
+  if (category === 'http') {
+    const tools = [['postman', 'Postman'], ['bruno', 'Bruno'], ['http-toolkit', 'HTTP Toolkit']];
+    const assigned = new Set();
+    const groups = tools.map(([path, title]) => {
+      const prefix = 'wissen/http/'+path;
+      const members = articles.filter(a => a.slug === prefix || a.slug.startsWith(prefix+'/'));
+      for (const article of members) assigned.add(article);
+      return { title, articles: members };
+    });
+    const direct = articles.filter(a => !assigned.has(a));
+    return [{title:'Einstieg und Praxis', articles:direct}, ...groups].filter(group => group.articles.length);
+  }
   const definition = groups[category];
   if (!Object.hasOwn(groups, category)) return [];
   const groupFor = new Map();

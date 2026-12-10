@@ -62,3 +62,22 @@ test('Inhalte als Daten rendern, Syntaxhighlight und Mermaid-Quelle',()=>tree(as
   assert.match(x,/hljs language-csharp/u);
   assert.match(x,/class="mermaid"[^>]+>flowchart LR/u);
 }));
+
+test('HTTP-Werkzeugordner, README und relative Artikel-Links',()=>tree(async(d,save)=>{
+  await fs.mkdir(path.join(d,'wissen','http','bruno'),{recursive:true});
+  await save('wissen/http/bruno/README.md',fixture('[Bedienung](benutzung.md)'));
+  await save('wissen/http/bruno/benutzung.md',fixture('[Übersicht](README.md)'));
+  let docs=await collectArticles(d);
+  assert.equal(docs.get('wissen/http/bruno/README.md').url,'/AI-KnowledgeBase/wissen/http/bruno/');
+  assert.match(await renderArticle(d,docs.get('wissen/http/bruno/benutzung.md'),docs,new Map()),
+    /href="\/AI-KnowledgeBase\/wissen\/http\/bruno\/"/u);
+  await save('wissen/http/bruno.md',fixture('Nicht eindeutiger Pfad'));
+  await assert.rejects(collectArticles(d),/Doppelte öffentliche Artikelpfade/);
+}));
+
+test('Symlinks im HTTP-Werkzeugordner werden abgewiesen',()=>tree(async(d,save)=>{
+  await fs.mkdir(path.join(d,'wissen','http','bruno'),{recursive:true});
+  await save('beispiele/extern.md',fixture('Nicht Teil der Site'));
+  await fs.symlink(path.join(d,'beispiele','extern.md'),path.join(d,'wissen','http','bruno','README.md'));
+  await assert.rejects(collectArticles(d),/Symbolischer Link/);
+}));

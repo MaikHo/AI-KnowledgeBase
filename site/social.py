@@ -22,7 +22,7 @@ FONT_PATH = Path(os.environ.get(
     Path(__file__).with_name("vendor") / "DejaVuSans-Bold.ttf",
 ))
 SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*"
-ASSET_PATH = re.compile(rf"assets/social/wissen/({SLUG})/{SLUG}\.png\Z")
+ASSET_PATH = re.compile(rf"assets/social/wissen/(?:{SLUG}/{SLUG}|http/{SLUG}/{SLUG})\.png\Z")
 CATEGORY_NAMES = {
     "agentic": "Agentic AI Engineering",
     "dotnet": ".NET & C#",

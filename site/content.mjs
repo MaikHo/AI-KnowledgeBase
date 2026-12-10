@@ -18,7 +18,8 @@ const categories = new Map([
   ['lokal', ['Lokale Modelle', 'Ollama, LM Studio, Open WebUI und Modellprofile.']],
   ['mcp', ['Model Context Protocol', 'Protokoll, Tool-Verträge und Integration.']],
   ['skills', ['Agent Skills', 'Wiederverwendbare Anleitungen, Auswahl, Sicherheitsprüfung und kontrollierte Freigabe.']],
-  ['rag', ['RAG & Gedächtnis', 'Retrieval, Berechtigungen und persistenter Arbeitskontext.']]
+  ['rag', ['RAG & Gedächtnis', 'Retrieval, Berechtigungen und persistenter Arbeitskontext.']],
+  ['http', ['API- und HTTP-Diagnose', 'Anfragen reproduzieren, Streams prüfen und eigene Clients im Labor beobachten.']]
 ]);
 const media = new Set(['.png', '.jpeg', '.jpg', '.webp', '.avif', '.gif']);
 const cleanArticle = /^[a-z0-9]+(?:-[a-z0-9]+)*\.md$/u;
@@ -108,22 +109,39 @@ export async function collectArticles(root) {
   const docs = new Map();
   const dir = path.join(root,'wissen');
   if (await fs.realpath(dir) !== dir) throw new Error('Inhaltsverzeichnis ist ein symbolischer Link');
+  async function addArticle(cat, item, folder) {
+    if (item.isSymbolicLink()) throw new Error('Symbolischer Link im Themenordner: '+item.name);
+    if (!item.isFile() || !item.name.endsWith('.md')) return;
+    const overview = folder && item.name === 'README.md';
+    if (!overview && (!cleanArticle.test(item.name) || item.name === 'index.md')) {
+      throw new Error('Unzulässiger Artikelpfad: '+item.name);
+    }
+    const prefix = 'wissen/'+cat+(folder ? '/'+folder : '');
+    const rel = prefix+'/'+item.name;
+    const slug = overview ? prefix : rel.slice(0,-3);
+    const parsed = parseArticle(await fs.readFile(path.join(root,rel),'utf8'),rel);
+    docs.set(rel, {...parsed,source:rel,slug,url:BASE+slug+'/',sourceUrl:sourceUrl(rel),
+      categoryId:cat,category:categories.get(cat)?.[0] ?? cat, imagePath:'assets/social/'+slug+'.png'});
+  }
   for (const cat of await filesFrom(dir)) {
     if (cat.isSymbolicLink()) throw new Error('Symbolischer Link unter wissen/: '+cat.name);
     if (!cat.isDirectory()) continue;
-    if (!cleanTopic.test(cat.name)) throw new Error('Ungültiger Themenpfad: ' + cat.name);
-    for (const item of await filesFrom(path.join(dir,cat.name))) {
-      if (item.isSymbolicLink()) throw new Error('Symbolischer Link im Themenordner: '+item.name);
-      if (!item.isFile() || !item.name.endsWith('.md')) continue;
-      if (!cleanArticle.test(item.name) || item.name === 'index.md') throw new Error('Unzulässiger Artikelpfad: '+item.name);
-      const rel = 'wissen/'+cat.name+'/'+item.name;
-      const parsed = parseArticle(await fs.readFile(path.join(root,rel),'utf8'),rel);
-      const slug = rel.slice(0,-3);
-      docs.set(rel, {...parsed,source:rel,slug,url:BASE+slug+'/',sourceUrl:sourceUrl(rel),
-        categoryId:cat.name,category:categories.get(cat.name)?.[0] ?? cat.name,
-        imagePath:'assets/social/'+slug+'.png'});
+    if (!cleanTopic.test(cat.name)) throw new Error('Ungültiger Themenpfad: '+cat.name);
+    const topic = path.join(dir,cat.name);
+    for (const item of await filesFrom(topic)) {
+      if (cat.name === 'http' && item.isDirectory()) {
+        if (!cleanTopic.test(item.name)) throw new Error('Ungültiger Werkzeugpfad: '+item.name);
+        for (const child of await filesFrom(path.join(topic,item.name))) {
+          if (child.isDirectory()) throw new Error('Nicht unterstützte Verschachtelung: '+child.name);
+          await addArticle(cat.name,child,item.name);
+        }
+      } else {
+        await addArticle(cat.name,item);
+      }
     }
   }
+  const slugs = new Set([...docs.values()].map(article => article.slug));
+  if (slugs.size !== docs.size) throw new Error('Doppelte öffentliche Artikelpfade');
   if (!docs.size) throw new Error('Keine Wissensartikel gefunden');
   return docs;
 }

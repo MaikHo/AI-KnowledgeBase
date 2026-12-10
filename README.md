@@ -8,6 +8,8 @@ Genau solche Fragen landen hier auf der Werkbank. Eine offene Wissensbasis für 
 
 [**Wissensplattform mit Suche öffnen ↗**](https://maikho.github.io/AI-KnowledgeBase/) · [**Drei Einstiege zum Ausprobieren**](wissen/agentic/einstieg-zum-ausprobieren.md) · [Themenübersicht](#wo-möchtest-du-einsteigen) · [Experimente nachbauen](beispiele/) · [Offene Fragen](BACKLOG.md)
 
+Neu: [API- und HTTP-Diagnose mit Postman, Bruno und HTTP Toolkit](wissen/http/einstieg.md) mit einem gemeinsamen Offline-Labor.
+
 ## Direkt ausprobieren: Hat der Agent das richtige Tool aufgerufen?
 
 Ein Agent meldet „fertig“. Aber hat er das richtige Werkzeug mit den richtigen Argumenten aufgerufen? Dieses kleine **Tool-Eval** prüft neun aufgezeichnete Beispielabläufe. Es braucht keinen Modellserver, keinen API-Key und keine Python-Pakete.
