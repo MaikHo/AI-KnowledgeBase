@@ -25,6 +25,8 @@ Die native Ollama-API liefert [NDJSON](https://docs.ollama.com/api/streaming). I
 
 **Für die Lastmessung:** Client-Stopwatch ab Versand der Anfrage; Zeitpunkte bei vollständigen Frames erfassen. Abschlussquote und Fehler getrennt von TTFT-Quantilen ausweisen, damit Teilantworten und Tool-only-Turns die Kennzahl nicht schönrechnen. Text- und Thinking-Inhalte für diese Metrik nicht loggen. [Handbuch Kap. 2.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/06_Provider_und_APIs.md) unterscheidet Transportfragmente, Tool-Vorschläge und Providerfehler.
 
+Für die Modellwahl separat prüfen, ob Aufgabe und Modell zusammenpassen: [Lokales Modellrouting mit Qwen](../lokal/qwen-modellrouting-und-kontextlaenge.md).
+
 ## Kleines Versuchsdesign für ein konkretes Ollama-Profil
 
 **Nicht ausgeführt.** Nur isolierter lokaler Dienst und künstliche Textdaten; keinerlei neue Downloads, wenn das gewählte lokale Profil nicht schon verfügbar ist. Erst Version des Servers, Modell-Digest, Gewichtsquantisierung, tatsächlichen Cache-Datentyp sofern beobachtbar, Kontext-/Outputlimit, GPU/Offload und effektive Parallelität festhalten. Nicht vom Anzeigenamen eines Modells auf seine Gewichte schließen.
