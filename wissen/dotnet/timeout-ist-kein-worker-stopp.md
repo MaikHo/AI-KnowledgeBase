@@ -1,7 +1,7 @@
 ---
 title: "Timeout ist kein Worker-Stopp: C# und asyncio im Vergleich"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-10
 tags: [dotnet, python, timeout, cancellation, agent-host]
 ---
 
@@ -36,6 +36,10 @@ python3 probe.py
 | Worker-Owner bricht kooperativ ab | Owner-Token wird innerhalb des Workers beobachtet | `worker.cancel()` und Ende abwarten | Worker hat seine Aufräumphase erreicht; im Prüffall kein Effekt. |
 
 **Wichtig:** Das ist kein Vergleich aller Timeout-APIs. [`Task.WaitAsync`](https://learn.microsoft.com/dotnet/api/system.threading.tasks.task.waitasync?view=net-10.0) liefert die Warteaufgabe; sein Token wird nicht automatisch in die laufende Arbeit injiziert. Python [`asyncio.wait_for`](https://docs.python.org/3.12/library/asyncio-task.html#asyncio.wait_for) unterscheidet sich ohne `shield`: Es beantragt beim Timeout die Cancellation des Awaitables und wartet auf die Cancellation. [`shield`](https://docs.python.org/3.12/library/asyncio-task.html#shielding-from-cancellation) schützt vor der Cancellation des wartenden Aufrufers, nicht vor einem direkten Abbruch des Workers. Auch der direkte Abbruch bleibt kooperativ.
+
+## C#: CancelAsync ist nicht das Ende der Worker-Task
+
+`CancellationTokenSource.CancelAsync()` markiert das Token als abgebrochen. Die erste Anforderung kann eine Task liefern, die auf die Ausführung der registrierten Cancellation-Callbacks wartet. Sie wartet **nicht** automatisch auf beliebige Worker-Tasks, die das Token nur beobachten. Im gepinnten .NET-10.0.15-Quellstand kann ein weiterer Aufruf auf derselben Quelle bereits abgeschlossen zurückkommen, während die Verarbeitung der ersten Anforderung noch läuft. Den Slot daher an der separat gespeicherten **Worker-Task** oder am bestätigten Ende des externen Runs freigeben, nicht an `CancelAsync()` allein. [Microsoft-API](https://learn.microsoft.com/de-de/dotnet/api/system.threading.cancellationtokensource.cancelasync?view=net-10.0) · [.NET 10.0.15, CancellationTokenSource.cs](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/System.Private.CoreLib/src/System/Threading/CancellationTokenSource.cs#L305-L354). Quellenprüfung am 10.12.2026; das Labor unten testet diese API nicht separat.
 
 ## Was tatsächlich ausgeführt wurde
 
