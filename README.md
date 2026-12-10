@@ -46,7 +46,7 @@ Wie viel darf das Modell entscheiden, und was prüft besser die Anwendung? Fang 
 
 ### 02 · KI lokal betreiben, ohne im Modellmenü zu versinken
 
-Ein kompatibler Endpoint ist noch kein kompatibles Verhalten. Vergleiche [Ollama und LM Studio in Python](wissen/lokal/openai-python-lokale-api-vertraege.md) mit dem [.NET-Chat-Adapter](wissen/dotnet/openai-dotnet-lokaler-chat-adapter.md). Wenn die Antwort erst spät anfängt: [Prefill und KV-Cache](wissen/dotnet/lokale-inferenz-prefill-und-kv-cache.md).
+Ein kompatibler Endpoint ist noch kein kompatibles Verhalten. Vergleiche [Ollama und LM Studio in Python](wissen/lokal/openai-python-lokale-api-vertraege.md) mit dem [.NET-Chat-Adapter](wissen/dotnet/openai-dotnet-lokaler-chat-adapter.md). Wenn die Antwort erst spät anfängt: [Prefill und KV-Cache](wissen/dotnet/lokale-inferenz-prefill-und-kv-cache.md) · [Inkling 2 Mini und Schleifen im Agentenlauf](wissen/lokal/inkling-2-mini-schichtschleife-und-agentenlauf.md).
 
 ### 03 · Wissen abrufen, dem du trauen kannst
 
