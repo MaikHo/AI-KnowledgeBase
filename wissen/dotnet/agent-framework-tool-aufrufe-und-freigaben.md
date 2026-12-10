@@ -1,7 +1,7 @@
 ---
 title: "Microsoft Agent Framework: Wer führt einen Tool-Aufruf aus?"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-10
 tags: [dotnet, agentic, tool-calling, skills, governance]
 description: "Wie sich Tool-Schleife, parallele Ausführung und fachliche Freigabe am .NET-Agenten voneinander trennen lassen."
 ---
@@ -35,3 +35,9 @@ Der [Skills-Provider](https://github.com/microsoft/agent-framework/blob/05e5fe82
 3. Zwei zulässige Aktionen mit demselben Ziel ausprobieren. Wenn ihre Reihenfolge zählt, darf eine parallele Ausführung den fachlichen Vertrag nicht verletzen. Im Zweifel zunächst sequenziell ausführen.
 
 Das sind **vorgeschlagene Abnahmefälle**, keine ausgeführten .NET-, Provider- oder Modelltests. Die Quellprüfung belegt die Schnittstellen und beschriebenen Defaults, nicht die Qualität des Tool Callings eines bestimmten lokalen Modells. Für kleine Modelle lohnt zusätzlich ein [reproduzierbares Tool-Eval](../agentic/openai-cookbook-tool-eval-python-und-csharp.md).
+
+## Middleware und Streaming gemeinsam prüfen
+
+[Microsoft Learn, Agent Middleware](https://learn.microsoft.com/en-us/agent-framework/concepts/agents/middleware/) unterscheidet beim .NET Agent Framework drei Ebenen: Agentenlauf, Funktionsaufruf und `IChatClient`. Für den Agentenlauf gibt es getrennte Callbacks für normale und gestreamte Antworten. Registrierst du nur die nicht streamende Variante, dokumentiert Microsoft einen Wechsel zur nicht streamenden Ausführung, damit diese Middleware ihre Arbeit erledigen kann. Dass der Aufrufer eine Streaming-Methode verwendet, beweist dann nicht, dass die Antwort stückweise sichtbar wird.
+
+**Praktische Prüfung:** Prüfe den ersten sichtbaren Teil der Antwort und den Abschluss getrennt. Vergleiche einen Lauf ohne Middleware mit dem vorgesehenen Middleware-Aufbau. Wenn du sowohl Eingaben als auch gestreamte Ausgaben prüfen musst, verwende ausdrücklich die dafür vorgesehenen Callbacks und teste beide Wege. Das ist eine Auswertung der offiziellen Dokumentation am 10.12.2026, kein eigener Lauf und keine Aussage über jeden historischen Paketstand.
