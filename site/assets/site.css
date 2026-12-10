@@ -138,13 +138,15 @@ summary { cursor: pointer; }
   padding: .35rem .7rem .75rem .4rem;
 }
 .topic-nav ul, .mobile-topic-nav ul { list-style: none; margin: 0; padding: 0; }
-.topic-group > summary {
+.topic-group > summary, .topic-subgroup > summary {
   cursor: pointer; min-block-size: 2.75rem; padding: .5rem .55rem;
   border-radius: .4rem; color: var(--ink); font-size: .92rem;
   font-weight: 670; line-height: 1.65; overflow-wrap: anywhere;
 }
-.topic-group > summary:hover, .topic-group[open] > summary { background: var(--shade); }
-.topic-group > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.topic-group > summary:hover, .topic-group[open] > summary,
+.topic-subgroup > summary:hover, .topic-subgroup[open] > summary { background: var(--shade); }
+.topic-group > summary:focus-visible, .topic-subgroup > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.topic-nav .topic-subgroup > ul, .mobile-topic-nav .topic-subgroup > ul { padding-inline-start: .55rem; }
 .topic-nav a, .mobile-topic-nav a {
   display: flex;
   align-items: center;

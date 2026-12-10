@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { renderPage } from './layout.mjs';
+import { groupArticles } from './topic-groups.mjs';
 
 const base = '/AI-KnowledgeBase/';
+const workflow = { title: 'Workflow', slug: 'wissen/agentic/workflow-checkpoints', url: base + 'workflow/' };
+const fallback = { title: 'Neuer Artikel', slug: 'wissen/agentic/next', url: base + 'next/' };
 const fixture = [
-  { title: 'Agenten', url: base + 'agentic/', articles: [{ title: 'Workflow', url: base + 'workflow/' }] },
+  { title: 'Agenten', url: base + 'agentic/', articles: [workflow, fallback], groups: groupArticles('agentic', [workflow, fallback]) },
   { title: 'Recherche & Wissen', url: base + 'research/', articles: [{ title: 'Quellen', url: base + 'sources/' }] },
 ];
 
@@ -32,4 +35,18 @@ test('homepage starts with topic disclosures closed and no false current links',
   const html = page('', 'home');
   assert.equal((html.match(/<details class="topic-group">/g) ?? []).length, 4);
   assert.ok(!html.includes('aria-current="page"'));
+});
+
+test('current topic and only its current subgroup open in both menus', () => {
+  const html = page('workflow/', 'article');
+  assert.equal((html.match(/<details class="topic-subgroup" open><summary>Workflows &amp; Wiederanlauf<\/summary>/g) ?? []).length, 2);
+  assert.equal((html.match(/<details class="topic-subgroup"><summary>Weitere Artikel<\/summary>/g) ?? []).length, 2);
+  assert.equal((html.match(/href="\/AI-KnowledgeBase\/workflow\/"/g) ?? []).length, 2);
+  assert.ok(page('next/', 'article').includes('<details class="topic-subgroup" open><summary>Weitere Artikel</summary>'));
+});
+
+test('each article appears once and categories outside the curated groups stay flat', () => {
+  assert.deepEqual(groupArticles('agentic', [workflow, fallback]).map(g => g.articles).flat(), [workflow, fallback]);
+  assert.deepEqual(groupArticles('lokal', [workflow]), []);
+  assert.deepEqual(groupArticles('dotnet', []), []);
 });

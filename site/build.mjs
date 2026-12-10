@@ -51,7 +51,8 @@ try {
   for (const cat of nav) {
     await page('wissen/'+cat.id+'/index.html',{
       ...cat, kind:'category', category:cat.title, ogImage:publicUrl(BASE+siteCard),
-      content:'<h2>Artikel</h2><ul class="article-list">'+cat.articles.map(cardLink).join('')+'</ul>'
+      content:(cat.groups.length ? cat.groups : [{title:'Artikel',articles:cat.articles}]).map(group =>
+        '<section><h2>'+esc(group.title)+'</h2><ul class="article-list">'+group.articles.map(cardLink).join('')+'</ul></section>').join('')
     });
   }
   for(const doc of docs.values()){

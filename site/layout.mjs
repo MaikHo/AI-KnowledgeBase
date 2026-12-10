@@ -24,8 +24,12 @@ export function renderPage(d) {
   const topicLinks = nav.map((item) => {
     const active = currentPath === item.url;
     const containsActive = item.articles?.some((article) => currentPath === article.url);
-    const articles = (item.articles ?? []).map((article) =>
+    const articleItems = (articles) => articles.map((article) =>
       `<li>${navLink(article.url, article.title, article.url === currentPath)}</li>`).join('');
+    const articles = item.groups?.length ? item.groups.map((group) => {
+      const open = group.articles.some((article) => article.url === currentPath);
+      return `<li><details class="topic-subgroup"${open ? ' open' : ''}><summary>${escape(group.title)}</summary><ul>${articleItems(group.articles)}</ul></details></li>`;
+    }).join('') : articleItems(item.articles ?? []);
     return `<li class="topic-item"><details class="topic-group"${active || containsActive ? ' open' : ''}>
       <summary>${escape(item.title)}</summary>
       <ul class="topic-articles"><li>${navLink(item.url, `Übersicht: ${item.title}`, active)}</li>${articles}</ul>

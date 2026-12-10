@@ -44,3 +44,8 @@ Der [Workflow](../.github/workflows/pages.yml) prüft PRs gegen `main` ohne Depl
 Ein Push mit dem automatischen `GITHUB_TOKEN` eines anderen Workflows [löst keinen nachgelagerten Push-Lauf aus](https://docs.github.com/en/actions/concepts/security/github_token#when-github_token_triggers_workflow_runs). Einen echten redaktionellen Commit als Auslöser prüfen. Wenn ein Lauf fehlt, als Rückfall **Run workflow → main** verwenden.
 
 Nach Veröffentlichung prüfen: direkte URLs beider Vibe-Coding-Artikel samt Ressourcen und Unicode-Sprüngen, lokale Suche, Vorschaukopf und öffentlich abrufbare PNGs, Sitemap sowie Desktop/Smartphone, Tastatur, beide Farbschemata, Codekopie und Mermaid. Die tatsächliche LinkedIn-Vorschau lässt sich ohne Beitrag im [Post Inspector](https://www.linkedin.com/post-inspector/) prüfen. Die persönliche Root-Site dient als unveränderte Kontrollprobe.
+
+Neu veröffentlichte Artikel in Agentic Engineering oder C# & .NET erscheinen
+unter **Weitere Artikel**, bis sie in `topic-groups.mjs` einem Thema
+zugeordnet werden. Menügruppen ändern weder Markdown-Pfade noch öffentliche
+Artikel-URLs. Bereichsübersicht und Navigation verwenden dieselbe Zuordnung.

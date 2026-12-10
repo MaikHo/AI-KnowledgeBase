@@ -4,6 +4,7 @@ import MarkdownIt from 'markdown-it';
 import GitHubSlugger from 'github-slugger';
 import { parse as yaml } from 'yaml';
 import hljs from 'highlight.js';
+import { groupArticles } from './topic-groups.mjs';
 
 export const BASE = '/AI-KnowledgeBase/';
 export const ORIGIN = 'https://maikho.github.io';
@@ -181,5 +182,5 @@ export function makeNav(docs) {
     });
     nav.get(doc.categoryId).articles.push(doc);
   }
-  return [...nav.values()];
+  return [...nav.values()].map((category) => ({...category, groups:groupArticles(category.id, category.articles)}));
 }
