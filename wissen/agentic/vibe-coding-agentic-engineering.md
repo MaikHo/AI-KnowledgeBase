@@ -32,3 +32,5 @@ In [Maik’s B-Studio](https://github.com/MaikHo/MaiksB-Studio/pull/43) wurden f
 **Faustregel:** Einen Prototyp darfst du in einem isolierten Branch ausprobieren. Als Produktcode verdient er nachvollziehbare Anforderungen, risikogerechte Checks und eine bewusste Übernahme. Das gilt unabhängig davon, wer ihn geschrieben hat.
 
 Die [technischen Grundlagen](vibe-coding-agentic-engineering-grundlagen.md) trennen Sprachgebrauch, delegierte Arbeitsschritte und Abnahmenachweise. Dort stehen auch Versuchsanordnung, Quellen und die Grenzen der beiden Beispiele.
+
+[Workshop-Übung: KI-generierten ASP.NET-Core-PR prüfen](aspnet-review-abnahme.md)
