@@ -65,6 +65,19 @@ Das [Handbuchkapitel zur Context Compaction](https://github.com/MaikHo/Agentic-A
 
 **Kleinste Abnahme, geplant:** Auf einer leeren Testinstanz ohne externen Cache mit einem künstlichen Text über mehrere volle Blöcke prüfen: erst Referenzlauf, dann Wiederholung in derselben Testgruppe und schließlich ein Lauf in einer zweiten, bis dahin kalten Testgruppe. Modell, Prompt und Einstellungen konstant halten. Die erste Wiederholung soll wiederverwendete Tokens zeigen, die kalte Gruppe keine. Die [v0.31.0-Metriken](https://docs.vllm.ai/en/v0.31.0/usage/metrics/) liefern dafür Zähler für abgefragte und wiederverwendete Prefix-Tokens. Zählerdifferenzen sind nur in der isolierten Testinstanz eindeutig diesem Request zuzuordnen. Zeit bis zur ersten sichtbaren Antwort separat erfassen; kein Cache-Nachweis allein aus Laufzeit. Kein GPU-Lauf ausgeführt und keine Aussage über Ollama oder LM Studio.
 
+## vLLM: Kontextgrenze, Batchbudget und Warteschlange
+
+**Quellenstand: 10.12.2026, vLLM v0.31.0; Dokumentationsprüfung, kein GPU-Lauf.** Bei aktiviertem Chunked Prefill verarbeitet vLLM V1 zuerst anstehende Decode-Arbeit. Freie Plätze im Tokenbudget der Iteration nutzt es für neue Eingaben; ein zu langer Prefill wird dabei in Teile zerlegt. Das kann laufende Ausgaben flüssiger halten, während ein langer neuer Prompt in mehreren Iterationen verarbeitet wird. [Versionierte vLLM-Dokumentation](https://docs.vllm.ai/en/v0.31.0/configuration/optimization/#chunked-prefill).
+
+| Stellschraube | Was sie begrenzt |
+| --- | --- |
+| `max_model_len` | Kontext pro Anfrage, nicht die Arbeit eines gesamten Agentenauftrags. |
+| `max_num_batched_tokens` | Tokenarbeit pro Scheduler-Iteration; kein maximales Kontextfenster. |
+| `max_num_queued_reqs` | Laufende **und** wartende Anfragen im API-Prozess, nicht pro Benutzer. Überschreitung führt laut CLI-Dokumentation zu HTTP 503. |
+| `max_num_queued_tokens` | Geschätzte ausstehende Eingabetokens in der Prefill-Phase; bis zu deren Ende kann auch der bereits verarbeitete Teil noch voll zählen. |
+
+Die letzten drei Grenzen stehen in der [CLI-Referenz derselben Version](https://docs.vllm.ai/en/v0.31.0/cli/serve/#schedulerconfig). **Empfehlung für den Agent Host:** Begrenze Anfragen pro Benutzer und Hintergrundaufträge bereits vor vLLM. Miss interaktive und lange Aufträge getrennt: Wartezeit bis zur ersten sichtbaren Ausgabe, Abstand zwischen Ausgabetokens, Ablehnungen und Preemptions. Beobachte kurze Chats allein und dann zusammen mit langen Dokumentaufträgen. Halte Modell, Ausgabegrenze und Cache-Zustand konstant; passe erst danach das Batchbudget an. Ein Vergleich allein über Gesamttokens pro Sekunde zeigt nicht, ob kurze Chats im gemischten Betrieb noch gut bedienbar sind. Für Ollama und LM Studio sind diese vLLM-Schalter keine Einstellungsanleitung.
+
 ## Ollama: Cache-Treffer verändern den Prefill-Nenner
 
 **Quellstand:** Ollama [v0.40.21](https://github.com/ollama/ollama/releases/tag/v0.40.21), geprüft am 09.12.2026. Auf dem geprüften lokalen Runner-Pfad gilt: `prompt_eval_count` enthält bei vorhandenem `cache_n` neue **und** wiederverwendete Prompt-Tokens. Das native `prompt_eval_cached_count` ist optional. Der [Runner bildet die Summe](https://github.com/ollama/ollama/blob/v0.40.21/llm/llama_server.go#L1688-L1701), der [Chat-Handler reicht die Zähler durch](https://github.com/ollama/ollama/blob/v0.40.21/server/routes.go#L3425-L3444), und die [Ollama-CLI rechnet die Prefill-Rate mit der Differenz](https://github.com/ollama/ollama/blob/v0.40.21/api/types.go#L1214-L1229). Die [OpenAI-kompatible Chat-Usage](https://github.com/ollama/ollama/blob/v0.40.21/openai/openai.go#L272-L283) kann Cached Tokens getrennt führen; daraus folgt keine Verfügbarkeit der nativen Dauerfelder auf derselben Route. Die [native Chat-Doku](https://docs.ollama.com/api/chat) beschreibt die Prefill-Dauer ausdrücklich für nicht wiederverwendete Tokens.
