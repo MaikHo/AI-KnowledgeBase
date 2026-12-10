@@ -1,7 +1,7 @@
 ---
 title: "Lokale Inferenz: KV-Budget, Prefill und Decode getrennt planen"
 kind: guide
-updated: 2026-12-08
+updated: 2026-12-10
 tags: [lokale-llms, ollama, prefill, kv-cache, benchmark, orchestrierung]
 ---
 
@@ -37,6 +37,21 @@ Die native Ollama-API liefert [NDJSON](https://docs.ollama.com/api/streaming). I
 | Ressourcengrenze | Promptlängen und Parallelität schrittweise erhöhen; dieselbe Eingabespur nach Möglichkeit wiederholen. | Peak für VRAM bzw. Unified Memory, Prozess-/Cachemetriken falls verfügbar, Fehler und explizite Ablehnungen. Bei Speicherfehler, unerwartetem Egress oder festgelegter Zeitgrenze abbrechen. |
 
 **Einordnung für den Orchestrator:** Kurze interaktive und lange Hintergrundaufgaben separat budgetieren; Tokenarbeit, nicht nur Anzahl Requests, begrenzen. Ein wartender Auftrag braucht nicht automatisch einen Inferenzslot. Vor einer Hochstufung die vereinbarte TTFT und Annahmerate je Klasse gemeinsam prüfen. Die [SQLite-Queue-Probe](../agentic/workflow-checkpoints.md#praxisprobe-ein-admission-limit-tauscht-wartezeit-gegen-ablehnungen) zeigt diesen Zielkonflikt für eine synthetische Anwendungsqueue, nicht für einen Modellserver. [Handbuch Kap. 2.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/05_Ollama_und_LM_Studio.md) verortet Modellladen, Queueing und Zeit bis zum ersten Token; diese Notiz ergänzt das getrennte Lastorakel.
+
+## vLLM und Ollama: Welche Wartezeit misst der Agent?
+
+**Quellstand 10.12.2026, kein Modell- oder Lasttest.** Der [Provider-Adapter im Handbuch, Kap. 2.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/06_Provider_und_APIs.md#eine-stabile-interne-schnittstelle) hält Providerdaten und Anwendungslogik auseinander. Bei Latenzen sollte ein gemeinsamer Adapter deshalb keine unterschiedlichen Messintervalle gleich benennen.
+
+| Messpunkt | Was er beantwortet | Was er nicht beantwortet |
+|---|---|---|
+| **Agent Host:** Annahme bis Versand | Wie lange hat der eigene Scheduler diese Anfrage zurückgehalten? | Wann der Modellserver mit der Verarbeitung beginnt. |
+| **vLLM v0.31.0:** Engine-Warteschlange und Prefill | Der [Code](https://github.com/vllm-project/vllm/blob/v0.31.0/vllm/v1/metrics/stats.py#L2287-L2302) definiert Queue als erstes Einreihen bis zur ersten Zuteilung; Prefill reicht bis zum ersten Engine-Token und schließt Unterbrechungen in dieser Phase ein. Beides wird als Histogramm veröffentlicht ([Metriken](https://docs.vllm.ai/en/v0.31.0/design/metrics/)). | Reine GPU-Rechenzeit oder die Wartezeit eines bestimmten Nutzers vor dem Agent Host. |
+| **Ollama:** native Dauerfelder | Die [Chat-API](https://docs.ollama.com/api/chat) meldet unter anderem Modellladezeit und Prompt-Verarbeitungsdauer in Nanosekunden. | Ein separates, mit der vLLM-Engine-Queue gleichzusetzendes Intervall. |
+| **Client:** Versand bis zum ersten nichtleeren Antworttext | Was Python und C# am HTTP-Stream tatsächlich beobachten. Bei reinen Tool-Turns stattdessen den ersten vollständig dekodierten und validierten Tool-Vorschlag messen. | Wann intern das erste Token entstand. Header, Rollenmeldung, Thinking oder Teilargumente zählen nicht als Antworttext. |
+
+**Diagnose:** Ein schneller vLLM-Serverwert bei langsamem Client schließt Verzögerungen im Host, in der Übertragung, in der Stream-Verarbeitung oder durch Thinking nicht aus. Ein Histogramm ist kein Trace: Nicht das p95 der Engine-Queue vom p95 des Clients abziehen. Die Werte stammen nicht zwingend aus denselben Anfragen, und selbst bei exakt gepaarten Daten addieren sich Quantile nicht. **Synthetische Gegenprobe (berechnet, nicht gemessen):** Von 100 Aufrufen haben fünf je 100 ms Verzögerung in Phase A und fünf andere je 100 ms in Phase B. Mit Nearest Rank haben beide Phasen p95 = 0 ms; ihre Summe je Aufruf hat dagegen p95 = 100 ms.
+
+**Kleinste spätere Abnahme:** In Python mit `time.perf_counter_ns()`, in C# mit `Stopwatch` am selben Satz synthetischer Testfälle Host-Wartezeit, Client-Zeit bis zum ersten fachlich verwertbaren Frame und Abschluss getrennt erfassen. Zuerst eine Probe ohne Konkurrenz, dann gemischte kurze und lange Anfragen sowie einen reinen Tool-Turn. Für vLLM dazu vor und nach jedem isolierten Lastfenster die Zählerstände der Histogramme erfassen; bei Neustart oder fremder Last das Fenster als nicht isoliert kennzeichnen. Für Ollama unveränderte native Dauerfelder aus dem gültigen Abschluss übernehmen; fehlende Werte bleiben unbekannt. Erst wenn beide Clients an denselben Kontrollfällen Text, Tool-Vorschlag und Abbruch gleich zuordnen, p95 pro Lastklasse vergleichen. Es wurde kein Inferenzserver gestartet; der Plan ist noch nicht praktisch geprüft.
 
 ## Ollama: Cache-Treffer verändern den Prefill-Nenner
 
