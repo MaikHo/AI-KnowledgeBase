@@ -10,6 +10,8 @@ description: "Warum ein Tokenlimit pro Request nicht genügt und wie ein Host Mo
 
 Ein Modell mit großem Fenster kann trotzdem unverhältnismäßig teuer werden: Der Agent überträgt womöglich denselben Werkzeugkatalog und dieselben Suchergebnisse bei mehreren Modellaufrufen. Umgekehrt spart ein kleinerer Prompt wenig, wenn der Agent wegen fehlender Belege mehrfach nachladen oder neu ansetzen muss. Das Ziel ist **Ressourcenverbrauch je brauchbarem Ergebnis**, nicht die kleinste Promptzahl.
 
+Run-Budgets begrenzen Verbrauch, nicht den Zugriff auf Dateien oder Dienste. Wie sich diese zweite Grenze pro Werkzeug prüfen lässt, zeigt die Vertiefung zu [externen Sandboxes für Coding-Agenten](externe-sandboxes-coding-agenten.md).
+
 ## Drei getrennte Stellschrauben
 
 | Grenze | Was der Host durchsetzt | Was bei Erreichen passiert |
