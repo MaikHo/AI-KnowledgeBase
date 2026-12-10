@@ -91,3 +91,27 @@ Der Client plant weiter nach dem Solltakt, auch wenn vorherige Anfragen noch lau
 **Abnahme vor der ersten Messreihe:** Einen Normalfall mit allen Antworten, einen kontrollierten Voll-Queue-Fall und einen Client-Abbruch verwenden. Die 80-ms-Pause aus dem Einzelprozessversuch wird erst nach grüner Bilanz hinzugefügt. Jede geplante ID erhält genau einen Client-Endstatus: gültige Antwort, nachgewiesene Überlastabweisung, Abbruch/Timeout, anderer Fehler oder nicht gestartet. Bei Abbruch separat prüfen, ob der Server schon angenommen bzw. berechnet hat; der Client-Status allein belegt das nicht. Die p50/p95/p99 und das Maximum nur für die explizit benannte Stichprobe angeben; abgewiesene und fehlende Antworten zusätzlich zählen. Keine Produktionsgrenzwerte aus dem Loopback-Lauf ableiten.
 
 Quellen für den Prüfentwurf, geprüft am 10.12.2026: [Python 3.12: monotone Zeitmessung](https://docs.python.org/3.12/library/time.html#time.perf_counter_ns), Microsoft-Dokumentation zu PredictionEngine und Channels (oben) sowie das [Handbuchkapitel Observability](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/04_Observability.md) zur Trennung von Log, Metrik und Trace. Das ist ein noch nicht ausgeführter **HTTP-Prüfplan**, keine gemessene Dienstlatenz.
+
+## Transportprüfung über echtes Loopback-HTTP
+
+**Ausgeführt am 10.12.2026 unter Linux x64, .NET SDK 10.0.404 und Python 3.12.16:** [C#-Server](../../beispiele/mlnet-http-labor/TransportProbe.cs) und [Python-Client](../../beispiele/mlnet-http-labor/transport-probe.py) verbinden sich über echtes TCP/HTTP auf `127.0.0.1`. Das Labor bindet Kestrel an einen freien Port und gibt die Adresse aus. Es verwendet eine fiktive Berechnung statt eines ML-Modells, einen Worker, genau einen Warteplatz und vier feste IDs pro Lauf. Es misst keine Latenz.
+
+```bash
+cd beispiele/mlnet-http-labor
+dotnet run TransportProbe.cs
+# In einem zweiten Terminal dieselbe, neu ausgegebene Loopback-Adresse verwenden:
+python3 transport-probe.py http://127.0.0.1:PORT
+```
+
+| Fall | Was der Client feststellt | Was der Server separat bestätigt |
+| --- | --- | --- |
+| 1 · Worker beschäftigt | Nach dem Freigabesignal vollständiger HTTP-200-Body mit passender ID. | Der erste Auftrag war vor dem Signal im Worker. |
+| 2 · angenommen, dann Verbindung geschlossen | Der Client liest absichtlich keine Antwort. | Kestrel erkennt den Abbruch; der angenommene Auftrag wird beim Auslesen vor der Berechnung übersprungen. |
+| 3 · Queue voll | HTTP 503 mit expliziter Abweisung und passender ID. | Der Auftrag wurde nicht aufgenommen. |
+| 4 · Platz wieder verfügbar | Vollständiger HTTP-200-Body. | Der Auftrag wurde nach dem Auslesen des abgebrochenen Eintrags berechnet. |
+
+**Ergebnis:** Fünf frische Serverprozesse lieferten dieselbe Vier-ID-Bilanz: zwei vollständige erfolgreiche Antworten, eine ausdrückliche HTTP-Abweisung und ein angenommener, vor der Berechnung abgebrochener Auftrag. Die Reihenfolge folgt beobachtbaren Zuständen, nicht den Wartezeiten zwischen Abfragen. Das Zehn-Sekunden-Limit beendet einen hängenden Prüflauf. Die lokalen Zustands- und Freigabe-Endpunkte sind Prüfwerkzeuge für synthetische IDs, keine Schnittstellen für einen Produktivdienst.
+
+**Warum das zählt:** Eine fehlende Client-Antwort allein unterscheidet weder volle Queue noch Abbruch nach Aufnahme; dafür braucht es eine korrelierbare Rückmeldung oder einen eigenen serverseitigen Beleg. Die Probe erfasst noch keinen Abbruch während der eigentlichen Modellrechnung, keine Latenzverteilung und keine reale Last. Der nächste Messschritt ersetzt die fiktive Berechnung durch denselben ML.NET-Klassifikator und verwendet den oben beschriebenen Takt- und Zeitvertrag.
+
+Quellen für die Transportgrenze: [Microsoft Learn: Kestrel-Endpunkte und dynamische Ports](https://learn.microsoft.com/aspnet/core/fundamentals/servers/kestrel/endpoints#dynamic-port-binding), [`HttpContext.RequestAborted`](https://learn.microsoft.com/aspnet/core/fundamentals/use-http-context#requestaborted), [Python 3.12: Asyncio-Streams](https://docs.python.org/3.12/library/asyncio-stream.html).
