@@ -1,5 +1,8 @@
 ---
 title: "ML lokal messen: Vorhersagelatenz und Aufwand pro geprüftem Fall"
+kind: guide
+updated: 2026-12-10
+tags: [dotnet, csharp, python, machine-learning, mlnet, evaluation]
 ---
 
 # ML lokal messen: Vorhersagelatenz und Aufwand pro geprüftem Fall
