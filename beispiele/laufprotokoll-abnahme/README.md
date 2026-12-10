@@ -41,7 +41,7 @@ Der zweite Versuch nutzt einen lokalen HTTP-Server auf `127.0.0.1`, separate HTT
 
 Am 10.12.2026 unter Linux mit Python 3.12.16 und SQLite 3.53.1 zweimal in getrennten Prozessen ausgeführt (`-I` und `-I -O`): je zehn Prüfungen, gleiche Ausgabe. Vier beabsichtigte POST-Anfragen führten zu zwei Datenbankzeilen; die Rücklesung erzeugte keinen weiteren POST. Der [HTTP-Standard zu Idempotenz](https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2) unterscheidet automatische Wiederholungen von bekannt idempotenten Operationen. In dieser Probe stammt die Entduplizierung ausdrücklich vom fachlichen Datenbankschlüssel, nicht von POST.
 
-**Grenze:** Ein absichtlich geschlossener Loopback-Socket ist kein Produktionsproxy, kein Read-Timeout und kein Prozessabsturz. Ein 404 beweist bei fremden Diensten nicht allgemein, dass eine Wirkung ausblieb: Autorisierung, Replikationsverzug und Antwortvertrag sind gesondert zu prüfen. Keine Parallel-Worker und keine Erhebung gegen Drittanbieter. Die .NET-Variante ist separat beschrieben.
+**Grenze:** Ein absichtlich geschlossener Loopback-Socket ist kein Produktionsproxy, kein Read-Timeout und kein Prozessabsturz. Ein 404 beweist bei fremden Diensten nicht allgemein, dass eine Wirkung ausblieb: Autorisierung, Replikationsverzug und Antwortvertrag sind gesondert zu prüfen. Keine Parallel-Worker und keine Erhebung gegen Drittanbieter. Die .NET-Variante ist separat beschrieben. Für PostgreSQL trennt der [Standby-Abnahmeplan](../../wissen/dotnet/postgresql-quittung-primary-replikat.md) einen fehlenden Treffer bei Replikationsverzug vom bestätigten Zielzustand; dieser Plan wurde hier nicht ausgeführt.
 
 ## Gegenprobe in C#: Kestrel und HttpClient
 
