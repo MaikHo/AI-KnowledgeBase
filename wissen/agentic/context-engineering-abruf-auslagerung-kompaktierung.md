@@ -1,7 +1,7 @@
 ---
 title: "Context Engineering: Werkzeugabruf, Auslagerung und Kompaktierung vergleichen"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-11
 tags: [context-engineering, tools, compaction, agent-harness, evaluation]
 description: "Forschungs- und Erfahrungsbefunde vergleichen und in einen prüfbaren Entwurf für lokale Agenten übersetzen."
 ---
@@ -21,6 +21,14 @@ description: "Forschungs- und Erfahrungsbefunde vergleichen und in einen prüfba
 | [OpenAI: Harness Engineering](https://openai.com/index/harness-engineering/) und [Anthropic: Long-running Agents](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents), Erfahrungsberichte | Ein kurzes `AGENTS.md` als Wegweiser zu versionierten Belegen bzw. getrennte Fortschrittsnotizen und strukturierte Akzeptanzfälle helfen bei neuen Kontextfenstern. | Kein isolierter Kosten-/Qualitätsvergleich. Fortschrittsnotiz ist eine Navigationshilfe, nicht die Autorität für Berechtigungen oder den Abschluss; Git, Testbeleg und Task-Zustand prüfen. |
 
 Direkte Studien zur Übertragbarkeit auf ein bestimmtes lokales Modellprofil, eine Dokumentenmischung oder einen betrieblichen Workflow sind durch diese Quellen **nicht nachgewiesen**. Alle Quellen am 09.12.2026 geprüft. Die Texte erklären verschiedene Engpässe: großes anfängliches Tool-Inventar, wiederholte lange Beobachtungen, und Verlust des fachlichen Zustands beim Wiederanlauf. Die Techniken ergänzen sich, ersetzen sich aber nicht.
+
+### Praxisbericht: Ein größeres Fenster kann trotz niedrigerer Tokenrate Zeit sparen
+
+[Robin Douglas, öffentlicher Erfahrungsbericht](https://de.linkedin.com/posts/robin-frederic-douglas_artificialintelligence-localai-softwareengineering-activity-7537041175715790848-wdlM), geprüft am 11.12.2026: Für eine Python-Sortieraufgabe mit Qwen4-35B-A3B auf einer RTX 4070 Ti Super (16 GB) stellt der Autor zwei Läufe gegenüber. Aus dem festen Fenster mit 32.768 Tokens wurden bei serverseitiger Größenwahl laut Bericht rund 291.000. Die Generierung sank von 51,25 auf 47,76 Tokens/s; zugleich meldet er 133.320 statt 48.315 verarbeitete Prompt-Tokens, drei statt null Kontextüberschreitungen und 29:38 statt 28:11 Minuten reine Inferenzzeit. Der zweite Entwurf vermied laut Autor frühere Entwurfsfehler; die Messung des Speicherverbrauchs im erzeugten Python-Code blieb methodisch fehlerhaft.
+
+**Was daraus nicht folgt:** Die Promptzahl über den Lauf ist nicht die gleichzeitig belegte Fenstergröße. Der Beitrag legt die genaue Zählung, den Cachezustand, die vollständigen Einstellungen und die GPU-/RAM-Aufteilung nicht offen. Zwei Läufe trennen mögliche Ursachen wie Kontextkürzung, Cache und unterschiedlichen Agentenverlauf nicht. Die 291.000 Tokens sind weder ein Nachweis vollständiger GPU-Residenz noch eine Empfehlung für andere Modelle oder Server. Die [llama.cpp-Serverdokumentation](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md#response-format) unterscheidet bei aktivierten Fortschrittsmeldungen neu verarbeitete Prompt-Tokens (`prompt_n`) von wiederverwendeten (`cache_n`); ob der Bericht dieselben Felder verwendet, ist offen.
+
+**Prüfidee, nicht ausgeführt:** Bei festem Modell-Digest, gleicher Quantisierung, identischem Harness, gleicher Aufgabe und derselben Abnahme jeweils nur die Fenstergröße ändern (z. B. 32K und 64K). Mehrere frische Sessions pro Einstellung; Cachezustand und Reihenfolge kontrollieren. Modellaufrufe, Kompaktierungen, höchsten tatsächlichen Request-Kontext, frische und wiederverwendete Tokens, VRAM/RAM, Gesamtzeit und fachlich bestandene Läufe getrennt erfassen. Für einen geteilten Server zusätzlich die Wartezeit eines parallelen kurzen Chats messen. Erst dann über ein Standardprofil entscheiden.
 
 ## So würde ich es in einem .NET-Agent-Host bauen
 
