@@ -72,6 +72,8 @@ Evals stehen in der Reihenfolge als eigene Übung, **einfache Prüforakel kommen
 
 [Streaming, Abschluss und Abbruch](../lokal/ollama-streaming-abschluss-und-abbruch.md) erklärt den nativen Ollama-Vertrag und gemeinsame Prüffälle für C# und Python.
 
+[Semantic Kernel, Microsoft.Extensions.AI oder Agent Framework?](../dotnet/semantic-kernel-extensions-ai-agent-framework.md) grenzt Modellanschluss, bestehende Plugins und Agenten-Workflows ab.
+
 ## Primärquellen
 
 - [Microsoft.Extensions.AI](https://learn.microsoft.com/en-us/dotnet/ai/ai-extensions) und [Agent Framework: Observability](https://learn.microsoft.com/en-us/agent-framework/agents/observability/).

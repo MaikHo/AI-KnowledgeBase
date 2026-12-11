@@ -27,6 +27,10 @@ OpenAI-kompatible Streams verwenden dagegen Server-Sent Events. Dort ist eine JS
 | Terminalobjekt mit Ausgabegrenze | Ende der Generierung erkannt, Ausgabe fachlich auf Vollständigkeit prüfen; abgeschnittene Toolargumente nie ausführen. |
 | Terminalobjekt mit normalem Ende | Antwort darf zur fachlichen Prüfung; ein Agentenauftrag braucht weiterhin seinen eigenen Nachweis. |
 
+## Neu verbinden oder neu ausführen?
+
+Ein sichtbarer Textanfang ist kein Nachweis, dass der Auftrag beendet ist. Eine rein lesende Anfrage kann die Anwendung nach einem Transportfehler bewusst als neuen Versuch starten, solange das Laufbudget es zulässt. Bereits angezeigten Text nicht unbesehen mit dem neuen Versuch verketten. Sobald ein Werkzeug eine Änderung ausgelöst haben könnte, vor einem Retry zuerst den tatsächlichen Effekt unter der stabilen Auftrags-ID prüfen. Aus einem Verbindungsfehler folgt nicht, dass die Änderung ausgeblieben ist. Für die spätere Anzeige im Browser gilt zusätzlich: [SignalR-Reconnect ersetzt keine persistente Inbox](../dotnet/signalr-reconnect-ist-keine-inbox.md).
+
 ## Quellengestützter Prüfplan
 
 **C#:** Antwort per `HttpCompletionOption.ResponseHeadersRead` öffnen und nativen Body zeilenweise lesen. Das CancellationToken für das tatsächliche Lesen und eine separate Gesamtlaufzeit verwenden; unter diesem Abschlussmodus endet die Wirkung von `HttpClient.Timeout` mit dem Empfang der Header. [Microsoft: HttpCompletionOption](https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httpcompletionoption)

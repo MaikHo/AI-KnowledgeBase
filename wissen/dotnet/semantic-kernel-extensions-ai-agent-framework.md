@@ -1,0 +1,38 @@
+---
+title: "Semantic Kernel, Microsoft.Extensions.AI oder Agent Framework?"
+kind: guide
+updated: 2026-12-11
+tags: [dotnet, python, agentic, ollama, workflows]
+description: "Modellanschluss, bestehende Kernel-Plugins und Agenten-Workflows unterscheiden und für eine lokale Anwendung gezielt auswählen."
+---
+
+# Semantic Kernel, Microsoft.Extensions.AI oder Agent Framework?
+
+Du willst eine Frage zu einem lokalen Handbuch beantworten. Dafür brauchst du zunächst Zugriff auf das Modell und einen belastbaren Seitenbeleg. Wenn später ein Auftrag nach einem Neustart weiterlaufen und auf eine Freigabe warten soll, hast du eine andere Aufgabe. Die drei Bibliotheken sind deshalb keine Pflichtstationen auf demselben Lernpfad.
+
+| Baustein | Was er dir abnimmt | Wann er sinnvoll ist |
+| --- | --- | --- |
+| **Microsoft.Extensions.AI** | Gemeinsame .NET-Schnittstellen wie `IChatClient` und `IEmbeddingGenerator`; konfigurierbare Middleware etwa für Telemetrie oder Funktionsaufrufe. Der Adapter verbindet die Schnittstelle mit dem konkreten Provider. | Neu anfangen mit Chat, Streaming oder Retrieval. Für einen festen Ablauf reicht oft Anwendungscode; dazu ist weder Kernel noch Agent Framework nötig. [Microsoft: AI-Abstraktionen](https://learn.microsoft.com/en-us/dotnet/core/extensions/artificial-intelligence) |
+| **Semantic Kernel** | Bindet unter anderem Modellservices, Prompt-Vorlagen und als Plugins registrierte Funktionen in einen `Kernel` ein. Die Bibliothek hat auch eigene Agententypen; sie ist nicht bloß ein Modellclient. | Bestehende Kernel-Plugins und ihre Tests weiterverwenden. Bei einer Migration zuerst ein Plugin am neuen Aufrufvertrag prüfen, statt alles neu zu schreiben. [Semantic-Kernel-Quellprojekt](https://github.com/microsoft/semantic-kernel) · [Microsoft: Migrationsleitfaden](https://learn.microsoft.com/en-us/agent-framework/migration-guide/from-semantic-kernel/) |
+| **Microsoft Agent Framework (MAF)** | Agenten, Sessions und explizite Workflows aus Code und Agenten. `ChatClientAgent` kann in .NET auf einem `IChatClient` aufbauen, ohne einen Semantic Kernel vorauszusetzen. Der Workflow-Builder verbindet Verarbeitungsschritte und bietet Checkpoints; er ist keine vollständige Aufgabenverwaltung. | Wenn Sessions, Verzögerungen, Rückfragen oder ein überprüfbarer mehrstufiger Ablauf zusätzlichen Code rechtfertigen. [Agenten](https://learn.microsoft.com/en-us/agent-framework/concepts/agents/) · [Workflows](https://learn.microsoft.com/en-us/agent-framework/concepts/workflows/) |
+
+**Prüfstand 11.12.2026:** [Microsoft.Extensions.AI 11.1.0](https://www.nuget.org/packages/Microsoft.Extensions.AI/11.1.0), Semantic Kernel [.NET 1.83.0](https://github.com/microsoft/semantic-kernel/releases/tag/dotnet-1.83.0) und [Python 1.48.0](https://github.com/microsoft/semantic-kernel/releases/tag/python-1.48.0), Agent Framework [.NET 1.29.0](https://github.com/microsoft/agent-framework/releases/tag/dotnet-1.29.0) und [Python 1.27.0](https://pypi.org/project/agent-framework-core/1.27.0/). Das sind einzeln belegte Referenzversionen, kein zusammen getesteter Paket-Lock. Der Reifegrad zusätzlicher Pakete und Schnittstellen ist separat zu prüfen.
+
+## Ein Beispiel, zwei Sprachwege
+
+Aufgabe: **„Finde im Handbuch den Absatz zum Abbrechen einer Vorschau und nenne Seite und Revision.“** Lass die Anwendung zuerst in einem freigegebenen Testbestand suchen. Der Modellaufruf fasst die zurückgelieferten Treffer zusammen. Die Anwendung prüft danach, ob der Beleg tatsächlich zu den Treffern gehört. Kein Treffer bedeutet „nicht belegt“, nicht „frei ergänzen“.
+
+- **C#:** Zunächst `IChatClient.GetResponseAsync` am Provider-Adapter. Wenn ein Agent eine eigene Sitzung oder Werkzeugschleife braucht, kann ein passender Client mit `AsAIAgent` eingebunden werden. Microsoft zeigt dafür [OllamaSharp mit lokalem Endpoint](https://learn.microsoft.com/en-us/agent-framework/integrations/by-component/model-providers/ollama).
+- **Python:** Dieselbe Prüfung lässt sich mit einem direkten lokalen HTTP-Client beginnen. Bei Bedarf dokumentiert MAF einen eigenen `OllamaChatClient` – und separat einen OpenAI-kompatiblen Client mit bewusst gesetztem lokalem Endpoint. Das ist keine Python-Ausgabe von Microsoft.Extensions.AI. [Lokale MAF-Anbindung](https://learn.microsoft.com/en-us/agent-framework/integrations/by-component/model-providers/ollama) · [Python-Adapter und Endpoints](../lokal/openai-python-lokale-api-vertraege.md)
+
+Für beide Wege genügen zum Vergleich zunächst dieselben Fixtures: **gültige Fundstelle** → richtige Dokumentrevision und Seite; **kein Treffer** → keine erfundene Seite; **fremde Revision** → Beleg zurückweisen. Das misst den Fachvertrag, nicht die Qualität oder Geschwindigkeit eines konkreten Modells. Die lokale Modellanbindung setzt keinen Cloud-Dienst voraus; gehostete Extras werden damit nicht automatisch lokal verfügbar. Ob ein bestimmtes Modell zuverlässig Tools aufruft, muss separat geprüft werden.
+
+## Erst dann einen Workflow einführen
+
+Angenommen, der Assistent soll später einen Änderungsvorschlag **vorbereiten**, darin belegte und unbelegte Aussagen trennen und erst nach einer Entscheidung weiterarbeiten. Das sind nachvollziehbare Stufen. Ein expliziter Graph kann diese Reihenfolge abbilden. Die [bereits eingeordnete Planner-Writer-Demo](../agentic/design-patterns-maf-planner-writer.md) zeigt den Übergang zwischen Verarbeitungsschritten, aber keinen Nachweis für Produktivbetrieb oder Wiederanlauf. Die [Tool- und Freigabe-Notiz](agent-framework-tool-aufrufe-und-freigaben.md) zeigt, wer Funktionsaufrufe in .NET ausführt.
+
+Ein [Workflow-Checkpoint](https://learn.microsoft.com/en-us/agent-framework/workflows/checkpoints) hält für die Fortsetzung den Ablaufzustand fest. Ob eine Freigabe noch gültig ist oder ein externes System eine Änderung bereits übernommen hat, muss die Anwendung davon getrennt prüfen. Sonst kann ein Neustart nach einem externen Erfolg denselben Auftrag erneut auslösen. Siehe [Checkpoints und Crash-Grenzen](../agentic/workflow-checkpoints.md).
+
+**Empfehlung:** Für neue .NET-Projekte beim Modellclient beginnen. Einen vorhandenen Kernel wegen funktionierender Plugins behalten, nicht wegen des Namens migrieren. MAF für einen klar umrissenen Agenten oder Ablauf ergänzen, sobald der zusätzliche Nutzen an denselben Testfällen sichtbar wird. Kein Paket löst automatisch Fachprüfung, Zugriffsrechte oder Betrieb.
+
+**Nachweisgrenze:** Dokumentations-, Paket- und Releaseprüfung; kein Build, Modelltest, Migrationslauf oder Serverzugriff für diesen Vergleich.
