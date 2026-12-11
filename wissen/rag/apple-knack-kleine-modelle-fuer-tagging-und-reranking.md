@@ -22,6 +22,12 @@ Beim Tagging speichert Knack Zwischenrepräsentationen der verfügbaren Optionen
 
 Quelle: [Preprint, Abschnitte 4–6 und Anhang A](https://arxiv.org/html/2612.14239v1). Die Arbeit berichtet auch klare Nachteile bei Wissensfragen und mehrstufiger Logik. Der schnelle Ausführungspfad enthält nicht die gesamte Arbeit fürs Nachtrainieren. Anhang H beschreibt getrennte GPU-Worker für das Training; auf einer gemeinsam genutzten GPU wäre zusätzlich zu prüfen, wie sich Teacher und Training auf Wartezeiten auswirken.
 
+### Durchsatz, Antwortzeit und Speicher getrennt lesen
+
+Im Reranking-Vergleich mit dem 8B-Modell nennt Abschnitt 5 rund **19× für den GPU-Teil** und **9,1× für den gesamten gemessenen Suchpfad**. Das sind Durchsatzvergleiche. Abschnitt 6.3 nennt zusätzlich eine andere Messgröße: Für die BM25-Variante auf H100 bei Batchgröße 1 lag der Median bei 377 ms für den gemessenen Pfad und bei 64 ms im Modell. Keiner dieser Werte ist die Wartezeit einer Chat-Anfrage auf einem gemeinsam genutzten Rechner.
+
+Für ein größeres Korpus fällt außerdem Speicher außerhalb der GPU an. Beim Reranking auf MS MARCO berichtet die Arbeit gut 2 TB Host-Speicher für die Passage-Bank und 45 GB für deren Suchschlüssel. Das ist ein Befund zu diesem Korpus und Aufbau, keine generelle Mindestanforderung. Die Kostenschätzung mit Teacher und Nachtraining vergleicht andere Baselines und darf nicht aus dem Durchsatzfaktor extrapoliert werden. [Preprint, Abschnitte 5 und 6.3, Anhang A](https://arxiv.org/html/2612.14239v1)
+
 ## Empfehlung für lokale Systeme
 
 Erst einen **festen Reranker ohne laufendes Training** gegen die bisherige Suchreihenfolge prüfen. Ein verfügbarer Vergleichskandidat ist [Qwen3-Reranker-0.6B](https://huggingface.co/Qwen/Qwen3-Reranker-0.6B); das ist ein eigenständiges Modell, nicht Knack. Fälle mit Ergebnis und ohne passende Quelle getrennt auswerten. Kandidaten-Recall vor dem Reranking und nDCG@10 danach erfassen. Dazu p95-Wartezeit, Durchsatz und VRAM unter paralleler Chatlast messen. Zugriffsfilter gelten schon vor der Kandidatenauswahl; der Ranker erteilt keine Berechtigungen. Die ursprüngliche Reihenfolge kann als Rückfall dienen.
