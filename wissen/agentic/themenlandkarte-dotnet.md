@@ -1,7 +1,7 @@
 ---
 title: "Themenlandkarte: Agentic AI mit C# und .NET"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-11
 tags: [dotnet, agentic, lernpfad, evaluation, architektur]
 ---
 
@@ -55,6 +55,14 @@ Für lange Projekte: [Ereignisgesteuerte Agenten und fortsetzbare Aufgaben](erei
 | 7 · Multi-Agent | Recherche- und Prüferrolle koppeln, etwa mit [MAF Handoff](https://learn.microsoft.com/en-us/agent-framework/workflows/orchestrations/handoff). | Handoff hat klaren Scope, Budget und Ergebnisformat. Gleiche Fixtures gegen die Ein-Agenten-Baseline prüfen; nur bei belegtem Vorteil übernehmen. |
 
 Evals stehen in der Reihenfolge als eigene Übung, **einfache Prüforakel kommen aber ab Schritt 1 mit**. Die kleine Übungsreihe ersetzt weder [Revisionsfreigabe](freigaben-einmalig-dotnet.md) noch [Wiederanlaufnachweis](workflow-checkpoints.md).
+
+## .NET-Einstieg ohne Cloud- oder Sprachwechsel
+
+[Sandeep Pal: .NET-Lernroadmap](https://www.linkedin.com/posts/sandeeppal_dotnet-csharp-generativeai-share-7537024538153324544-WoBC/), öffentlicher Lernvorschlag, geprüft am 11.12.2026. Übertragbar sind Modellgrundlagen, Integration, Retrieval, Agenten und Betrieb. Der 90-Tage-Plan ist eine Empfehlung des Autors, kein Nachweis für Dauer oder Produktionsreife. Semantic Kernel, Agent Framework, Azure und Gemini sind keine gemeinsame Voraussetzung für die erste lokale Übung.
+
+**Praktischer Einstieg:** Einen Dokumentenassistenten auf synthetischen Daten stufenweise ausbauen. Zuerst eine C#-Konsolenanwendung mit `IChatClient` gegen Ollama; dann Belege mit Seitenverweis zurückgeben; danach genau ein lesendes Werkzeug ergänzen und falsche Argumente im Host ablehnen. [Microsofts lokaler Quickstart](https://learn.microsoft.com/en-us/dotnet/ai/quickstarts/chat-local-model) zeigt den Modellanschluss. [Microsoft.Extensions.AI](https://learn.microsoft.com/en-us/dotnet/core/extensions/artificial-intelligence) dokumentiert die Schnittstellen für Chat und Embeddings. Das Agent Framework ist erst dann zusätzlich interessant, wenn Agenten oder explizite Workflows ein konkretes Problem lösen. [Framework-Übersicht](https://learn.microsoft.com/agent-framework/overview).
+
+**Python bleibt eine zweite Option:** Dasselbe Fachbeispiel mit denselben Testdaten beurteilen, etwa Dokument-ID, Fundstelle und „kein belegter Treffer“. Für Tool-Aufrufe gibt es bereits ein [gemeinsames Offline-Eval in Python und C#](openai-cookbook-tool-eval-python-und-csharp.md). Der Test weist dieselben Erwartungen nach, nicht gleiches Modellverhalten. Für einen geteilten lokalen Server beim Lernprojekt zusätzlich die Wartezeit eines parallelen kurzen Requests erfassen; ein erfolgreicher Einzellauf ist kein Kapazitätsnachweis. Kein neuer Lauf für diese Einordnung.
 
 ## Primärquellen
 
