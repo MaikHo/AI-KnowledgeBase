@@ -71,6 +71,25 @@ Der [Scheduler](https://github.com/ollama/ollama/blob/v0.40.21/server/sched.go#L
 
 **Für Agenten:** Modellgrenze aus den Metadaten, feste Grenze einer konkreten Konfiguration (falls gemeldet) und beobachtete Allokation aus `/api/ps` getrennt protokollieren. Ein fehlendes Feld nicht durch die Modell-Maximalgröße ersetzen. Für einen späteren lokalen Test mit einem synthetischen Prompt automatische und explizite Einstellungen separat messen, den Modell-Digest sowie die Platzierung zurücklesen und prüfen, ob der relevante Teil des Prompts erhalten blieb. Kein absichtlich herbeigeführter Speicherfehler als Voraussetzung. [Handbuch Kap. 2.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/05_Ollama_und_LM_Studio.md) erklärt den getrennten lokalen Betrieb beider Provider; die Felder hier gelten nicht für LM Studio.
 
+#### Zwei Beobachtungen statt eines Defaultwerts
+
+**Quellenstand: Ollama v0.40.21.** Der [native `POST /api/show`-Handler](https://github.com/ollama/ollama/blob/v0.40.21/server/routes.go#L1810-L1848) wertet für lokale Modellinformationen die [Anfrageoptionen](https://github.com/ollama/ollama/blob/v0.40.21/api/types.go#L910-L924) aus. Beispiel für eine ausschließlich lokale Probe: `{"model":"<lokales-gguf>","options":{"num_ctx":8192}}`. Den Gegenfall mit demselben lokalen Modell ohne `options` prüfen; er ist nur dann automatisch, wenn auch keine Modell- oder Servereinstellung den Kontext festlegt. Die Antwort kommt aus der Metadatenroute. Die laufende Allokation kann erst separat über [`GET /api/ps`](https://docs.ollama.com/api/ps) beobachtet werden. Die Zahl aus `show` nicht aus einem nicht zugeordneten `ps`-Eintrag bestätigen.
+
+Beim Einlesen eine optionale Zahl behalten. Beispiel, wenn der JSON-Wert bereits als Objekt vorliegt:
+
+```csharp
+int? fixedContext = json.TryGetProperty("serving_context_length", out var value)
+    && value.ValueKind == JsonValueKind.Number
+    && value.TryGetInt32(out int n) && n > 0 ? n : null;
+```
+
+```python
+n = reply.get("serving_context_length")
+fixed_context = n if type(n) is int and n > 0 else None
+```
+
+`json` bezeichnet hier ein `System.Text.Json.JsonElement` mit Objektwurzel, `reply` ein Python-Dictionary. Als gemeinsame Kontrollfälle ein fehlendes Feld, eine positive ganze Zahl und einen ungültigen Wert verwenden. Nur die positive Zahl darf ein festes Limit liefern; bei fehlender Angabe gelten weiterhin die konservativen Grenzen des eigenen Hosts. Die Trennung von Providerdaten und Host-Policy folgt [Handbuch Kap. 2.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/06_Provider_und_APIs.md). Quellprüfung und Beispielentwurf, nicht gegen einen laufenden Server ausgeführt.
+
 ## Cache-Gruppen in vLLM
 
 **Quellenstand: 10.12.2026, vLLM v0.31.0.** Prefix Caching spart Rechenarbeit für bereits aufbereitete Prompt-Anfänge. vLLM speichert vollständige Blöcke; in den Schlüssel gehen die Blocktokens und der Hash des vorherigen Blocks ein. Wechselt früh im Prompt eine Versionsnummer oder die Tool-Reihenfolge, kann auch der unveränderte Text danach nicht mehr auf den alten Blöcken aufbauen. Das Eingabefenster wird dadurch nicht größer, und das Modell generiert seine Antwort nicht aus dem Cache. [vLLM: Prefix-Caching-Design](https://docs.vllm.ai/en/v0.31.0/design/prefix_caching/).
