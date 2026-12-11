@@ -1,7 +1,7 @@
 ---
 title: "MCP-Protokollverhandlung über STDIO und HTTP"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-11
 tags: [mcp, transport, dotnet, testing]
 description: "Zwei reproduzierte Matrizen prüfen MCP-Revisionspins über STDIO sowie HTTP-Session-Modi."
 ---
@@ -57,6 +57,15 @@ diff -u erwartet.txt beobachtet.txt
 ```
 
 **Konsequenz:** Verhandelte Revision und Session-Policy als sichtbares Integrationsergebnis erfassen. Bei verbindlicher moderner Revision den Client pinnen und eine Ablehnung als Konfigurationsfehler behandeln; automatischen Fallback nur bewusst erlauben. Wenn genau die ältere Session-Funktionalität und zugleich moderne Anfragen nötig sind, den Hybridmodus separat prüfen. Auch dann dürfen Projektzustand, Rechte und Freigaben nicht in einer Http-Session aufgehen. Der fehlende GET-Stream und die neue Rolle von POST für moderne Anfragen stehen in der [Transportspezifikation 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http); das konkrete Modusverhalten im [C# SDK 2.4.1](https://github.com/modelcontextprotocol/csharp-sdk/blob/v2.4.1/src/ModelContextProtocol.AspNetCore/HttpServerSessionMode.cs). Das ergänzt [Handbuch Kap. 6.2](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/02_MCP.md) um die gemessene Betriebsoption für Alt- und Neuanfragen auf demselben Endpunkt.
+
+## Transportabbruch ist versionsabhängig (11.12.2026)
+
+| Gepinnte Revision, Streamable HTTP | Bedeutung eines geschlossenen SSE-Stroms | Wiederaufnahme |
+| --- | --- | --- |
+| [2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#sending-messages) | Eine unterbrochene Verbindung gilt nicht als Stornierung eines Auftrags. Der Client signalisiert den Abbruch ausdrücklich mit `CancelledNotification`. | Wenn der Server Wiederaufnahme unterstützt und Ereignis-IDs liefert, kann der Client den Strom über `Last-Event-ID` fortsetzen. |
+| [2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http#cancellation) | Der Server behandelt die Schließung des SSE-Antwortstroms als Abbruch der betreffenden Anfrage und soll die Arbeit so früh wie praktisch möglich stoppen. Über diesen HTTP-Transport wird dafür keine separate `notifications/cancelled` erwartet. | Der [neue Transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http#sse-streaming) unterstützt keine SSE-Wiederaufnahme über `Last-Event-ID`. |
+
+**Betriebsfolge:** Ist nach dem Verbindungsende unklar, ob eine externe Aktion bereits wirksam war, darf der Client sie nicht blind als neue Aktion starten. Wenn vorgesehen, zuerst den fachlichen Auftrags- oder Zielzustand lesen. Transportabbruch und Rückgängigmachen bereits ausgeführter Aktionen sind verschiedene Dinge. **Nur Quellenprüfung:** Der oben beschriebene Kestrel-Loopback hat diese Abbruchpfade nicht ausgeführt; die Tabelle beschreibt die Spezifikation, nicht einen gemessenen SDK- oder Proxyvertrag.
 
 [Zur Übersicht über MCP 2026-07-28](protokoll-2026-07-28.md).
 
