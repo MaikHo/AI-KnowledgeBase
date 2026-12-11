@@ -1,7 +1,7 @@
 ---
 title: "openai-dotnet: Lokaler Chat-Adapter mit explizitem Fehlervertrag"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-11
 tags: [openai, dotnet, csharp, ollama, lm-studio, streaming]
 ---
 
@@ -10,6 +10,14 @@ tags: [openai, dotnet, csharp, ollama, lm-studio, streaming]
 Der offizielle .NET-Client ist der direkte C#-Kandidat, wenn der **konkret benötigte** Teil der OpenAI-API zum Modellserver passt. Für einen eigenen Agenten ist er ein typisierter **Infrastrukturadapter**, kein Agentenframework. Klein anfangen: ein Client für den bestätigten lokalen Chat-Endpunkt, stabile Anwendungs-DTOs, keine Server-spezifischen Response-IDs in Domänenobjekten und keine automatische Cloud-Ausweichroute. Native Ollama- oder LM-Studio-Schnittstellen separat anbinden, wenn sie einen nachgewiesenen Vorteil liefern.
 
 Geprüft am 09.12.2026: [OpenAI_2.15.0](https://github.com/openai/openai-dotnet/releases/tag/OpenAI_2.15.0) vom 05.11.2026, Commit `df2ac26b0f46`, [MIT](https://github.com/openai/openai-dotnet/blob/df2ac26b0f466aa022d5418833cdf70d86cfd40a/LICENSE). Das ist der geprüfte stabile GitHub-Release, kein Nachweis einer lokal installierten NuGet-Version.
+
+## LM Studio: Sitzungs-ID ist keine Auftrags-ID
+
+LM Studio dokumentiert mehrere Verträge. Beim nativen [`POST /api/v1/chat`](https://lmstudio.ai/docs/developer/rest/chat) ist die [serverseitige Gesprächsfortsetzung](https://lmstudio.ai/docs/developer/rest/stateful-chats) standardmäßig aktiv. Der Server liefert `response_id`; ein Folgeaufruf referenziert sie mit `previous_response_id`. Für einen neuen Einmalaufruf ohne Fortsetzung dokumentiert LM Studio `store: false`; dieser liefert keine `response_id`. In der separat dokumentierten kompatiblen [`POST /v1/responses`-Route](https://lmstudio.ai/docs/developer/openai-compat/responses) stammt der Folgezeiger dagegen aus `id`. Das ist weder derselbe Response-Vertrag wie im nativen Chat noch die `/v1/chat/completions`-Route des folgenden C#-Beispiels.
+
+**Folge für einen Agent Host:** Ein Provider-Zeiger kann helfen, ein Gespräch fortzusetzen. Der Host hält Auftrags-ID, Phase, Rechte und tatsächlich beobachtete Wirkungen getrennt. Weder ein Modellwechsel noch ein Prozessneustart dürfen den Fachauftrag allein aufgrund einer alten Provider-ID als fortsetzbar oder beendet markieren. Die geprüfte Doku belegt hier weder ID-Portabilität zwischen den Routen noch Lebensdauer oder Wiederanlauf nach einem Serverneustart. `store: false` ist für diesen Chat-Vertrag dokumentiert, kein Nachweis dafür, dass keine Betriebslogs oder sonstigen Daten vorhanden sind. [Handbuch zur Trennung von Provider und Client](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/06_Provider_und_APIs.md).
+
+**Gemeinsamer Prüfentwurf für C# und Python:** Je Endpoint den dokumentierten ID-Namen separat prüfen. Einen nativen synthetischen Erstaufruf mit `store: false` auf fehlenden Folgezeiger prüfen und einen unbekannten Folgezeiger als nicht fortsetzbaren Provider-Zustand behandeln. Keinen automatischen Wechsel der Route oder doppelte Fachwirkung auslösen. Herstellerdokumentation, geprüft am 11.12.2026; kein Serveraufruf oder Neustart ausgeführt.
 
 ## Was der Quellcode für den Adapter zeigt
 
