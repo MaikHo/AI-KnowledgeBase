@@ -1,7 +1,7 @@
 ---
 title: "Hugging Face Cookbook: Reranking, Eval-Cache und Belege getrennt prüfen"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-11
 tags: [rag, hugging-face, evaluation]
 ---
 
@@ -16,5 +16,13 @@ tags: [rag, hugging-face, evaluation]
 **Eigene kleine Strukturprobe:** JavaScript, drei synthetische Belegmetadaten, keine Dokumente, Indexe oder Modellaufrufe. Zwei Scopes haben denselben Text; eine weitere Revision ändert den Grenzwert. Acht Strukturprüfungen erfolgreich: Text-Dedupe mit dem zuerst fremden Treffer verliert die erlaubte Quelle, zusammengesetzte Identität erhält alle drei, der kleine Revisionsfilter hält nur die vorgesehene Fassung, und Korpus-/Judge-Version bzw. Reranker-Wahl ändern den Eval-Schlüssel. Das zeigt nur die Konsequenz der Schlüsselfelder in dieser Fixture, keine produktive Zugriffskontrolle oder Ranking-/Antwortqualität.
 
 **Praxisabnahme für .NET:** gleiche synthetische Fragen und Referenzseiten, dieselbe ACL/Korpusrevision und dieselbe Latenzmessung für FTS, Vektorsuche und Reranking. Vier Ergebnisse getrennt ausweisen: null unzulässige Treffer, Recall der Referenzseiten vor/nach Ranking, korrekte Zitate bzw. Belegverzicht sowie Antwortqualität. Visuelle oder externe Evaluatoren erst hinzufügen, wenn sie im Vergleich eine konkrete Lücke schließen. Keine Cookbook-Benchmarks auf eigene Dokumente oder lokale Modelle übertragen.
+
+## Suchqualität und korrektes Enthalten getrennt zählen
+
+**Quellenprüfung, 11.12.2026:** [Handbuch, Kapitel 11.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md) trennt Ranking und Antwortqualität. Im gepinnten NIST-Quellcode [`m_recall.c`](https://github.com/usnistgov/trec_eval/blob/5a3423cf19024371c2ca8c666ac70d83b4a36b71/m_recall.c) wird Recall@k aus den gefundenen und den insgesamt als relevant bewerteten Dokumenten berechnet; bei null relevanten Dokumenten überspringt die Rechenfunktion die Division. [`m_recip_rank.c`](https://github.com/usnistgov/trec_eval/blob/5a3423cf19024371c2ca8c666ac70d83b4a36b71/m_recip_rank.c) bewertet den Rang des ersten relevanten Treffers, nicht die Vollständigkeit. Daraus folgt keine allgemeine Vorgabe für die Aggregation von Fällen ohne Beleg.
+
+**Prüfregel für ein eigenes RAG-Eval:** Vorab pro Frage festlegen, welche Beleg-IDs in der gepinnten Korpusrevision für die getestete Rolle erreichbar sind. Gibt es Belege, aber das System liefert keine Treffer, ist Recall@k gleich 0. Gibt es nachweislich keine zulässigen Belege, die Frage nicht künstlich mit Recall 0 oder 1 bewerten: separat prüfen, ob die Antwort sich begründet enthält und keine unzulässigen Treffer in den Modellkontext gelangen. Sind die Referenzen noch nicht vollständig beurteilt, den Fall als ungeklärt markieren, nicht als Frage ohne Beleg. Für C# und Python denselben Fallbestand und getrennte Zähler verwenden.
+
+**Synthetisches Abnahmemuster (nicht ausgeführt):** Referenz `{A,B,C}`, fünf Ergebnisse, `A` auf Rang 2 und `B` auf Rang 4: Recall@5 = 2/3, Reciprocal Rank = 1/2. Gleiche Referenz mit leerer Ergebnisliste: Recall@5 = 0. Für eine dritte Frage ohne zulässigen Beleg gilt separat: kein Zitat, kein unerlaubter Kontext und begründeter Hinweis auf fehlende Belege. Keine Notebook- oder Laufzeitprüfung.
 
 [Zurück zum Grundlagenartikel](lokale-embeddings.md).
