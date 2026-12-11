@@ -41,3 +41,9 @@ Die Tabelle ist ein **Prüfplan**, kein ausgeführter Modelltest. Schon der Ausg
 - [Kleine Modelle und Tool-Verträge](../agentic/tool-calling-kleine-modelle.md): Toolauswahl und deterministische Validierung als getrennte Arbeitsschritte.
 
 Als Einstieg in konkrete Quellen: [Kuratierte Skill-Sammlungen für lokale Coding-Agenten](kuratierte-skill-sammlungen.md).
+
+## OpenCode: Sichtbarkeit, Ladefreigabe und Werkzeugfreigabe prüfen
+
+**Am Dokumentationsstand v2.4.4 geprüft, 11.12.2026:** [OpenCode Skills: Permissions](https://github.com/anomalyco/opencode/blob/v2.4.4/services/site/src/docs/content/skills.mdx#permissions) ordnet die Regeln nach Skill-ID aus; die letzte passende Regel entscheidet. Ein passendes `ask` lässt einen Skill grundsätzlich im Katalog erscheinen und verlangt Zustimmung beim Laden, soweit er die übrigen Discovery-Bedingungen erfüllt. `deny` verhindert sowohl Anzeige als auch Laden. Ein Skill, der mit `opencode/autoinvoke: false` lediglich aus dem Modellkatalog ausgeblendet wird, ist dadurch nicht verboten. Ladefreigabe und die Berechtigungen einzelner Werkzeuge bleiben getrennt.
+
+**Prüfplan, nicht ausgeführt:** Eine synthetische erlaubte, eine bestätigungspflichtige und eine verbotene Anleitung verwenden. Katalogeintrag, Ladeentscheidung und einen harmlosen, separat gesperrten Werkzeugaufruf unabhängig bewerten. Nach Änderung der Regelreihenfolge erneut prüfen, welche Regel greift. Die [Discovery-Regeln im Handbuch](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/05_Skills_Commands_und_Hooks/02_Discovery.md) beschreiben die Auswahl; der [Review-Beispielskill](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Templates/skills/review/SKILL.md) ist eine Anleitung, keine Instanz zur Autorisierung. Kein Skill geladen oder installiert.
