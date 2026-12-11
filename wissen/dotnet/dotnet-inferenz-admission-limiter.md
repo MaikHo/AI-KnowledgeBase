@@ -1,7 +1,7 @@
 ---
 title: ".NET-Inferenz: Nebenläufigkeit begrenzen, ohne Aufträge zu verlieren"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-11
 tags: [dotnet, scheduling, rate-limiting, local-llm, resource-budgets]
 ---
 
@@ -39,6 +39,14 @@ Der [reproduzierbare .NET-Test](../../beispiele/dotnet-inferenz-admission/Progra
 2. **Interaktiv abweisen, Hintergrund zurückstellen:** Chat gibt bei voller Queue einen sichtbaren Status zurück. Hintergrund-Run hält im Ledger eine geplante Wiederaufnahme (mit Budget und Grund) fest; keine ungebremste Retry-Schleife. Persistenter Claim und Prozess-Lease lösen verschiedene Probleme. Das ist eine Ergänzung zum [Wiederanlauf- und Channel-Vergleich](../agentic/workflow-checkpoints.md).
 3. **Lease-Scope entspricht belegter Ausführung:** Beim Streaming Lease nicht nach Rückkehr der HTTP-Header freigeben, sondern erst nach abgeschlossenem Stream bzw. nach kontrolliertem Abbruch. Wenn das Backend Abbruch nicht bestätigt, ist „Client wartet nicht mehr“ eine andere Metrik als „GPU-Slot frei“. Regel und Fehlerpfad explizit messen, statt automatisch einen anderen Provider aufzurufen.
 4. **Drei Betriebsmetriken:** Wartezeit, Zulassungsablehnungen und tatsächliche Laufdauer getrennt erfassen. Bei interaktiv und Hintergrund als verschiedenen Klassen auch getrennte Werte. Für eine mehrprozessige Laufzeit braucht es einen gemeinsamen Owner oder einen explizit verteilten Kapazitätsvertrag.
+
+## Ollamas Überlastsignale nicht mit dem Aufgabenstatus verwechseln
+
+**Quellstand 11.12.2026, Ollama v0.40.21.** Die [Ollama-FAQ](https://docs.ollama.com/faq#how-do-i-manage-the-maximum-number-of-requests-the-ollama-server-can-queue) nennt `OLLAMA_MAX_QUEUE`. Im geprüften [Scheduler](https://github.com/ollama/ollama/blob/v0.40.21/server/sched.go#L247-L260) meldet der Pfad für eine volle `pendingReqCh` `ErrMaxQueue`. Ist ein geeigneter Runner bereits geladen und muss nicht neu geladen werden, nimmt der Scheduler einen anderen Pfad. Das Limit ist daher kein globales Limit für alle aktiven und wartenden Modellaufrufe. Der [native HTTP-Fehlerpfad](https://github.com/ollama/ollama/blob/v0.40.21/server/routes.go#L3696-L3715) übersetzt `ErrMaxQueue` in HTTP 503; diese Funktion setzt dabei keinen `Retry-After`-Header. Der [HTTP-Standard](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.6.4) erlaubt den Header, schreibt ihn aber nicht vor. Ein 503 ohne gesicherte Herkunft kann auch von einem Proxy oder einer anderen Überlastursache stammen.
+
+**Host-Regel:** Lokale Aufträge vor dem Modellaufruf nach Budget zulassen. Einen vom Provider abgewiesenen Modellaufruf und einen noch wartenden Fachauftrag getrennt zählen. Für Hintergrundarbeit einen begrenzten nächsten Versuch im Aufgabenstatus speichern, nicht auf einen größeren Kontext oder eine längere Provider-Queue ausweichen. Wenn bei einer Tool-Wirkung unklar ist, ob der externe Effekt schon eingetreten ist, vor dem Wiederholen nachsehen. Hier schließt [Handbuch 7.6 zu Checkpoints](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) an.
+
+**Prüfvorschlag, nicht ausgeführt:** Derselbe Fake-Provider-Test in C# und Python liefert nacheinander (1) Host-Queue voll, kein HTTP-Aufruf, (2) Provider-503, ein budgetierter Aufschub, (3) HTTP 200 mit [spätem Streamfehler](../lokal/ollama-streaming-abschluss-und-abbruch.md), keine Erfolgsmeldung. Prüfe getrennte Zähler und zusätzlich, dass eine bereits begonnene Schreibwirkung nicht erneut ausgelöst wird. Die bisherigen drei Tests oben bleiben reine Limiter-Tests; hier wurde kein Ollama-Server belastet.
 
 ## Start und Quellen
 
