@@ -143,7 +143,17 @@ In [Kapitel 6.1 des Handbuchs](https://github.com/MaikHo/Agentic-AI-Engineering-
 
 **Host-Entscheidung:** Für verbindliche Ergebnisse eine vollständige Nachricht abwarten, genau ein JSON-Dokument verlangen und die fachlichen Regeln unabhängig von der Deserialisierung prüfen. Bei einem Modellwechsel native Schemaunterstützung und gewählten Fallback je Provider/Modell dokumentieren; keine stillschweigende Umschaltung mit unverändertem Qualitätsversprechen.
 
-**Vorgesehene Gegenprobe, nicht ausgeführt:** Derselbe rein lesende DTO-Vertrag für einen Dokumentvorschlag mit drei Fällen: ein korrektes Einzelobjekt, zwei vollständige Dokumentvorschläge in einer Antwort, und ein vollständig parsebarer Vorschlag mit einer nicht vorhandenen Dokumentkennung. Erwartung auf Host-Ebene: erster Fall nur mit bekannter Dokumentkennung annehmbar; Mehrfachantwort als Formatfehler und unbekannte Kennung als Domänenfehler abweisen. Diese Quellenprobe misst keine Modell- oder Providerqualität.
+**Ausgeführte Gegenprobe am 11.12.2026:** Auf Linux mit .NET SDK 10.0.404 nur den Parsermechanismus nachgestellt, nicht das NuGet-Paket oder einen Modellprovider ausgeführt. Der dokumentierte objektförmige Pfad liest einen Wert aus einem `Utf8JsonReader` mit `AllowMultipleValues = true`. Der eigenständige Whole-Body-Check verlangt dagegen ein einzelnes Dokument.
+
+| Synthetische Antwort | Erster Wert bindbar | Gesamte Antwort ein JSON-Dokument | Fachlich akzeptiert |
+|---|---|---|---|
+| `{"DocumentId":"doc-1"}` | Ja | Ja | Ja |
+| Zwei vollständige Objekte mit den IDs `doc-1` und `doc-2` | Ja | Nein | Nein |
+| `{"DocumentId":"unknown"}` | Ja | Ja | Nein |
+
+Für die Gegenprobe im .NET-10-Konsolenprojekt denselben UTF-8-Text zuerst mit `new Utf8JsonReader(bytes, new JsonReaderOptions { AllowMultipleValues = true })` an `JsonSerializer.Deserialize<Proposal>(ref reader)` geben; anschließend den vollständigen Text mit `JsonDocument.Parse(text)` prüfen. `Proposal` ist ein Record mit einem einzigen String `DocumentId`. In der Probe gilt nur `doc-1` als bekannte ID. Die zusätzliche Probe `{"data":1} {"data":2}` war beim vollständigen Parsen ungültig.
+
+**Quellgrenze:** Für nicht objektförmige Typen sieht der gepinnte [Wrapper-Pfad](https://github.com/dotnet/extensions/blob/1e8c914781cf8378f3bbb547bcb024518a2be74c/src/Libraries/Microsoft.Extensions.AI/ChatCompletion/ChatResponse%7BT%7D.cs#L118-L150) zuerst `JsonDocument.Parse` über die äußere Antwort und danach das Feld `data` vor. Die beobachtete Prefix-Toleranz für Objekte lässt sich deshalb nicht auf jeden Typ verallgemeinern. Die Probe belegt weder Providerverhalten noch fachliche Validierung durch das SDK.
 
 ## Quellen
 
