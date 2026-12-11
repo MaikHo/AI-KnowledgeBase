@@ -31,6 +31,12 @@ Die [NuGet-Paketdokumentation für `dotnet-package-skills` 0.1.0-beta.26530.1](h
 
 **Prüfgrenze:** Das ist die dokumentierte Semantik genau dieser Vorabversion, kein eigener Lauf. Nicht vom Erfolg eines Imports auf vollständige Bereinigung schließen: Nach Paketentfernung das Inventar, die Besitzzuordnung und das tatsächlich sichtbare Skill-Verzeichnis separat prüfen.
 
+### Versionsprüfung: Beispiele aus mehreren Läufen nicht zusammenziehen
+
+**Unabhängige Quellenprüfung, 11.12.2026.** Der [Microsoft-Beitrag vom 03.11.2026](https://devblogs.microsoft.com/dotnet/delivering-skills-in-nuget-packages/) zeigt im Baseline-Abschnitt eine lokale Datei aus Markout **0.40.0**. Die später gezeigte Einzelansicht von `dotnet-inspect` und das Beispiel von `dotnet-package-skills install` beziehen sich auf **0.40.1**. Die Beispiele bestätigen die drei getrennten Schritte Paketinhalt, Sichtung und Kopie; sie sind aber kein durchgängiger A/B-Vergleich desselben Paketstands. Weder der gezeigte Kopiervorgang noch ein Eintrag im Projektinventar belegt, welche Datei später im Agenten-Kontext ankommt.
+
+**Prüfkriterium:** Je Lauf die aufgelöste Paketversion, den Dateipfad im Paket und den Hash der freigegebenen Kopie gemeinsam erfassen. Beim Test der Agentenerkennung dieselbe Kopie referenzieren. Änderungen der Anleitung zwischen Releases nicht aus zwei uneinheitlichen Screenshots ableiten. Unabhängige Kriterien statt eines grünen Sammelstatus entsprechen [Handbuch Kap. 9.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/09_Professionelle_Softwareentwicklung/05_Tests.md). Kein eigener Restore, CLI- oder Agententest.
+
 ## Was gehört hinein?
 
 Das konkrete Beispiel aus Peusers Test-SDK: Eine Testkette kann grün aussehen, obwohl der eigentliche HTTP-Aufruf fehlt. Genau so eine wiederkehrende, versionsabhängige Falle gehört in einen Skill. Für Snapshot-Tests sollte die Anleitung zwischen „Antwort hat sich verändert“ und „Änderung ist beabsichtigt“ unterscheiden. Ein neuer grüner Snapshot beweist nicht, dass die API weiterhin den erwarteten Vertrag erfüllt.
