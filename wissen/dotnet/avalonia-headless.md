@@ -88,6 +88,12 @@ DROP_STATUS_NOTIFICATION=1 dotnet test new/Probe.csproj -c Release --no-build
 
 **Grenze:** Hier wurden Quelle und Beispielpfade geprüft, kein eigener neuer Lauf. Für Eingabemethoden, Layoutwechsel wie DE/QWERTZ oder Bedienung über einen Screenreader ist ein nativer Plattformtest weiterhin separat nötig.
 
+### Negativkontrolle: Eine fokussierte TextBox kann Eingabe ablehnen
+
+**Quellenvertiefung, Avalonia 12.2.1, 11.12.2026:** [HeadlessWindowImpl](https://github.com/AvaloniaUI/Avalonia/blob/f82550b9cd828c89a362de308cf57e433b6f147f/src/Headless/Avalonia.Headless/HeadlessWindowImpl.cs#L302-L336) erzeugt für `KeyTextInput` ein eigenes Rohereignis. [KeyboardDevice](https://github.com/AvaloniaUI/Avalonia/blob/f82550b9cd828c89a362de308cf57e433b6f147f/src/Avalonia.Base/Input/KeyboardDevice.cs#L243-L324) richtet es an das fokussierte Element oder, ohne Fokus, an den FocusRoot. Die Methode setzt also weder selbst den Fokus noch schreibt sie direkt in `TextBox.Text`. [TextBox](https://github.com/AvaloniaUI/Avalonia/blob/f82550b9cd828c89a362de308cf57e433b6f147f/src/Avalonia.Controls/TextBox.cs#L1191-L1212) verarbeitet unverbrauchte Texteingaben, kehrt bei `IsReadOnly` aber vor der Änderung zurück. Dass das Ereignis behandelt wurde, genügt nicht als Nachweis eines geänderten Texts.
+
+**Versuchsentwurf, nicht ausgeführt:** Zwei separat initialisierte TextBoxen mit demselben Two-Way-Binding, eine editierbar, eine schreibgeschützt. Für jeden Lauf den tatsächlichen Fokus und denselben Ausgangswert in TextBox und ViewModel prüfen. Bei gleicher Texteingabe müssen beide Werte in der editierbaren Variante wechseln und in der schreibgeschützten unverändert bleiben. Für den Shortcut einen eigenen Test mit beobachteter Aktion verwenden. Das trennt Ereigniszustellung, Änderung am Control und Änderung der gebundenen Daten. Es ist kein Test für native Tastatureingabe.
+
 ## Quellennotiz: Aufräumen ist ein eigenes Prüforakel
 
 **Quellenstand 08.12.2026, nicht selbst ausgeführt.** Zwei Avalonia-Änderungen betreffen den Test-Harness, nicht die Fachlogik oder ReactiveUI-Command-Bereitschaft:
