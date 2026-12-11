@@ -177,3 +177,11 @@ Für eine getrennte Vertiefung zum **Gewichtscache** siehe [MoE-Experten von SSD
 ## Accelerate: Modellplatzierung ist kein Serving
 
 Der vollständige Quellenreview steht unter [Accelerate: Modellplatzierung ist kein Serving](accelerate-geraeteplatzierung.md).
+
+## Ollama: Warteschlange für Modellzuteilung ist keine Host-Auftragsgrenze (11.12.2026)
+
+**Quellcodeprüfung für Ollama v0.15.5, kein Serverlauf.** [`OLLAMA_MAX_QUEUE`](https://github.com/ollama/ollama/blob/v0.15.5/envconfig/config.go#L243-L248) begrenzt den Kanal für wartende Modellzuteilungen; ein voller Kanal erzeugt `ErrMaxQueue`, im HTTP-Pfad als [503](https://github.com/ollama/ollama/blob/v0.15.5/server/routes.go#L2457-L2468) erkennbar. Zeigt die Anfrage auf einen passenden bereits geladenen Runner, [umgeht sie diesen Scheduler-Kanal](https://github.com/ollama/ollama/blob/v0.15.5/server/sched.go#L103-L116). Im Abschluss-Pfad des Llama-Runners kann sie separat auf die [Parallelitätsfreigabe](https://github.com/ollama/ollama/blob/v0.15.5/llm/server.go#L1556-L1576) warten. Ein geladener Runner bedeutet also nicht, dass die Anfrage sofort rechnen kann.
+
+[`OLLAMA_NUM_PARALLEL` und `OLLAMA_MAX_LOADED_MODELS`](https://docs.ollama.com/faq#how-does-ollama-handle-concurrent-requests) betreffen unterschiedliche Grenzen. Die erste wirkt auf gleichzeitig bearbeitete Anfragen pro Modell; die zweite darauf, wie viele Modelle geladen bleiben können, soweit der Speicher reicht. [Einige Modelle setzt der gepinnte Loader unabhängig vom Wunschwert auf einen parallelen Aufruf zurück](https://github.com/ollama/ollama/blob/v0.15.5/server/sched.go#L410-L425). Aus diesen Werten folgt keine Garantie für Mehrnutzerlast oder die Terminsteuerung eines Agent Hosts. Das entspricht der Trennung von Provider und Client im [technischen Handbuch](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/06_Provider_und_APIs.md).
+
+**Abnahmeidee, nicht ausgeführt:** Am selben synthetischen Prompt getrennt messen, was bei einem ausgelasteten warmen Runner und bei einer wartenden neuen Modellzuteilung passiert. Eigene Queue-Wartezeit, Zeit bis zur ersten sichtbaren Ausgabe, HTTP-Ablehnungen und Abschluss getrennt zählen. Ausbleibende 503 sind kein Beleg dafür, dass niemand wartet.
