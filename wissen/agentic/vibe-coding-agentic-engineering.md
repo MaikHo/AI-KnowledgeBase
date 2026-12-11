@@ -1,7 +1,7 @@
 ---
 title: "Vibe Coding oder Agentic Software Engineering? Der Unterschied liegt im Entwicklungsprozess"
 kind: guide
-updated: 2026-12-08
+updated: 2026-12-11
 tags: [agentic-ai, coding-agents, vibe-coding, software-engineering, tests]
 ---
 
@@ -28,6 +28,14 @@ Der kurze Fall war also bei **beiden** grün. Erst die drei gezielt gewählten F
 ## Grün heißt nicht automatisch wartbar
 
 In [Maik’s B-Studio](https://github.com/MaikHo/MaiksB-Studio/pull/43) wurden fachliche Use Cases aus der Oberfläche herausgelöst; die [PR-CI war grün](https://github.com/MaikHo/MaiksB-Studio/actions/runs/47625730708). Trotzdem blieben unter anderem Workspace-Wechsel, Quellenverwaltung und Dokumentauswahl im selben Präsentationsmodell gebündelt. Dafür brauchte es einen [eigenen Architekturschnitt](https://github.com/MaikHo/MaiksB-Studio/issues/45). Das ist eine andere Frage als beim CSV-Labor: Nicht nur **„Liefert es das richtige Ergebnis?“**, sondern auch **„Kann ich eine Verantwortlichkeit ändern und separat prüfen, ohne die halbe Anwendung anzufassen?“**
+
+## Eine Seite kann korrekt aussehen und trotzdem Dritte kontaktieren
+
+[Daniel Lordson Arnan beschreibt als Praxisbeispiel](https://de.linkedin.com/posts/daniel-lordson-arnan_ki-vibecoding-agenticcoding-activity-7537108983485026304-JNcO), dass bei einer Überprüfung seiner Webprojekte extern geladene Schriften auffielen. Das ist sein Bericht, kein unabhängiger Test seiner Seiten. Der technische Mechanismus ist nachvollziehbar: Die [Google Fonts API](https://developers.google.com/fonts/docs/getting_started) bindet ein externes Stylesheet ein. Ob die ausgelieferte Seite solche Ressourcen tatsächlich anfragt, prüfst du im Browser, nicht am Screenshot.
+
+**Beispiel für ein Abnahmekriterium:** „Die öffentliche Seite lädt beim Erstaufruf und nach der getesteten Navigation keine Ressourcen von nicht freigegebenen Origins.“ Ein Origin besteht aus Protokoll, Host und Port. Lege die erlaubten Origins vor dem Test fest. Öffne in einem frischen Browserprofil vor dem Aufruf [DevTools → Network](https://developer.chrome.com/docs/devtools/network/reference), aktiviere *Preserve log* und *Disable cache*. Prüfe unter *All* alle Requests, nicht nur *Font*: Ein Stylesheet kann der erste externe Request sein. Bei einem Treffer zeigen *Initiator* und die Request-URL, wo die Suche im Code beginnen sollte. Prüfe direkte Artikellinks und, wenn vorhanden, Sprachwechsel und Einwilligungszustände getrennt. Wenn nur die Typografie zählt, sind Systemschriften oder lokal ausgelieferte, passend lizenzierte Fonts Alternativen. Danach erneut am veröffentlichten Stand messen.
+
+**Nachweis:** URL, ausgelieferte Version, getestete Wege und beobachtete externe Origins festhalten. Bevorzuge eine reduzierte Origin-Liste statt eines veröffentlichten HAR. Ein bereinigtes HAR entfernt bestimmte sensible Header, kann aber weiterhin sensible URLs oder Inhalte enthalten. Ein grüner Check belegt nur die ausgeführten Browserwege unter den protokollierten Bedingungen: keine Aussage über Server-zu-Server-Verbindungen oder eine vollständige Datenschutzprüfung.
 
 **Faustregel:** Einen Prototyp darfst du in einem isolierten Branch ausprobieren. Als Produktcode verdient er nachvollziehbare Anforderungen, risikogerechte Checks und eine bewusste Übernahme. Das gilt unabhängig davon, wer ihn geschrieben hat.
 
