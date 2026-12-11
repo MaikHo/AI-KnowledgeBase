@@ -1,7 +1,7 @@
 ---
 title: "SQLite WAL: Ein erfolgreicher Checkpoint kann unvollständig sein"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-11
 tags: [sqlite, wal, dotnet, python, persistenz]
 ---
 
@@ -27,6 +27,12 @@ SQLite erlaubt im WAL-Modus gleichzeitiges Lesen und Schreiben. Eine lange Leset
 - **Datenbank-Checkpoint nicht mit Agenten-Checkpoint verwechseln.** Die WAL-Wartung macht weder einen Workflow wiederanlauffähig noch einen externen Effekt idempotent. Der [Workflow-Checkpoint](../agentic/workflow-checkpoints.md) hat einen anderen Vertrag.
 
 **Grenze:** Keine Aussage über Multiwriter-Leistung, stromausfallfeste Wiederherstellung, Netzwerkdateisysteme oder Livebetrieb. Die zwei SQLite-Versionen sind belegt, aber das ist kein Versionsbenchmark.
+
+### Nur zählen, nichts übertragen
+
+**Quellenprüfung vom 11.12.2026:** `PASSIVE` kann Frames zurück in die Datenbank übertragen und ist damit keine reine Statusabfrage. `PRAGMA main.wal_checkpoint(NOOP)` zählt im unterstützten SQLite-Stand, ohne Frames zu übertragen. Laut [Checkpoint-API](https://www.sqlite.org/c3ref/wal_checkpoint_v2.html) verwendet auch NOOP den exklusiven Checkpoint-Lock und kann bei einem gleichzeitig laufenden Checkpoint `SQLITE_BUSY` melden. Zwei negative Zähler sind kein leerer WAL: Die [PRAGMA-Referenz](https://www.sqlite.org/pragma.html#pragma_wal_checkpoint) nennt `-1` für nicht verfügbare WAL-Zähler.
+
+**Versionsgrenze am Quellcode, nicht gemessen:** SQLite 3.51.1 kennt NOOP bereits im [SQL-PRAGMA](https://github.com/sqlite/sqlite/blob/version-3.51.1/src/pragma.c#L2383-L2398), nimmt ihn aber noch nicht im [öffentlichen C-Einstieg](https://github.com/sqlite/sqlite/blob/version-3.51.1/src/main.c#L2556-L2567) an. In den früher für dieses Labor verwendeten Versionen [3.53.1](https://github.com/sqlite/sqlite/blob/version-3.53.1/src/main.c#L2570-L2585) und [3.53.3](https://github.com/sqlite/sqlite/blob/version-3.53.3/src/main.c#L2584-L2599) lässt die C-API den Modus zu. Für C# und Python zählt die geladene SQLite-Engine, nicht allein die Paket- oder Sprachversion. Auf einem unbekannten Stand nicht still auf `PASSIVE` zurückfallen, wenn ausdrücklich nur gezählt werden soll. Die obige Probe wird dadurch nicht zu einem NOOP-Lauf.
 
 ## Quellen
 
