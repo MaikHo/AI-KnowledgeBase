@@ -80,6 +80,14 @@ DROP_STATUS_NOTIFICATION=1 dotnet test new/Probe.csproj -c Release --no-build
 
 [Dispatcher-Abbruch und veraltete Ergebnisse](dispatcher-abbruch-und-veraltete-ergebnisse.md) zeigt den getrennten Schutz der Veröffentlichungsgrenze in Avalonia und Python.
 
+## Quellennotiz: Texteingabe ist kein Tastendruck
+
+**Quellenstand 11.12.2026, Avalonia 12.2.1.** [HeadlessWindowExtensions](https://github.com/AvaloniaUI/Avalonia/blob/f82550b9cd828c89a362de308cf57e433b6f147f/src/Headless/Avalonia.Headless/HeadlessWindowExtensions.cs#L46-L79) führt `KeyPressQwerty` mit einer QWERTY-Übersetzung der physischen Taste aus. `KeyTextInput` liefert separat das fertige Texteingabe-Ereignis. Im Headless-Test folgt aus dem simulierten Tastendruck deshalb nicht automatisch die passende Texteingabe. Umgekehrt beweist ein erfolgreich eingesetztes Unicode-Zeichen keine funktionierende native Tastaturbelegung.
+
+**Praxis:** Für ein TextBox-Binding mit `KeyTextInput` prüfen, ob der Text und das ViewModel unter tatsächlichem Fokus aktualisiert werden. Für Pfeiltasten oder einen Shortcut die Key-Events benutzen und die erwartete Aktion separat prüfen. Das [Casebook am geprüften Stand](https://github.com/MaikHo/Maiks-UI-Casebook/blob/d172286a39ccdd3b8a3232fb0544a1b0649e8e19/tests/control-basics-headless/Program.cs) macht beides getrennt: Texteingabe für das Binding, Pfeiltasten für den Slider. Damit folgt jeweils ein zum Verhalten passendes Prüforakel, wie in [Handbuch Kap. 9.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/09_Professionelle_Softwareentwicklung/05_Tests.md).
+
+**Grenze:** Hier wurden Quelle und Beispielpfade geprüft, kein eigener neuer Lauf. Für Eingabemethoden, Layoutwechsel wie DE/QWERTZ oder Bedienung über einen Screenreader ist ein nativer Plattformtest weiterhin separat nötig.
+
 ## Quellennotiz: Aufräumen ist ein eigenes Prüforakel
 
 **Quellenstand 08.12.2026, nicht selbst ausgeführt.** Zwei Avalonia-Änderungen betreffen den Test-Harness, nicht die Fachlogik oder ReactiveUI-Command-Bereitschaft:
