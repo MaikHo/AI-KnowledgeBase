@@ -79,6 +79,6 @@ Kannst du beim Treffer auf die richtige PDF-Seite zeigen? Und was bleibt von der
 
 **Quelle** heißt: am Original nachgeschlagen. **Versuch** heißt: tatsächlich ausgeführt, gegebenenfalls mit einer Gegenprobe, die scheitern soll. **Offen** heißt: noch nicht nachgewiesen. Gerade die Gegenbeispiele sind interessant: [Warum Cancellation in Avalonia und asyncio nicht vor alten Ergebnissen schützt](wissen/dotnet/dispatcher-abbruch-und-veraltete-ergebnisse.md).
 
-Die Markdown-Originale unter [`wissen/`](wissen/) sind die Quelle der Website. [Wochenberichte](wochenberichte/) und [Handbuch-Quellenreview](wissen/agentic/handbuch-quellenreview.md) verweisen darauf, statt Inhalte zu kopieren.
+Die Markdown-Originale unter [`wissen/`](wissen/) sind die Quelle der Website. [Aktueller Wochenbericht (2026-W50)](wochenberichte/2026-W50.md) · [Archiv](wochenberichte/) und [Handbuch-Quellenreview](wissen/agentic/handbuch-quellenreview.md) verweisen darauf, statt Inhalte zu kopieren.
 
 [Redaktionsregeln](AGENTS.md) · [Website-Build](site/README.md) · [MIT-Lizenz](LICENSE) für dieses Repository. Für besprochene Projekte, Modelle und Datensätze gelten deren eigene Lizenzen.
