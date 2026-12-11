@@ -1,7 +1,7 @@
 ---
 title: "Lokale Inferenz: KV-Budget, Prefill und Decode getrennt planen"
 kind: guide
-updated: 2026-12-10
+updated: 2026-12-11
 tags: [lokale-llms, ollama, prefill, kv-cache, benchmark, orchestrierung]
 ---
 
@@ -72,6 +72,13 @@ Das [Handbuchkapitel zur Context Compaction](https://github.com/MaikHo/Agentic-A
 **Gemeinsamer Modellserver:** vLLM v0.31.0 berücksichtigt ein gesetztes `cache_salt` im ersten Block. Die nachfolgenden Schlüssel hängen von diesem Block ab. So kann der Host die Wiederverwendung des Prefix-Caches auf eine Vertrauensgruppe begrenzen. Die Gruppe sollte der authentifizierende Host festlegen, nicht der Client. Den Modellendpunkt und seine Metriken nicht ungefiltert an einzelne Nutzer durchreichen. Cache-Gruppen ersetzen weder Dokumentrechte noch getrennte Prozesse, falls tatsächlich Prozessisolation erforderlich ist. Bei nicht durchsetzbarer Gruppenbildung nicht auf gemeinsames Prefix Caching als Schutz bauen. [Versionierter Quellcode](https://github.com/vllm-project/vllm/blob/v0.31.0/vllm/v1/core/kv_cache_utils.py#L636-L646), [Sicherheitsdokumentation](https://docs.vllm.ai/en/v0.31.0/usage/security/#prefix-cache-timing-side-channel-mitigation-cache-salting).
 
 **Kleinste Abnahme, geplant:** Auf einer leeren Testinstanz ohne externen Cache mit einem künstlichen Text über mehrere volle Blöcke prüfen: erst Referenzlauf, dann Wiederholung in derselben Testgruppe und schließlich ein Lauf in einer zweiten, bis dahin kalten Testgruppe. Modell, Prompt und Einstellungen konstant halten. Die erste Wiederholung soll wiederverwendete Tokens zeigen, die kalte Gruppe keine. Die [v0.31.0-Metriken](https://docs.vllm.ai/en/v0.31.0/usage/metrics/) liefern dafür Zähler für abgefragte und wiederverwendete Prefix-Tokens. Zählerdifferenzen sind nur in der isolierten Testinstanz eindeutig diesem Request zuzuordnen. Zeit bis zur ersten sichtbaren Antwort separat erfassen; kein Cache-Nachweis allein aus Laufzeit. Kein GPU-Lauf ausgeführt und keine Aussage über Ollama oder LM Studio.
+
+
+### Cache-Treffer, neu berechnete Tokens und Wartezeit getrennt messen
+
+**Quellenstand 11.12.2026, vLLM 0.31.0.** Die [Metrikreferenz](https://docs.vllm.ai/en/v0.31.0/usage/metrics/#general-metrics) zählt mit `vllm:prefix_cache_queries` und `vllm:prefix_cache_hits` abgefragte und wiederverwendete **Tokens**, nicht Anfragen. Ein externer KV-Connector hat eigene Query-/Hit-Zähler. `vllm:prompt_tokens_cached` deckt lokalen und externen Cache laut Referenz bereits gemeinsam ab; diesen Wert nicht zu den einzelnen Hit-Zählern addieren. Das [Histogramm `vllm:request_prefill_kv_computed_tokens`](https://github.com/vllm-project/vllm/blob/v0.31.0/vllm/v1/metrics/loggers.py#L3678-L3697) erfasst dagegen pro beobachteter Anfrage neu berechnete KV-Tokens. Keiner dieser Zähler ist ein direktes Maß für die Kontextauslastung oder für VRAM in Bytes.
+
+**Rechenbeispiel, keine Messung:** Steigen die lokalen Zähler im selben Fenster und in derselben Messreihe um 1.000 angefragte und 600 wiederverwendete Tokens, beträgt die lokale Token-Trefferrate 60 %. Das sagt nicht, dass 60 % der Requests Cache-Treffer hatten. Für denselben Versuch `request_queue_time_seconds` und `request_prefill_time_seconds` getrennt prüfen und am Client die erste sichtbare Ausgabe messen. Perzentile der beiden Serverphasen lassen sich nicht zu einem p95 der Gesamtlatenz addieren. Bei Last mehrere Anfragen nur als Aggregat auswerten; einzelne Vorgänge sind aus Serverzählern ohne isoliertes Testfenster nicht zuzuordnen. Das ergänzt die getrennten Messdimensionen im [Handbuch zur Evaluation](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md). Kein eigener vLLM- oder GPU-Lauf.
 
 ## vLLM: Kontextgrenze, Batchbudget und Warteschlange
 
