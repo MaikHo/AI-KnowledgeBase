@@ -1,7 +1,7 @@
 ---
 title: "Transactional Outbox: Auftrag gespeichert, Worker noch nicht geweckt"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-11
 tags: [postgresql, outbox, agentic, persistenz, testing]
 description: "Eine lokale PostgreSQL-Übung prüft, ob die Zustellung nach einem Prozessende noch auffindbar ist."
 ---
@@ -46,6 +46,12 @@ Erst nach dem zweiten Zustellversuch speichert der Relay die Quittung. Danach fi
 **Ausgeführt am 09.12.2026:** Debian 13 x64, PostgreSQL 19.0, Python 3.12.16 und SQLite 3.53.1. Zwei frische PostgreSQL-Testdatenbanken lieferten dieselbe Ausgabe. Zum Nachbauen gelten dieselben Umgebungsvariablen wie oben; in einer frischen Testdatenbank `python3 beispiele/postgresql-auftragsaufnahme/relay_probe.py` ausführen. Die Datei `outbox_probe.py` wird als Hilfsmodul verwendet.
 
 Geprüft ist ein sequenzieller Relay mit lokalem synthetischem Empfänger. Kein echter Broker, keine parallelen Relay-Claims, keine längerfristige Aufbewahrung von Ereignis-IDs und keine globale Exactly-once-Garantie.
+
+## Optionales Wecksignal: zuerst anmelden, dann offene Zeilen lesen
+
+**Quellenprüfung PostgreSQL 19, 11.12.2026:** [`LISTEN`](https://www.postgresql.org/docs/19/sql-listen.html) gilt erst mit dem Commit und nur für die aktuelle Sitzung. Beim Start und nach einem Verbindungsabbruch daher erst `LISTEN` committen und anschließend in einer neuen Transaktion die offenen Outbox-Zeilen lesen. Danach können [`NOTIFY`-Signale](https://www.postgresql.org/docs/19/sql-notify.html) einen früheren neuen Lesevorgang auslösen. Sie sind keine Warteschlange: Ein während der ersten Abfrage eintreffender Hinweis kann sich auf bereits sichtbare Arbeit beziehen. Die Zeilen-ID und der gespeicherte Zustand bleiben maßgeblich; ein periodischer Abgleich deckt ausbleibende Hinweise ab.
+
+**Abnahmevorschlag, nicht ausgeführt:** Eine Zeile vor dem Listener-Start eintragen, eine weitere während der Anmeldung und eine während der Trennung. Alle müssen nach Anmeldung und Abgleich auffindbar sein. Mehrere Hinweise auf dieselbe Zeile dürfen keine zweite Wirkung erzeugen. Das ergänzt die Trennung von Log und Wiederanlauf in [Handbuch Kap. 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md). Die bestehende Outbox-Probe testet kein `LISTEN/NOTIFY`.
 
 ## Quellen
 
