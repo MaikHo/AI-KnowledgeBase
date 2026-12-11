@@ -1,7 +1,7 @@
 ---
 title: "Evals und Tracing für einen kleinen .NET-Agenten"
 kind: guide
-updated: 2026-12-07
+updated: 2026-12-11
 tags: [dotnet, evaluation, tracing, tool-calling, tests, agentic]
 ---
 
@@ -34,6 +34,14 @@ Synthetischer Workspace, fester Datenstand. Ein Agent kennt in der Recherchephas
 - **End-to-End**: vollständig bestandene Szenarien pro Profil; zusätzlich Timeout, Abbruch und Fehlerklasse getrennt. Latenz pro Schritt sowie Gesamtzeit aufzeichnen. Bei kleiner Stichprobe lieber Einzelwerte und Median veröffentlichen als ein scheinpräzises p95-Ranking. Fehlende Tokenmetrik als „nicht verfügbar“ erfassen, nicht als Null.
 
 Ein semantischer LLM-Evaluator kann später Antwortqualität bewerten, etwa ob eine Zusammenfassung die Frage abdeckt. Für Werkzeugwahl, Rechte und SQLite-Effekte ist die Anwendung selbst der verlässlichere Prüfer. [Microsoft.Extensions.AI.Evaluation](https://learn.microsoft.com/en-us/dotnet/ai/evaluation/libraries) bietet dafür unterschiedliche Evaluator-Arten; einige nutzen ein Modell oder externe Dienste. Für dieses lokale Labor sind sie nicht erforderlich.
+
+## Erfahrungsbericht: Test bestanden ist nicht Review bestanden
+
+[Matthias Liebeck: Copilot auf zwei privaten .NET-Codebasen](https://www.linkedin.com/posts/matthias-liebeck_githubcopilot-ai-dotnet-share-7531319321264820224-w-Ic/), öffentlicher Bericht, geprüft am 11.12.2026. Der Autor berichtet 100 echte Fehlerbehebungen oder kleinere Änderungen mit festgelegten Tests, sechs Copilot-CLI-Konfigurationen und 600 Läufe. Für Fusion Auto nennt er 100 von 100 nach Tests gelöste Aufgaben und 91 Prozent, die zusätzlich ein KI-Review passierten. Einzelne andere Konfigurationen berichtet er mit höherer Reviewquote. Die angegebenen Dollarwerte sind seine Listenpreiskalkulation, keine aktuellen Tarife oder Gesamtkosten.
+
+**Grenze:** Ein Versuch je Aufgabe und Konfiguration zeigt keine Wiederholbarkeit. Die privaten Repositories, Testfälle und Ergebnisse einzelner Läufe wurden hier nicht unabhängig geprüft. Ein KI-Review ist keine menschliche Freigabe. Die Ergebnisse sind kein Modellranking für andere Codebasen, Aufgaben oder lokale Systeme. Die gemeldeten rund zwölf Tage Gesamtdauer gegenüber rund 16 Stunden Modellzeit zeigen in diesem Aufbau, warum Build, Datenbank-Setup und End-to-End-Tests separat ausgewiesen werden sollten.
+
+**Übertragbarer Prüfplan, nicht ausgeführt:** Eine kleine feste Menge öffentlicher oder synthetischer Issues mit verständlichem Soll, gleichem Startcommit und denselben Tests verwenden. Pro Run getrennt festhalten: Test bestanden, kein unbeabsichtigter Diff, Review-Befund, menschliche Abnahme falls vorgesehen; außerdem Modellzeit, Build-/Testzeit, Warteschlange und Nacharbeit. Dieselbe Auswahl mehrfach in frischen Sessions ausführen, statt einen einmaligen Treffer als zuverlässige Lösung zu zählen. Für lokale Kapazität bei Bedarf die Wartezeit paralleler kurzer Anfragen eigenständig messen. Keine vertraulichen Fälle nach außen übertragen.
 
 ## Tracing als Diagnose, nicht als Geschäftsprotokoll
 
