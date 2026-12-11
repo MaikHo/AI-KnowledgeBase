@@ -66,6 +66,8 @@ Evals stehen in der Reihenfolge als eigene Übung, **einfache Prüforakel kommen
 
 **Fachartikel zu den Roadmap-Stichwörtern:** [Structured Outputs mit Ollama](../dotnet/ollama-structured-outputs.md) trennt JSON-Ausgabe, Schema und fachliche Prüfung. [Weitere Themen im Backlog](https://github.com/MaikHo/AI-KnowledgeBase/issues/90).
 
+[Chunking und Hybrid Search](../rag/chunking-und-hybrid-search.md) zeigt, wie Stichwort- und Vektorsuche dieselben prüfbaren Fundstellen verwenden.
+
 ## Primärquellen
 
 - [Microsoft.Extensions.AI](https://learn.microsoft.com/en-us/dotnet/ai/ai-extensions) und [Agent Framework: Observability](https://learn.microsoft.com/en-us/agent-framework/agents/observability/).

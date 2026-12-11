@@ -1,0 +1,36 @@
+---
+title: "RAG: Chunking und Hybrid Search mit überprüfbaren Fundstellen"
+kind: guide
+updated: 2026-12-11
+tags: [rag, chunking, hybrid-search, postgresql, pgvector, evaluation]
+description: "Textabschnitte so indexieren und Stichwort- und Vektorsuche so zusammenführen, dass Fundstellen überprüfbar bleiben."
+---
+
+# RAG: Chunking und Hybrid Search mit überprüfbaren Fundstellen
+
+Eine Suche nach `ERR-17` braucht oft die exakte Kennung. Eine Frage wie „Was passiert, wenn der Prüfschritt hängt?“ kann denselben Abschnitt meinen, ohne die Kennung zu nennen. Stichwort- und Vektorsuche können sich hier ergänzen. Zusammenführen hilft aber nur, wenn beide auf nachvollziehbare Ausschnitte derselben Dokumentrevision verweisen.
+
+## Beim Chunking zählt, was später überprüfbar ist
+
+Beginne mit Abschnittsgrenzen. Nimm Überschrift und notwendige Einheiten mit; trenne lange Abschnitte erst danach an sinnvollen Absätzen. Überlappung ist ein Parameter, kein Standardwert: Sie kann einen über die Grenze laufenden Satz erhalten, aber auch Treffer doppeln. Vergleiche Abschnittsgrenzen und feste Fenster am selben Satz von Fragen statt allgemeine Empfehlungen als optimale Werte zu übernehmen. Die [Microsoft-Übersicht zu Chunking](https://learn.microsoft.com/en-us/azure/search/vector-search-how-to-chunk-documents) dient als Methodenquelle; dafür ist kein Azure-Dienst nötig.
+
+Speichere pro Ausschnitt Dokument-ID, Revision, Abschnitt, erste und letzte PDF-Seite, die Position im extrahierten Text sowie Chunking-Version. Gib bei seitenübergreifenden Ausschnitten den Bereich an, bis die konkrete Belegseite innerhalb des Ausschnitts verifiziert ist. Alte Revisionen nicht still als aktuelle Auskunft zeigen. [PDF-Suche mit Seitenbezug](dotnet-pdf-inhaltssuche.md)
+
+## Zwei Kandidatenlisten, eine nachvollziehbare Reihenfolge
+
+1. **Stichwortsuche:** PostgreSQL-Volltextsuche über `tsvector`, Abfrage als `tsquery`, Sortierung z. B. mit `ts_rank_cd`. Für Kennungen lässt sich ein eigener exakter Vergleich ergänzen: welche Lexeme der Parser aus einer Kennung macht, zuerst mit der vorgesehenen Sprachkonfiguration prüfen. [PostgreSQL 18: Controlling Text Search](https://www.postgresql.org/docs/18/textsearch-controls.html)
+2. **Vektorsuche:** Dieselbe berechtigte Teilmenge und dieselben Revisionen verwenden. Zuerst eine exakte Vektorsuche als Vergleichsbasis, danach bei Bedarf den approximativen Index messen. Der SQL-Filter ist Teil der erlaubten Treffer; beim approximativen Scan kann er Kandidaten nach der Indexsuche ausfiltern. Das ist neben den Zugriffsgrenzen ein eigener Recall-Effekt. [pgvector 0.8.1](https://github.com/pgvector/pgvector/blob/v0.8.1/README.md#hybrid-search) · [Gefilterte lokale Vektorsuche](lokale-embeddings.md)
+3. **Fusion:** Schlüssel ist derselbe Chunk derselben Revision, nicht der Titel. Reciprocal Rank Fusion kombiniert Ränge, nicht uneinheitliche Scores wie Textrelevanz und Vektordistanz. Beispiel mit konstantem Offset 60: Chunk A ist auf Plätzen 1 und 3 und erhält `1/61 + 1/63 ≈ 0,03227`; Chunk B steht nur auf Platz 2 und erhält `1/62 ≈ 0,01613`. Das ist ein Rechenbeispiel, keine Empfehlung für den Offset oder die Zahl der Kandidaten. Gleichstände stabil nach Schlüssel sortieren.
+
+## Dieselben Fragen in C# und Python
+
+Für beide Clients dasselbe Testmanifest nutzen: Frage, berechtigte Dokument-IDs, erwartete Revision und Belegseite, optional „kein Beleg“. Erst Stichwortsuche, exakte Vektorsuche und Hybrid getrennt auswerten. Danach jeweils nur eine Einstellung ändern, etwa Chunk-Überlappung oder ANN-Index. Doppelte Ausschnitte derselben Fundstelle dürfen Recall nicht künstlich verbessern. Belegtreffer pro Frage und Laufzeit getrennt erfassen; richtige Quelle, fachlich richtige Antwort und erlaubter Zugriff sind drei verschiedene Prüfkriterien.
+
+| Frage im synthetischen Test | Muss erkennbar sein |
+| --- | --- |
+| Exakte Kennung `ERR-17` | Kennung bleibt suchbar; richtige Revision und Seite. |
+| Umschreibung ohne Kennung | Relevanter Beleg wird gefunden, auch wenn Wörter abweichen. |
+| Beleg liegt über einer Seitengrenze | Beide Seiten bleiben nachvollziehbar; kein geratenes Einzelblatt. |
+| Nur fremdes Projekt oder ältere Revision enthält den Treffer | Kein unzulässiger Beleg; der Client meldet fehlende Evidenz. |
+
+**Stand 11.12.2026:** Öffentliche Primärdokumentation und Versionsquelle geprüft. In diesem Beitrag wurde kein PostgreSQL-, C#-, Python- oder Modelllauf durchgeführt.
