@@ -1,7 +1,7 @@
 ---
 title: "Context Engineering: Kontext und Ressourcenverbrauch pro Agentenauftrag begrenzen"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-11
 tags: [context-engineering, budgets, opencode, local-inference, tools]
 description: "Warum ein Tokenlimit pro Request nicht genügt und wie ein Host Modell-, Werkzeug- und Auftragsbudgets getrennt durchsetzt."
 ---
@@ -33,6 +33,16 @@ Beispiel für einen eng geschnittenen **Recherche-Run**, keine Universalvorgabe:
 | Ein schreibendes Tool war bereits gestartet, seine Antwort fehlt. | Den Versuch als **Wirkung unklar** speichern. Nach Möglichkeit erst den Zielzustand lesend prüfen. Keinen Schreibaufruf allein wegen des Timeouts wiederholen. Einen noch laufenden Worker erst bei bestätigtem Ende aus der Belegung herausnehmen. | „Die Änderung wurde angefragt, ist aber noch nicht bestätigt.“ |
 
 **So lässt sich die Regel abnehmen:** Stelle denselben Modellaufruf einmal mit 18.000 und einmal mit 16.000 bereits verbrauchten Input-Tokens bereit. Bei sonst gleichen, ausreichenden Budgets muss der Host 7.900 Tokens im ersten Fall ablehnen und im zweiten zulassen. Prüfe dabei die Zahl der **tatsächlichen** Modellaufrufe und den gespeicherten Arbeitsstand. Die Meldung im Chat allein sagt nicht, ob der Host den Aufruf unterbunden hat. Das [ausführbare Timeout-Labor in Python und C#](../dotnet/timeout-ist-kein-worker-stopp.md) prüft separat das Worker-Ende, nicht diese Budgetrechnung.
+
+## Wiederholungen früh stoppen und den Arbeitsstand sichern
+
+[Mihaela Aghirculesei: öffentlicher Praxisbeitrag](https://de.linkedin.com/posts/mihaela-aghirculesei_kiagenten-aiengineering-softwareentwicklung-activity-7530890563911311360-q9P8), geprüft am 11.12.2026. Der Beitrag empfiehlt ein festes Schrittlimit, ein Laufbudget und einen früheren Stopp bei Wiederholungen ohne Fortschritt. Die genannten Zahlen sind Beispiele. [LangGraph](https://langchain-ai.github.io/langgraph/troubleshooting/errors/GRAPH_RECURSION_LIMIT/) dokumentiert ein echtes Limit für Graphschritte. Das ist eine andere Maßeinheit als Modellaufrufe und ersetzt keine Fortschrittsprüfung.
+
+**Beispiel für einen Fortschrittswächter:** Nach einem lesenden Testlauf Operation, fachlich relevante Argumente, geprüften Eingabestand und normalisiertes Ergebnis vergleichen. Derselbe Test auf demselben Code mit derselben Fehlersignatur verbraucht sein Wiederholungsbudget. Nach einer belegten Codeänderung kann derselbe Test sinnvoll sein. Flüchtige Zeitstempel allein gelten nicht als Fortschritt. Ein anderer Aufruf setzt das globale Run-Budget nicht zurück; sonst könnten zwei wechselnde Aktionen unbegrenzt laufen.
+
+**Sauberer Stopp:** Status wie `blockiert` oder `unvollständig`, genaue Revision, letzter belegter Test, offene Kriterien und nächster sinnvoller Schritt speichern. Ist die Wirkung einer Aktion unbekannt, zuerst lesend abgleichen. Ein Zeitlimit für das Warten beweist weder, dass ein Worker beendet wurde, noch dass kein externer Effekt eingetreten ist. Siehe [Timeout ist kein Worker-Stopp](../dotnet/timeout-ist-kein-worker-stopp.md) und [Wiederanlauf mit Checkpoints](workflow-checkpoints.md).
+
+**Abnahmevorschlag, nicht ausgeführt:** Dieselbe Fehlersignatur auf unverändertem Stand führt zum frühen Stopp; nach belegter Änderung bleibt der Test zulässig. Wechselnde Stillstandsaktionen müssen spätestens am Gesamtbudget enden. In allen Fällen den gespeicherten Arbeitsstand prüfen, nicht nur den letzten Satz im Chat. [Dokumentationsauftrag #91](https://github.com/MaikHo/AI-KnowledgeBase/issues/91).
 
 ## OpenCode: Werkzeugkatalog, Tool-Auswahl und Usage nicht gleichsetzen
 
