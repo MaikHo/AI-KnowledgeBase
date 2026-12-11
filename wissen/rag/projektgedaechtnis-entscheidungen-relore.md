@@ -26,6 +26,18 @@ tags: [rag, projektgedaechtnis, github, retrieval, provenienz, relore]
 
 **Praktischer Einstieg für .NET:** Zuerst Markdown-ADRs und GitHub-Suche nutzen. Wenn sie zu viel Handarbeit kosten, einen schmalen, lesenden Retriever mit stabilen Quellen-IDs, exakten Filtern und etwa SQLite FTS5 als austauschbarem Index erproben. Erst bei nachgewiesen schlechten Treffern für Paraphrasen einen semantischen Suchzweig ergänzen. Ein Treffer sollte neben dem Ausschnitt zurückgeben, *wo* er steht, *auf welchen Stand* er sich bezieht und *ob* dieser Stand geprüft wurde. Die Rechteprüfung und etwaige Schreibaktionen bleiben im Host. Das ergänzt [gefiltertes Retrieval](lokale-embeddings.md) und [persistente Workflows](../agentic/workflow-checkpoints.md), ersetzt sie aber nicht.
 
+## Pflegen, finden und nachladen sind drei verschiedene Aufgaben
+
+**Quellenabgleich am 12.12.2026.** [Erik Weber](https://de.linkedin.com/posts/erik-weber-ea_die-meisten-bauen-ki-systeme-mit-rag-ich-activity-7530570937528664064-VjL9) berichtet aus der eigenen Praxis, wie er Wissen dauerhaft in Textdateien pflegt und per Index gezielt nachlädt. Das ist kein Vergleichstest gegen eine andere Sucharchitektur. Der [ursprüngliche RAG-Ansatz von Lewis et al. (2020)](https://arxiv.org/abs/2005.11401) verwendet einen dichten Vektorindex. Für ein konkretes Projekt sind Wissenspflege und Art des Nachladens aber getrennte Entscheidungen. [Anthropics Context-Engineering-Bericht](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents) beschreibt bedarfsgerechtes Nachladen und strukturierte Notizen als kombinierbare Techniken.
+
+| Situation | Was der Agent tun sollte |
+| --- | --- |
+| Das Ticket ist bekannt. | Ticket und verlinkte, gültige Architekturentscheidung direkt lesen. Keine semantische Suche nötig. |
+| Die Entscheidung ist bekannt, aber ihre Fundstelle nicht. | Zuerst im berechtigten Projekt nach Namen und Schlüsselwörtern suchen. Hybridsuche erst ergänzen, wenn die Suche ohne sie belegbar relevante Fälle verfehlt. |
+| Eine Zusammenfassung widerspricht der Originalentscheidung. | Die autorisierte, für den Fall gültige Quelle prüfen und den Widerspruch markieren. Zusammenfassung und Index dürfen keine Freigabe erteilen oder den Auftrag stillschweigend ändern. |
+
+Ob eine Datei lokal synchronisiert wurde, sagt nichts darüber, wohin der Host die daraus gelesenen Inhalte zur Modellverarbeitung sendet. Prüfe daher Ablage, Suchbereich und Modellziel getrennt. Dies ist ein Architekturvorschlag, kein neuer Laufzeitnachweis.
+
 ## Kleiner Vergleich vor einer Integration
 
 **Versuchsplan und Referenzfragen.** Fünf öffentliche Fragen mit vorab manuell festgelegten Sollbelegen für Begründung und gegebenenfalls Ist-Zustand:
