@@ -64,6 +64,8 @@ Evals stehen in der Reihenfolge als eigene Übung, **einfache Prüforakel kommen
 
 **Python bleibt eine zweite Option:** Dasselbe Fachbeispiel mit denselben Testdaten beurteilen, etwa Dokument-ID, Fundstelle und „kein belegter Treffer“. Für Tool-Aufrufe gibt es bereits ein [gemeinsames Offline-Eval in Python und C#](openai-cookbook-tool-eval-python-und-csharp.md). Der Test weist dieselben Erwartungen nach, nicht gleiches Modellverhalten. Für einen geteilten lokalen Server beim Lernprojekt zusätzlich die Wartezeit eines parallelen kurzen Requests erfassen; ein erfolgreicher Einzellauf ist kein Kapazitätsnachweis. Kein neuer Lauf für diese Einordnung.
 
+**Fachartikel zu den Roadmap-Stichwörtern:** [Structured Outputs mit Ollama](../dotnet/ollama-structured-outputs.md) trennt JSON-Ausgabe, Schema und fachliche Prüfung. [Weitere Themen im Backlog](https://github.com/MaikHo/AI-KnowledgeBase/issues/90).
+
 ## Primärquellen
 
 - [Microsoft.Extensions.AI](https://learn.microsoft.com/en-us/dotnet/ai/ai-extensions) und [Agent Framework: Observability](https://learn.microsoft.com/en-us/agent-framework/agents/observability/).
