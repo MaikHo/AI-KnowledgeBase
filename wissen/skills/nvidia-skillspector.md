@@ -1,7 +1,7 @@
 ---
 title: "NVIDIA SkillSpector als Vorprüfung für fremde Skills"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-11
 tags: [agent-skills, nvidia, security, supply-chain]
 description: "Statischer Scan ist nützlich, beweist aber weder Vollständigkeit noch Offline-Betrieb oder erlaubte Wirkungen."
 ---
@@ -22,3 +22,7 @@ description: "Statischer Scan ist nützlich, beweist aber weder Vollständigkeit
 Revision/Digest und Lieferumfang festhalten → manuelle Prüfung von Skripten, Quellen, Tools und Zielen → statischen Bericht samt Coverage prüfen → einen erlaubten und einen abgewiesenen Vorgang in der isolierten Testumgebung des Zielhosts beobachten → erst dann gezielt freigeben. Ein Skill nach dem [Hugging-Face-Muster](hugging-face-skills.md) kann bei diesem Prozess sinnvoll in einen **lesenden** und einen **extern schreibenden** Ablauf zerfallen. Für den ersten wäre ein grüner Scan ein zusätzlicher Nachweis; für den zweiten wären ausdrückliche Berechtigung und Zielprüfung weiterhin nötig.
 
 **Prüfumfang:** Dokumentation und CLI-Quellcode geprüft. SkillSpector nicht installiert oder ausgeführt; keine Aussage zu Trefferquote oder Betriebsreife.
+
+## Prüfbereich und signierten Lieferumfang abgleichen
+
+**Quellenprüfung 11.12.2026:** Die [NVIDIA-Trust-Pipeline](https://docs.nvidia.com/skills/agent-skill-trust-pipeline) beschreibt den SkillSpector-Lauf im ersten Tier des SkillEvaluator auf einer vorbereiteten Teilmenge. Ausgewiesene Artefakt- und Evaluationsbäume sind nicht in diesem Scan enthalten, während die separate Signatur das Verzeichnis bezieht. Deshalb bei der Übernahme den gescannten Dateisatz und den tatsächlich installierten Lieferumfang nebeneinander dokumentieren. Eine gültige Signatur macht eine ausgeschlossene Datei nicht nachträglich geprüft. Kein Scannerlauf ausgeführt; der Abschnitt beschreibt die Pipeline, nicht den Standardumfang jedes direkten CLI-Aufrufs. Die Unterscheidung zwischen Anleitung und Rechten bleibt wie in [Handbuch Kap. 5.1](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/05_Skills_Commands_und_Hooks/01_Skills.md).
