@@ -67,6 +67,12 @@ diff -u erwartet.txt beobachtet.txt
 
 **Betriebsfolge:** Ist nach dem Verbindungsende unklar, ob eine externe Aktion bereits wirksam war, darf der Client sie nicht blind als neue Aktion starten. Wenn vorgesehen, zuerst den fachlichen Auftrags- oder Zielzustand lesen. Transportabbruch und Rückgängigmachen bereits ausgeführter Aktionen sind verschiedene Dinge. **Nur Quellenprüfung:** Der oben beschriebene Kestrel-Loopback hat diese Abbruchpfade nicht ausgeführt; die Tabelle beschreibt die Spezifikation, nicht einen gemessenen SDK- oder Proxyvertrag.
 
+### HTTP 404: Die Transportsitzung neu aufbauen, nicht die Fachaktion wiederholen
+
+**Quellenprüfung, 11.12.2026:** Erhält ein Client unter [MCP 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#session-management) HTTP 404 auf eine Anfrage **mit** `Mcp-Session-Id`, verlangt der Standard ein neues `InitializeRequest` **ohne** die alte ID. Das baut die Transportsitzung neu auf. Es sagt nicht, ob eine vorher angestoßene Fachaktion wirksam war, und rechtfertigt keinen automatischen erneuten Schreibaufruf. [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http#earlier-streamable-http-revisions) sieht diesen Sitzungspfad nicht vor: Ein Server, der nur diese Revision unterstützt, soll den Legacy-Header ignorieren. Ein HTTP 404 ohne alte Sitzungs-ID ist deshalb nicht über diese Wiederanlaufregel zu erklären.
+
+**Abnahmevorschlag, nicht ausgeführt:** Eine synthetische Legacy-Sitzung beenden, auf den nächsten Request mit alter ID 404 liefern und prüfen, dass der Client erneut initialisiert, ohne die alte ID oder den offenen Schreibauftrag ungeprüft erneut zu senden. Die vorhandene HTTP-Matrix prüft die Anwesenheit der Session-ID und die Toolausgabe, nicht den Ablauf einer Sitzung.
+
 [Zur Übersicht über MCP 2026-07-28](protokoll-2026-07-28.md).
 
 [OpenCode 2.5.0: Remote-MCP-Verbindungen können Arbeitsordner übergreifen](opencode-remote-pooling.md) erläutert, wie sich trotz gültiger alter Konfiguration das Verbindungsverhalten ändert.
