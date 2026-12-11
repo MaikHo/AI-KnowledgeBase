@@ -1,7 +1,7 @@
 ---
 title: "vLLM und Aspire: lokales Modellserving und PDF-Extraktion trennen"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-11
 tags: [vllm, aspire, dotnet, lokalinferenz, rag, dokumentextraktion]
 ---
 
@@ -27,3 +27,9 @@ Aspire ist der Start- und Verdrahtungsrahmen, vLLM der Inferenzserver. Weder Asp
 - **Nicht blind als Vorlage ausrollen:** Das Demo verwendet einen Ordner unter `wwwroot` und schaltet sensible Telemetriedaten in Development ein. Private Dokumente außerhalb öffentlich ausgelieferter Pfade ablegen, Telemetrieinhalte standardmäßig sperren und den Ingress sowie die Netzwerkziele ausdrücklich begrenzen. Die [Web-Projektdatei](https://github.com/luisquintanilla/vllm-dotnet-aspire/blob/4bb98aea25439c0108d536643929b7969a9addb3/VllmChat.Web/VllmChat.Web.csproj) zielt auf .NET 11 und bindet Preview-Pakete für Extraktion und Ingestion. Daraus folgt kein fertiger .NET-10- oder Produktionspfad.
 
 **Kleinste Vergleichsprobe, noch nicht ausgeführt:** Eine synthetische PDF mit Textseite, Scan und Tabelle vorlegen. In C# den Chat-/Embedding-Vertrag hinter `IChatClient` und `IEmbeddingGenerator` prüfen; in Python dieselben Modell-IDs und Eingaben unabhängig an die dokumentierten vLLM-Endpunkte schicken. Negative Fälle sind Zeitüberschreitung einer Seite, falsche Modell-ID und eine erfundene oder fehlende Fundstelle. Danach erst Ollama und vLLM auf derselben Hardware bei gleichen Modellgewichten bzw. klar dokumentierten Unterschieden vergleichen: Zeit bis zum ersten Text, p95 und Speicherspitze mit und ohne gleichzeitigen Dokumentenlauf. Kein Rückschluss von Modellgröße oder Marketingaussage auf Tool-Calling-Zuverlässigkeit oder gleichzeitige Nutzerzahl.
+
+## Gemeinsam genutztes Serving ist keine Mandantentrennung
+
+**Quellenstand 11.12.2026:** Die [vLLM-Betriebshinweise für v0.35.0](https://docs.vllm.ai/en/v0.35.0/usage/security/) unterscheiden serverseitige Mandantentrennung von Schutzmaßnahmen einzelner Caches. `cache_salt` begrenzt, welche Anfragen Prefix-Cache-Blöcke gemeinsam nutzen. Es trennt aber nicht Scheduler, Prozess oder Anwendungsspeicher. Für voneinander zu isolierende Mandanten getrennte Instanzen vorsehen. Bei bewusst gemeinsamem Betrieb Nutzer am Gateway authentifizieren und Cache-Kennungen dort anhand des ermittelten Mandanten begrenzen, nicht frei vom Request übernehmen. Die Zugriffsprüfung auf Dokumente bleibt beim Anwendungsdienst, wie im [Handbuch Kap. 6.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/06_Berechtigungen.md) für Ressourcen und Aktionen beschrieben.
+
+Das ist ein defensiver Betriebsentwurf, kein Test des Aspire-Beispiels und keine Aussage über Mandantentrennung bei Ollama. Eine spätere Abnahme prüft getrennt, ob der Gateway Cache-Kennungen dem angemeldeten Mandanten zuordnet und ob fremde Dokumente unabhängig von Cache- oder Antwortzustand schon an der Anwendungsgrenze abgewiesen werden. Kein vLLM-Dienst dafür gestartet.
