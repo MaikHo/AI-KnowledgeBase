@@ -63,3 +63,5 @@ static ChatClient CreateLocalChatClient(string approvedLocalModel)
 Danach die gleiche Matrix erst mit der **installierten** Ollama- oder LM-Studio-Version und einem ausgewählten Modell wiederholen. Die [Servergrenzen für Responses und gespeicherten Gesprächszustand](../lokal/openai-python-lokale-api-vertraege.md) gelten für beide Sprachen. Ein echter Responses-Adapter ist ein eigener, separat abgenommener Pfad. Keine Pakete installiert, keine Netzwerk-/Modellläufe und keine SDK-Kompatibilität aus einem eigenen Lauf behauptet.
 
 [Handbuch 11.2: Modell-Routing](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/02_Modell-Routing.md) und [Agents SDK: Session und RunState](../agentic/openai-agents-sdk-zustandsgrenzen.md) vertiefen Betriebsgrenzen bzw. den darüberliegenden Agentenablauf.
+
+Für Ollamas **native API** siehe [NDJSON: Streaming-Abschluss und Abbruch](../lokal/ollama-streaming-abschluss-und-abbruch.md). Der dort dokumentierte Terminalzustand darf nicht auf SSE übertragen werden.

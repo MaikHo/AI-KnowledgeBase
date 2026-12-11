@@ -1,0 +1,36 @@
+---
+title: "Ollama-Streaming: Teilantwort, Fehler und Abschluss sicher trennen"
+kind: guide
+updated: 2026-12-11
+tags: [ollama, streaming, ndjson, sse, dotnet, python]
+description: "Native Ollama-Streams von OpenAI-kompatiblen SSE-Streams unterscheiden und Abbruchfälle in beiden Clients prüfen."
+---
+
+# Ollama-Streaming: Teilantwort, Fehler und Abschluss sicher trennen
+
+Im Chat erscheint bereits Text, dann bricht die Verbindung ab. Diese Teilantwort kann der Nutzer lesen, aber die Anwendung darf sie nicht als abgeschlossenes Ergebnis speichern. Gerade bei einem Agenten darf das Ende einer Leseschleife keinen Auftrag als erledigt markieren.
+
+## Den Vertrag des Endpoints prüfen
+
+Natives Ollama `/api/chat` liefert bei Streaming JSON-Objekte zeilenweise (NDJSON). Am Ende steht im erfolgreichen Transportfall ein Objekt mit `done: true`. `done_reason` beschreibt, wie die Generierung endete. Ein Fehler während des Streams kommt als JSON-Objekt mit `error`; der bereits gesendete HTTP-Status bleibt unverändert. Auch ohne Fehlerobjekt ist EOF vor `done: true` unvollständig. [Ollama Streaming](https://docs.ollama.com/api/streaming) · [Ollama Fehlervertrag](https://docs.ollama.com/api/errors#streaming-errors) · [Chat-API](https://docs.ollama.com/api/chat)
+
+OpenAI-kompatible Streams verwenden dagegen Server-Sent Events. Dort ist eine JSON-Zeile allein noch kein Event und der native `done`-Check nicht der richtige Parser. [Python-Adapter](openai-python-lokale-api-vertraege.md) und [.NET-Adapter](../dotnet/openai-dotnet-lokaler-chat-adapter.md) behandeln diese Route separat. Transportabschluss ist in beiden Fällen nicht dasselbe wie richtige Fachantwort, vollständige Toolargumente oder bestätigte Wirkung.
+
+## Gemeinsamer Zustandsvertrag für C# und Python
+
+| Beobachtung | Erwarteter Zustand |
+| --- | --- |
+| Ein oder mehrere Deltas, noch kein Terminalobjekt | Teiltext anzeigen; keinen Abschluss melden. |
+| Fehlerobjekt nach HTTP 200 | `ProviderError`; Teiltext sichtbar lassen und als unvollständig kennzeichnen. |
+| EOF ohne Terminalobjekt | `IncompleteStream`, nicht `Completed`. |
+| Nutzer bricht lokal ab | `Cancelled`; das wirkliche Ende serverseitiger Arbeit nicht aus dem Clientabbruch ableiten. |
+| Terminalobjekt mit Ausgabegrenze | Ende der Generierung erkannt, Ausgabe fachlich auf Vollständigkeit prüfen; abgeschnittene Toolargumente nie ausführen. |
+| Terminalobjekt mit normalem Ende | Antwort darf zur fachlichen Prüfung; ein Agentenauftrag braucht weiterhin seinen eigenen Nachweis. |
+
+## Quellengestützter Prüfplan
+
+**C#:** Antwort per `HttpCompletionOption.ResponseHeadersRead` öffnen und nativen Body zeilenweise lesen. Das CancellationToken für das tatsächliche Lesen und eine separate Gesamtlaufzeit verwenden; unter diesem Abschlussmodus endet die Wirkung von `HttpClient.Timeout` mit dem Empfang der Header. [Microsoft: HttpCompletionOption](https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httpcompletionoption)
+
+**Python:** Den HTTP-Client als Stream öffnen, `iter_lines()` auf der Antwort verwenden und den Response bei Fehler/Abbruch zuverlässig schließen. Ein Read-Timeout begrenzt Warten auf Daten und ist nicht die Gesamtdauer eines Agentenlaufs. [HTTPX Streaming](https://www.python-httpx.org/quickstart/#streaming-responses) · [HTTPX Timeouts](https://www.python-httpx.org/advanced/timeouts/)
+
+Für beide Clients dieselben synthetischen NDJSON-Fixtures einsetzen: normaler Abschluss, fehlendes Ende, Fehlerobjekt nach Teiltext und Abbruch. Zusätzlich ein UTF-8-Zeichen und eine JSON-Zeile über zwei Netzwerkblöcke splitten, damit der Test verhindert, dass TCP-/HTTP-Blöcke als vollständige Nachrichten geparst werden. First Text, Transportende und fachlichen Abschluss separat beobachten. **Stand 11.12.2026:** Primärdokumentation abgeglichen; kein eigener Modell-, Netzwerk- oder Laufzeittest für diesen Artikel.

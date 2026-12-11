@@ -90,3 +90,5 @@ console.table(results);
 [Rapid-MLX auf Apple Silicon](rapid-mlx-agenten-benchmark-mac.md) vertieft den Vergleich von Tokenrate, Agentenabschluss und verschiedenen Tool-Nachweisen.
 
 [Localhost garantiert weder lokale Inferenz noch einen flüchtigen Chat](localhost-ist-keine-inferenzgrenze.md) trennt den Verbindungstest von Ausführungsort und serverseitiger Chat-Speicherung.
+
+Für Ollamas **native API** siehe [NDJSON: Streaming-Abschluss und Abbruch](ollama-streaming-abschluss-und-abbruch.md). Dort haben Fehler nach HTTP 200 und EOF eine eigene Bedeutung.

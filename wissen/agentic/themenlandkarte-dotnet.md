@@ -70,6 +70,8 @@ Evals stehen in der Reihenfolge als eigene Übung, **einfache Prüforakel kommen
 
 [Sampling und Modellparameter](../lokal/ollama-sampling-und-modellparameter.md) trennt Temperatur, Top-p und Seed von Kontext- und Laufbudgets.
 
+[Streaming, Abschluss und Abbruch](../lokal/ollama-streaming-abschluss-und-abbruch.md) erklärt den nativen Ollama-Vertrag und gemeinsame Prüffälle für C# und Python.
+
 ## Primärquellen
 
 - [Microsoft.Extensions.AI](https://learn.microsoft.com/en-us/dotnet/ai/ai-extensions) und [Agent Framework: Observability](https://learn.microsoft.com/en-us/agent-framework/agents/observability/).
