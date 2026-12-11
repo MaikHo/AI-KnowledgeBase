@@ -173,3 +173,21 @@ Für einen späteren Vorher-Nachher-Vergleich je Index die aktive Einstellung (z
 **Quellenprüfung 11.12.2026, pgvector 1.0.0.** Die Referenz nennt für [HNSW](https://github.com/pgvector/pgvector/blob/5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc/README.md#L889-L900) und [IVFFlat](https://github.com/pgvector/pgvector/blob/5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc/README.md#L907-L919) zwei Sonderfälle: SQL-`NULL` wird nicht indiziert; Nullvektoren (alle Komponenten null) bleiben bei Cosine Distance ebenfalls außerhalb des Index. Eine Zeile kann also vorhanden sein und durch die Zugriffsprüfung kommen, ohne bei der ANN-Suche einen Kandidaten zu liefern. Iterative Scans können solche nicht indizierten Zeilen nicht zurückholen.
 
 Für einen Indexlauf daher getrennt zählen: Dokumente ohne Embedding, abgelehnte Nullvektoren bei Cosine und gültige indexierbare Embeddings. Prüfe Dimension und Norm vor dem Schreiben; ersetze ein fehlgeschlagenes Embedding nicht still durch einen Nullvektor. Der zulässige Volltextpfad bleibt davon getrennt. Das folgt aus dem dokumentierten Indexverhalten; in dieser Nachprüfung wurde kein Laufzeit- oder Recall-Test ausgeführt.
+
+## Suchanfrage und Dokument unterschiedlich vorbereiten
+
+**Quellenprüfung vom 11.12.2026.** Die [Modellkarte für Qwen3-Embedding-0.6B am gepinnten Stand](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B/blob/97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3/README.md) zeigt asymmetrische Aufbereitung: In Sentence Transformers erhält die Suche `prompt_name="query"`, der Dokumenttext keinen solchen Prompt. Das reine Transformers-Beispiel setzt die Aufgabenbeschreibung explizit vor die Suchanfrage. Aus einem einheitlichen HTTP-Feld `input` folgt nicht, dass die Runtime das Modellprompt ergänzt. Bei manueller Aufbereitung und SDK-Prompt nicht beides gleichzeitig aktivieren. Bei anderen Modellen deren eigene Regeln prüfen.
+
+Die folgenden beiden synthetischen Beispiele illustrieren nur die gleiche Vorformatierung wie das Transformers-Beispiel, keinen Aufruf und keine behauptete Verbesserung:
+
+```python
+query_input = f"Instruct: {task}\nQuery:{query}"
+document_input = passage
+```
+
+```csharp
+var queryInput = $"Instruct: {task}\nQuery:{query}";
+var documentInput = passage;
+```
+
+**Für die Ablage:** Modellrevision, Dokumentaufbereitung und Anfrageprompt getrennt versionieren. Eine reine Änderung der Suchanweisung lässt vorhandene Dokumentvektoren technisch unverändert; ihre Trefferqualität trotzdem erneut vergleichen. Ändert sich die Dokumentaufbereitung oder der Embedding-Raum, den Index getrennt neu aufbauen. Kein SDK-, Ollama- oder Qualitätslauf in dieser Quellenprüfung.
