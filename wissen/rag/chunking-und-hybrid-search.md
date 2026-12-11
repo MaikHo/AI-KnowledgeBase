@@ -36,3 +36,7 @@ Für beide Clients dasselbe Testmanifest nutzen: Frage, berechtigte Dokument-IDs
 | Nur fremdes Projekt oder ältere Revision enthält den Treffer | Kein unzulässiger Beleg; der Client meldet fehlende Evidenz. |
 
 **Stand 11.12.2026:** Öffentliche Primärdokumentation und Versionsquelle geprüft. In diesem Beitrag wurde kein PostgreSQL-, C#-, Python- oder Modelllauf durchgeführt.
+
+### SQLite FTS5: Interne Integrität und Übereinstimmung mit den Quelldaten
+
+**Quellenprüfung 11.12.2026:** Die [SQLite-FTS5-Dokumentation](https://www.sqlite.org/fts5.html#the_integrity_check_command) unterscheidet bei `content='…'` den internen Indexcheck vom Vergleich mit der externen Inhaltstabelle. Der Vergleich mit der Inhaltstabelle wird ausdrücklich mit `INSERT INTO ft(ft, rank) VALUES('integrity-check', 1);` angefordert. Das reservierte Feld `rank` bedeutet hier nicht Suchrelevanz. Ein erfolgreicher interner Check allein belegt daher nicht, dass die Suchdaten nach einer Migration mit ihrer Tabelle übereinstimmen. Ein Ergebnisvergleich verwendet zusätzlich eine konkrete Suche mit erwarteter Revision und Berechtigung. Keine Änderung an einer Datenbank und kein Laufzeittest.
