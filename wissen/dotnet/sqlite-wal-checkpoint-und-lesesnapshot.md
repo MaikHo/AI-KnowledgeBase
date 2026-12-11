@@ -34,6 +34,12 @@ SQLite erlaubt im WAL-Modus gleichzeitiges Lesen und Schreiben. Eine lange Leset
 
 **Versionsgrenze am Quellcode, nicht gemessen:** SQLite 3.51.1 kennt NOOP bereits im [SQL-PRAGMA](https://github.com/sqlite/sqlite/blob/version-3.51.1/src/pragma.c#L2383-L2398), nimmt ihn aber noch nicht im [öffentlichen C-Einstieg](https://github.com/sqlite/sqlite/blob/version-3.51.1/src/main.c#L2556-L2567) an. In den früher für dieses Labor verwendeten Versionen [3.53.1](https://github.com/sqlite/sqlite/blob/version-3.53.1/src/main.c#L2570-L2585) und [3.53.3](https://github.com/sqlite/sqlite/blob/version-3.53.3/src/main.c#L2584-L2599) lässt die C-API den Modus zu. Für C# und Python zählt die geladene SQLite-Engine, nicht allein die Paket- oder Sprachversion. Auf einem unbekannten Stand nicht still auf `PASSIVE` zurückfallen, wenn ausdrücklich nur gezählt werden soll. Die obige Probe wird dadurch nicht zu einem NOOP-Lauf.
 
+### SQL-Status ist keine Treiberausnahme
+
+**Quellenprüfung vom 11.12.2026.** Die SQLite-PRAGMA-Schnittstelle kann einen Busy-Befund als erste Spalte einer gültig gelesenen Ergebniszeile liefern. Genau das prüfen [C#-Probe](../../beispiele/sqlite-wal-lesesnapshot/Program.cs) und [Python-Probe](../../beispiele/sqlite-wal-lesesnapshot/probe.py) bei einem blockierten `TRUNCATE`: Sie lesen eine Zeile, statt eine Sperrausnahme oder ein verstrichenes Zeitbudget zu erwarten. Beides sind unterschiedliche Beobachtungen. [SQLite-PRAGMA-Vertrag](https://www.sqlite.org/pragma.html#pragma_wal_checkpoint)
+
+[Microsoft.Data.Sqlite](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/database-errors) wiederholt Operationen, wenn es einen Busy-/Locked-Fehler als Fehlercode erhält, bis der Befehls-Timeout erreicht ist. Pythons [`sqlite3.connect(timeout=…)`](https://docs.python.org/3.12/library/sqlite3.html#sqlite3.connect) beschreibt hingegen das Verbindungs-Standardwartebudget bei gesperrten Tabellen. Das in beiden Tests gesetzte `PRAGMA busy_timeout=0` ist damit nicht automatisch ein Ende-zu-Ende-Timeout des .NET-Befehls oder gar des Auftrags. Für neue Messungen Ergebniszeile, Ausnahme und verstrichene Zeit separat protokollieren. Kein zusätzlicher Timing-Test und keine empirische Gleichheit der Treiber behauptet.
+
 ## Quellen
 
 - SQLite: [Write-Ahead Logging, Concurrency](https://sqlite.org/wal.html#concurrency) und [PRAGMA wal_checkpoint](https://sqlite.org/pragma.html#pragma_wal_checkpoint).
