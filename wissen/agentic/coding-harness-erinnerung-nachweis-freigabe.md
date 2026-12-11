@@ -1,7 +1,7 @@
 ---
 title: "Coding-Harness: Erinnerung, Nachweis und Freigabe trennen"
 kind: guide
-updated: 2026-12-10
+updated: 2026-12-11
 tags: [agentic, coding-agenten, opencode, evaluation, architektur]
 ---
 
@@ -260,3 +260,11 @@ Das [Harness Leaderboard von Joel Niklaus](https://huggingface.co/spaces/harness
 - **Nachvollziehbarkeit:** Viele Laufprotokolle sind öffentlich. Die Quelle verzeichnet aber ausdrücklich [fehlende Agentenlogs](https://huggingface.co/spaces/harness-hub/harness-leaderboard/blob/main/docs/agent-log-gaps.json) und [fehlende oder unvollständige Trajektorien](https://huggingface.co/spaces/harness-hub/harness-leaderboard/blob/main/docs/trajectory-gaps.json). Ein fehlendes Protokoll ist weder ein sauberer Lauf noch ein Verstoß. Ergebnisse sind Angaben des Betreibers, keine eigene Messung (Quellenstand 10.12.2026).
 
 **Für einen lokalen Vergleich würde ich das Versuchsdesign übernehmen, nicht das Ranking:** Dasselbe lokale Modell mit identischer Quantisierung, Laufzeitversion, Kontextgrenze und Tool-Berechtigungen verwenden. Zwei Harnesses auf denselben synthetischen Doku- und Bugfix-Aufgaben in frischen Arbeitsverzeichnissen vergleichen; Reihenfolge abwechseln und pro Aufgabe mindestens drei Durchläufe vorsehen. Tests und Referenzergebnisse getrennt halten; der Agent meldet den Abschluss, eine unabhängige Prüfung bewertet Diff, Sollverhalten und Seiteneffekte. Erfolgsquote, wiederholbare Erfolge, Tokenverbrauch, Laufzeit und fehlende Nachweise getrennt berichten. So bleibt sichtbar, ob mehr gelöste Aufgaben auch mehr Ressourcen beanspruchen. Der Vorschlag ist nicht ausgeführt; aus dem öffentlichen Ranking folgt keine Empfehlung für ein anderes lokales Modell.
+
+## OpenCode V2: Konfigurationsmigration und Providerwechsel sind zwei Entscheidungen
+
+**Dokumentationsstand 11.12.2026:** Die [offizielle V1-Migration](https://opencode.ai/docs/migrate-v1/#providers) verschiebt benutzerdefinierte Anbieter von `provider` nach `providers`. Beim Beibehalten eines AI-SDK-Adapters wird aus `npm: "@ai-sdk/openai-compatible"` das V2-Feld `package: "aisdk:@ai-sdk/openai-compatible"`. Die Endpunktangabe gehört in `settings.baseURL`; andere alte `options` müssen je nach Bedeutung in `settings`, `headers` oder `body`. Die [native V2-Provider-Referenz](https://opencode.ai/docs/providers/#packages) dokumentiert separat `@opencode/ai/providers/openai-compatible`. Der Wechsel zu diesem Paket ist also nicht bloß eine Schreibweisenänderung: Er wählt einen anderen Adapter.
+
+`model`, `default_agent` und `instructions` bleiben laut Migrationsleitfaden in ihrer Form erhalten. Bei einem unveränderten eigenen Provider-Schlüssel darf die Auswahl `anbieter/modell` gleich bleiben; die dokumentierten Umbenennungen betrafen bestimmte eingebaute Provider. Eine lesbare Konfiguration beweist jedoch weder den tatsächlich erreichten Endpunkt noch die Modell-ID auf dem Draht. Bei einem Alias unterscheiden die [Provider-Beispiele](https://opencode.ai/docs/providers/#gateways) die auswählbare ID vom optionalen `modelID` für den Upstream.
+
+**Prüfentwurf:** Erst die aufgelöste Konfiguration prüfen, dann mit einem ungefährlichen Auftrag an einem isolierten lokalen Testendpoint die tatsächliche Request-Route, Modell-ID und das Ausbleiben eines Ausweichrequests belegen. Bei Adapterwechsel zusätzlich Streaming, Tool-Vertrag und Abbruch vergleichen. Doku- und [Handbuchabgleich zum Provider-Vertrag](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/06_Provider_und_APIs.md), keine Installation, keine Produktivkonfiguration und kein Lauf mit OpenCode v2.5.1.
