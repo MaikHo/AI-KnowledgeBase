@@ -124,6 +124,19 @@ Bei Gruppentrennung lagen alle 120 positiven Testfälle daneben, weil der Lookup
 - **Primärquellen:** [ML.NET TrainTestSplit](https://learn.microsoft.com/en-us/dotnet/api/microsoft.ml.dataoperationscatalog.traintestsplit), [Implementierung v5.0.0](https://github.com/dotnet/machinelearning/blob/v5.0.0/src/Microsoft.ML.Data/DataLoadSave/DataOperationsCatalog.cs).
 - **Handbuchbezug:** [Kapitel 11.5 Evaluation](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md) trennt Entwicklungs- und Abnahmedaten. Analoger Prüfpunkt für Agent-Evals: Varianten derselben Aufgabe oder desselben Repositories nicht als unabhängige Holdout-Fälle zählen.
 
+### Eine numerische Gruppen-ID kann den Testsatz verzerren (11.12.2026)
+
+In ML.NET 5.0.0 behandelt `TrainTestSplit` die Spalte je nach Datentyp anders. Textschlüssel werden gehasht, `Single` und `Double` dagegen vor dem Split per Min-Max normalisiert. Der Testfilter nimmt den unteren Bereich bis zur gewählten Grenze. Bei Gleitkomma-IDs kann deshalb ein großer Ausreißer fast alle übrigen Schlüssel in den Testsatz drücken. Quellen: [Wertebereich des Testfilters](https://github.com/dotnet/machinelearning/blob/v5.0.0/src/Microsoft.ML.Data/DataLoadSave/DataOperationsCatalog.cs#L417-L435), [Datentyp-Zweige](https://github.com/dotnet/machinelearning/blob/v5.0.0/src/Microsoft.ML.Data/DataLoadSave/DataOperationsCatalog.cs#L555-L585).
+
+**Synthetische Gegenprobe:** Mit ML.NET 5.0.0, .NET SDK 10.0.404 und Linux x64 je vier Zeilen für die IDs 0–15 sowie 10.000 erzeugen. Dieselben 68 Zeilen mit `testFraction: 0.25` und `seed: 17` splitten: einmal mit dem Textschlüssel `$"G{k:D5}"`, einmal mit demselben `k` als `float`. Im Testsatz und Trainingssatz Zeilen und die Schnittmenge der ursprünglichen Gruppen zählen. Locked Restore, strikter Release-Build und zwei frische Aufrufe mit identischer Ausgabe bestanden; kein Modell trainiert.
+
+| Sampling-Key | Training | Test | Gruppenschnittmenge |
+| --- | ---: | ---: | ---: |
+| `string` | 48 | 20 | 0 |
+| `float` | 4 | 64 | 0 |
+
+Nur die Gruppe mit ID 10.000 blieb beim Float-Split im Training. Damit ist eine Gruppenschnittmenge von null zwar nötig, aber kein ausreichender Nachweis für eine brauchbare Aufteilung. Für beliebige numerisch aussehende IDs eine kanonische Text-ID oder explizit vorab zugewiesene Gruppen-Folds verwenden; danach tatsächliche Gruppengröße, Zielanteil und Zeitraum prüfen. Text-Hashing garantiert keine exakten Zeilen- oder Klassenanteile. Für Modellvergleiche dieselben festgehaltenen Fälle und Folds verwenden, wie im [Handbuch zur Evaluation](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md) empfohlen.
+
 ## Folgeversuch: Zeit-Split ist noch kein Schutz vor spät verfügbaren Daten
 
 **Frage:** Reicht ein chronologischer Holdout, wenn Daten nachträglich mit einer älteren Ereigniszeit eingetragen werden? Nein. Entscheidend ist auch, wann genau dieser Merkmalswert tatsächlich abrufbar war.
