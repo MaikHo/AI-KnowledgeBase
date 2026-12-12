@@ -64,3 +64,5 @@ Die offizielle [Docker-Anleitung](https://docs.n8n.io/deploy/host-n8n/install-op
 - [Docker Desktop: Netzweg Container zu Host](https://docs.docker.com/desktop/features/networking/networking-how-tos/), [LM Studio: Kompatibilitäts-API](https://lmstudio.ai/docs/developer/openai-compat).
 
 **Vertiefung:** [Nod und n8n: Persönlicher Agent, freigegebener Workflow](nod-agent-und-n8n-workflow.md) zeigt am gepinnten Nod-Quellcode, wie Modelladapter, Auftragszustand und autorisierter Workflow-Aufruf getrennt bleiben.
+
+**Verwandter Vergleich:** [Orca für Coding-Worker: Delegation und Zeitpläne](orca-coding-agenten-und-workflow-grenzen.md).
