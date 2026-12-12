@@ -1,7 +1,7 @@
 ---
 title: "Context Engineering: Kontext und Ressourcenverbrauch pro Agentenauftrag begrenzen"
 kind: guide
-updated: 2026-12-11
+updated: 2026-12-12
 tags: [context-engineering, budgets, opencode, local-inference, tools]
 description: "Warum ein Tokenlimit pro Request nicht genügt und wie ein Host Modell-, Werkzeug- und Auftragsbudgets getrennt durchsetzt."
 ---
@@ -93,6 +93,8 @@ Für die Auswahl der Verfahren und einen Evaluationsplan siehe [Vergleich von We
 **Quellenprüfung 11.12.2026, Ollama-Quellstand `7b7327838a2f`:** `OLLAMA_MAX_QUEUE` begrenzt wartende Anfragen; `OLLAMA_NUM_PARALLEL` begrenzt laut [FAQ](https://github.com/ollama/ollama/blob/7b7327838a2fb1f97187845444d099b28c8c9b0e/docs/faq.mdx#L361-L385) die gleichzeitigen Anfragen je Modell. Im [Scheduler](https://github.com/ollama/ollama/blob/7b7327838a2fb1f97187845444d099b28c8c9b0e/server/sched.go#L248-L260) kann eine Anfrage einen bereits geeigneten Runner direkt verwenden. Muss sie über den Scheduler-Kanal warten und ist der Kanal voll, lehnt dieser Pfad sie als `ErrMaxQueue` ab. Die [HTTP-Zuordnung](https://github.com/ollama/ollama/blob/7b7327838a2fb1f97187845444d099b28c8c9b0e/server/routes.go#L3711-L3724) macht daraus 503. Ein beliebiger 503 allein beweist weder diesen konkreten Pfad noch volle GPU-Auslastung.
 
 **Folge:** Eine größere Warteschlange vergrößert das Wartebudget, nicht die Modellparallelität. Für interaktiven Chat und Hintergrundaufträge getrennt erfassen: zugelassen oder abgelehnt, Wartezeit bis zur Verarbeitung und Laufzeit. Abgewiesene Hintergrundanfragen nicht in einer engen Schleife wiederholen. Keine laufende Instanz, Last oder GPU-Belegung gemessen.
+
+**Abbruch und Warteschlange (Quellprüfung 12.12.2026):** Im [gepinnten Ollama-Scheduler](https://github.com/ollama/ollama/blob/7b7327838a2fb1f97187845444d099b28c8c9b0e/server/sched.go#L248-L260) gelangt eine wartende Anfrage in einen gepufferten Kanal. Die [Empfangsschleife](https://github.com/ollama/ollama/blob/7b7327838a2fb1f97187845444d099b28c8c9b0e/server/sched.go#L287-L302) prüft ihren abgelaufenen Kontext nach dem Entnehmen und überspringt sie dann. Ein Client-Abbruch leert diesen Kanal nicht unmittelbar. Bei Last getrennt messen: Client-Timeout, Entlastung des Schedulers und freie Modellkapazität. Keine gemessene Freigabezeit und keine Empfehlung, das Kontextlimit zu erhöhen.
 
 ### .NET: HTTP-Retries können außerhalb der Agent-Schleife laufen
 
