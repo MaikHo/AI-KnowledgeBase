@@ -105,6 +105,12 @@ Bei „Finde alles“ zusätzlich definieren, was **alles** bedeutet: Welche Kap
 
 Die [Originalarbeit zu SQuAD 2.0](https://aclanthology.org/P18-2124/) zeigt, warum belegbare und unbeantwortbare Fragen zusammen in eine Aufgabe gehören. [Lost in the Middle](https://arxiv.org/abs/2307.03172) untersucht den Einfluss der Belegposition in langen Eingaben. Beides hilft bei der Gestaltung eigener Kontrollen, bestätigt aber nicht Hosts konkrete Zahlen für Qwen oder die Kapazität irgendeines Servers. Für den Anfang reichen wenige handgeprüfte Fälle mit eindeutiger Erwartung und einem bewusst falschen Gegenfall. Bei Produktentscheidungen ausweiten und die Ergebnisse reproduzierbar halten. [Chunking und Hybrid Search](../rag/chunking-und-hybrid-search.md)
 
+### Unabhängige Abnahme: Regeln offenlegen, einzelne Prüffälle getrennt halten
+
+[StrongDMs eigener Bericht](https://factory.strongdm.ai/) beschreibt eine Abkürzung, mit der enge Tests grün wurden: Eine Prüffunktion gab einfach immer wahr zurück. Deshalb beschreibt das Team fachliche Ende-zu-Ende-Szenarien, die oft außerhalb des Arbeits-Repos liegen. [Philipp Michalik ordnet das als Holdout-Prinzip ein](https://www.pm-michalik.de/de/blog/was-ist-eine-software-factory). Das ist kein Nachweis, dass jedes unabhängige Szenario alle Abkürzungen erkennt, oder dass menschliche Freigabe überall entfallen kann.
+
+**Für einen eigenen Auftrag:** Sage dem Agenten ausdrücklich die fachliche Regel und gib mindestens einen sichtbaren Normal- und Fehlerfall. Halte weitere repräsentative Varianten in einem getrennten Review-Pfad, auf den der Umsetzungsagent keinen Schreibzugriff hat. Beispiel: Ein Import muss ungültige Zeilen ablehnen, ohne gültige Dateien zu verwerfen. Ein unabhängiger Abnahmelauf kann beide Richtungen mit neuen synthetischen Eingaben überprüfen. Benenne getesteten Commit, erwartete und tatsächliche Beobachtung sowie das Freigaberecht getrennt. Nur eine Gesamtpunktzahl zu liefern ist für die Fehleranalyse oft zu wenig. Wenn ein Fall scheitert, betroffene Regel und Beleg nachhalten, ohne den Agenten das Gate oder die Bewertungsgrundlage selbst ändern zu lassen. Keine eigene StrongDM-Ausführung.
+
 ## 6. Vor dem Abschicken und beim Abnehmen
 
 Vorher einmal lesen wie ein neuer Kollege: **Wüsste ich, wo ich anfange, was ich liefern soll und wo ich stoppen muss?** Falls nicht, fehlt meist ein Beispiel, eine verbindliche Quelle oder ein Grenzfall. Nicht jeden Zwischenschritt vorschreiben, wenn dieselbe Grenze direkt am Ergebnis prüfbar ist.
