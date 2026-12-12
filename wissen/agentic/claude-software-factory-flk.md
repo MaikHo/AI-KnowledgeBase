@@ -32,3 +32,5 @@ Der Autor beschreibt, dass freigegebene Arbeit und ein Rückblick zu spät ausge
 4. **Nur die Methode übernehmen.** Ein Board ist eine Sicht auf Vorgänge, keine zweite Aufgabenquelle. Modelle, Provider und Laufzeit bleiben austauschbar; das FLK-Plugin, externe Anbieter oder ein zusätzlicher Server sind keine Voraussetzung für das Muster.
 
 Kein Plugin installiert, kein externer Dienst verwendet und kein Ablauf ausgeführt. Die Aussagen beruhen auf dem Bericht und den verlinkten Quellartefakten.
+
+Für die Betriebsentscheidung sind [zugelassener Modellzugang, Kapazität und Stückkosten](factory-zugangswege-und-stueckkosten.md) getrennt zu prüfen. Das ist eine allgemeine Einordnung, kein Befund über die Abrechnung von FLK.
