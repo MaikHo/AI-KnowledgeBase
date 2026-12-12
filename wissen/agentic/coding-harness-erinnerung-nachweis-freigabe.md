@@ -9,6 +9,8 @@ tags: [agentic, coding-agenten, opencode, evaluation, architektur]
 
 **Kurzentscheidung:** Ein Agent darf bei der Arbeit an Regeln erinnert werden. Ob er einen Lauf abschließen oder Änderungen integrieren darf, entscheidet aber ein anderer Mechanismus. Ein angehängter Hinweis, eine plausible Modellantwort und ein nachweisbarer Zustand sind drei verschiedene Dinge.
 
+Für den Einstieg: [Sieben Bausteine eines Coding-Harness](coding-harness-sieben-bausteine.md), erklärt an einem einzelnen Git-Ticket.
+
 ## Was die Beispiele tatsächlich zeigen
 
 Statische Sichtung der unten verlinkten Commit-Stände. Kein fremdes Skript, Plugin, Modell oder Build ausgeführt. Die Beispiele stammen aus Workshops bzw. Demos, nicht aus einer vergleichbaren Messreihe.
