@@ -1,7 +1,7 @@
 ---
 title: "RAG: Chunking und Hybrid Search mit überprüfbaren Fundstellen"
 kind: guide
-updated: 2026-12-11
+updated: 2026-12-12
 tags: [rag, chunking, hybrid-search, postgresql, pgvector, evaluation]
 description: "Textabschnitte so indexieren und Stichwort- und Vektorsuche so zusammenführen, dass Fundstellen überprüfbar bleiben."
 ---
@@ -46,3 +46,9 @@ Für beide Clients dasselbe Testmanifest nutzen: Frage, berechtigte Dokument-IDs
 **Änderung eines bestehenden Texts:** Der [FTS5-Trigger im SQLite-Handbuch](https://www.sqlite.org/fts5.html#external_content_tables) entfernt beim UPDATE die Token der alten Zeile mit dem `delete`-Kommando und fügt dann die neue Fassung ein. Dabei verwendet der erste Schritt `old`, der zweite `new`. Der `delete`-Befehl erwartet die ursprünglich indexierten Inhalte, nicht den Ersatztext. Bei einer Suchabnahme deshalb dieselbe Zeile vor und nach einem Update prüfen: altes eindeutiges Wort nicht mehr auffindbar, neues Wort mit derselben Zeilen-ID auffindbar. Ein Test nur auf neue Treffer kann stehengebliebene alte Treffer übersehen. Quellenprüfung, kein Datenbanklauf.
 
 **Sortierung separat prüfen:** [SQLite FTS5](https://www.sqlite.org/fts5.html#the_bm25_function) liefert für bessere Treffer kleinere `bm25()`-Werte. Für die FTS5-Kandidatenliste deshalb aufsteigend sortieren, bevor RRF die Ränge verarbeitet. Eine umgedrehte Liste kann trotz korrekter Fusion schlechtere Treffer nach vorne setzen. Testvorschlag: zwei eindeutig verschieden bewertete Treffer prüfen; bei vertauschter Sortierrichtung muss dieselbe Abnahme fehlschlagen. Geprüft 11.12.2026 anhand der Herstellerdokumentation, kein Laufzeittest.
+
+## PostgreSQL 18: Abfrageplan und Antwortzeit getrennt messen
+
+**Quellenprüfung 12.12.2026.** [EXPLAIN in PostgreSQL 18](https://www.postgresql.org/docs/18/sql-explain.html) beschreibt zwei wichtige Grenzen: `EXPLAIN ANALYZE` führt die Abfrage wirklich aus, verschickt aber selbst mit der Option zur Serialisierung keine Ergebniszeilen an den Client. `TIMING OFF` schaltet die Zeitmessung pro Knoten ab, nicht die Gesamtlaufzeit des Statements. Bei wiederholten Knoten sind Zeilen und Zeiten laut [Using EXPLAIN](https://www.postgresql.org/docs/18/using-explain.html#USING-EXPLAIN-ANALYZE) durchschnittlich je Ausführung angegeben. Ein PostgreSQL-Block-Read ist laut [Statistikdokumentation](https://www.postgresql.org/docs/18/monitoring-stats.html) nicht automatisch ein physischer Plattenzugriff; der Betriebssystem-Cache kann ihn bedienen.
+
+**Prüfvorschlag, nicht ausgeführt:** Exakte und approximative Suche lesend mit denselben berechtigten Zeilen, Parametern und Datenständen vergleichen. Im Plan Kandidaten, Pufferzugriffe und tatsächlichen Indexpfad festhalten. Die vom Aufrufer gesehene Latenz separat mit der normalen Abfrage ohne Planinstrumentierung messen. Für C# und Python denselben synthetischen Datensatz verwenden und die Treiberläufe getrennt ausweisen. Das [Handbuchbeispiel zur exakten Suche](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Beispiele/vector_search.py) ist eine Orientierung für den Ergebnisvergleich, keine PostgreSQL- oder Latenzmessung.
