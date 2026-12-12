@@ -12,6 +12,16 @@ Ein Modell mit großem Fenster kann trotzdem unverhältnismäßig teuer werden: 
 
 Run-Budgets begrenzen Verbrauch, nicht den Zugriff auf Dateien oder Dienste. Wie sich diese zweite Grenze pro Werkzeug prüfen lässt, zeigt die Vertiefung zu [externen Sandboxes für Coding-Agenten](externe-sandboxes-coding-agenten.md).
 
+## NVIDIA-Gegenprobe: Belege nachladen, nicht alles mitschicken
+
+Der [NVIDIA-Preprint vom 3. November 2026](https://arxiv.org/abs/2611.05306v1) prüft zwei verschiedene Probleme: lange Eingabedokumente und lange Agentenverläufe. Bei sieben Dokument-Benchmarks suchte der Agent selbst nach Stichwörtern und Varianten, las begrenzte Textfenster und konnte seinen Arbeitskontext bei Bedarf komprimieren. Zusammenfassungen wurden also nicht zwingend für jeden Treffer erzeugt. Unter den getesteten Bedingungen war die Antwortqualität meist ähnlich oder besser als bei vollständiger Eingabe. [Abschnitt 4 und Anhang E](https://arxiv.org/html/2611.05306v1#S4).
+
+Das ist **keine Empfehlung für ein einheitliches kleines Fenster**. Auf SWE-bench Verified sank Qwen 3 Coder Next bei einem 16K-Limit mit Komprimierung ab 12K von 53,0 % auf 3,6 % gelöste Aufgaben. Mit Qwen 3.6 27B waren es bei derselben Einstellung 68,6 % gegenüber 65,0 %. Das sind Werte für die dortigen Modell- und Harness-Konfigurationen. Die in der Arbeit genannten 3,6- bis 7-fachen Unterschiede betreffen in einem separaten Vergleich den Decode-Durchsatz bei 16K statt 256K auf identischer Infrastruktur; sie sind kein Nachweis für dieselbe Beschleunigung eines ganzen Auftrags. [Abschnitt 2.5 und Anhang D](https://arxiv.org/html/2611.05306v1#A4).
+
+**Was sollte man sich merken?** Bei einer gezielten Frage zuerst kleine Ausschnitte mit überprüfbarem Quellenverweis laden. Bei fehlenden oder widersprüchlichen Belegen gezielt nachladen oder offen sagen, was fehlt. Bei einem Vollständigkeitsauftrag (etwa alle Ausnahmen eines Regelwerks finden) systematisch abschnittsweise lesen, statt aus wenigen Treffern Vollständigkeit abzuleiten. Komprimierte Arbeitsnotizen helfen beim nächsten Schritt, sind aber kein Ersatz für Originalbelege, offene Entscheidungen oder Freigaben.
+
+**Prüfvorschlag, noch nicht gemessen:** Bei identischem Modell und gleicher Quellenbasis gezielte Suche und systematische Abschnittslektüre vergleichen; 32K und 64K als separat geprüfte Obergrenzen. Prüffälle: exakter Fund, Synonym, widersprüchliche Fassungen, umfassende Aufzählung und keine belegbare Antwort. Antwortqualität samt Belegen, gesamte Laufzeit, Zeit bis zum ersten Token, Tokens über alle Teilaufrufe und Wartezeit eines parallelen kurzen Chats getrennt erfassen.
+
 ## Drei getrennte Stellschrauben
 
 | Grenze | Was der Host durchsetzt | Was bei Erreichen passiert |
