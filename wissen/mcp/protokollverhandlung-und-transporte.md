@@ -46,6 +46,41 @@ diff -u protokollmatrix-erwartet.json matrix.json
 
 Python wählt im Servertutorial den Transport mit `mcp.run(transport="stdio")`; C# mit `WithStdioServerTransport()`. In beiden Fassungen gilt: Aus einem lokalen Prozess folgt weder Offlinebetrieb noch lokale Modellverarbeitung. Für die Abnahme jeden Abschnitt getrennt mit Ziel, Daten und zulässiger Verarbeitung dokumentieren. Die lokalen Laborproben oben und unten verwenden weder den Wetterdienst noch Claude; der Tutorial-Ablauf wurde hier nur anhand der Quellen geprüft.
 
+### Ein Lesezugriff vom Host bis zur Fach-API
+
+Das vereinfachte Beispiel zeigt einen Wetterabruf. Der Host prüft, ob der Aufruf und der Datenweg zulässig sind. Der MCP-Client führt den zugelassenen Werkzeugaufruf aus. Der Server liest die Wetter-API über HTTPS; die Ergebnisse gehen über den MCP-Client an den Host zurück. Nur wenn die Anwendung das Ergebnis für eine Modellantwort verwenden soll und die Weitergabe erlaubt ist, sendet der Host es ans Modell. Die Ablehnung am Host verhindert in diesem Pfad den Toolaufruf.
+
+```mermaid
+sequenceDiagram
+    actor Person
+    participant H as Host
+    participant C as MCP-Client
+    participant S as MCP-Server
+    participant A as Wetter-API
+    participant M as Modellanbieter
+    Person->>H: Wetterwarnungen anfragen
+    H->>H: Aufruf und Freigabe prüfen
+    alt Aufruf zulässig
+        H->>C: Lesendes Werkzeug aufrufen
+        C->>S: MCP-Aufruf über STDIO
+        S->>A: Wetterdaten über HTTPS lesen
+        A-->>S: Wetterdaten
+        S-->>C: Werkzeugergebnis
+        C-->>H: Werkzeugergebnis
+        opt Modellantwort vorgesehen und Weitergabe erlaubt
+            H->>M: Erlaubte Daten zur Antwort senden
+            M-->>H: Modellantwort
+        end
+        H-->>Person: Ergebnis anzeigen
+    else Aufruf nicht zulässig
+        H-->>Person: Kein Werkzeugaufruf
+    end
+```
+
+Der [TypeScript-v2-Client](https://ts.sdk.modelcontextprotocol.io/v2/get-started/first-client.html#call-a-tool) demonstriert einen direkten Toolaufruf ohne Modell. Der eingezeichnete Modellpfad ist eine zusätzliche Hostfunktion, wie im oben verlinkten Clienttutorial. Der Ablauf lässt Protokollaufbau und optionale Modellauswahl vor dem Toolaufruf weg. Die [Tool-Spezifikation](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#user-interaction-model) empfiehlt menschliche Eingriffsmöglichkeiten, legt aber kein bestimmtes UI-Muster fest. Unser Beispiel platziert die Freigabe deshalb als Host-Entscheidung, nicht als MCP-Nachricht.
+
+**Wann lohnt MCP?** Wenn nur eine Anwendung dieselbe Fach-API nutzt, ist ein direkter, typisierter API-Client oft der kürzere Weg. Wenn mehrere geeignete Hosts dieselbe begrenzte Fachfunktion nutzen sollen, kann ein MCP-Adapter einen gemeinsamen Tool-Vertrag bereitstellen. In beiden Fällen muss der Zugriff auf die Daten am zuständigen System abgegrenzt werden; der Host prüft separat Aufruf und Weitergabe. Ein MCP-Schema beschreibt Eingaben, vergibt aber keine Rechte. Für den Einstieg genügt ein lesendes Werkzeug ohne neue Dienste.
+
 ## HTTP-Praxisprobe: Automatische Verbindung kann die Revision wechseln
 
 **Frage:** Dieselbe URL und ein erfolgreicher Toolaufruf beweisen nicht, dass die beabsichtigte MCP-Revision benutzt wird. Wie wirken sich die HTTP-Session-Policy des Servers und der Versionspin des Clients gemeinsam aus?
