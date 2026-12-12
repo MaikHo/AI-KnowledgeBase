@@ -44,3 +44,9 @@ In [Maik’s B-Studio](https://github.com/MaikHo/MaiksB-Studio/pull/43) wurden f
 Die [technischen Grundlagen](vibe-coding-agentic-engineering-grundlagen.md) trennen Sprachgebrauch, delegierte Arbeitsschritte und Abnahmenachweise. Dort stehen auch Versuchsanordnung, Quellen und die Grenzen der beiden Beispiele.
 
 [Workshop-Übung: KI-generierten ASP.NET-Core-PR prüfen](aspnet-review-abnahme.md)
+
+## Spec-Driven Development: so viel Spezifikation wie nötig
+
+[Bastian Weinlichs Beitragsvorschau](https://lnkd.in/p/e55Gqxwq) beschreibt die Spezifikation als Ausgangspunkt für die Umsetzung durch Agenten. Für ein überschaubares Issue genügt oft: **Ziel, Nicht-Ziele, beobachtbares Verhalten und Abnahmenachweis**. Bei einer Änderung, die mehrere Komponenten betrifft, die dauerhafte Spezifikation versionieren und vom Issue aus verlinken. Das Issue bleibt die Aufgabenquelle, der PR hält den konkreten Prüfnachweis fest. [GitHub Issues](https://docs.github.com/en/issues/tracking-your-work-with-issues/learning-about-issues/planning-and-tracking-work-for-your-team-or-project) unterstützen die Nachverfolgung; [GitHub Spec Kit](https://github.com/github/spec-kit) ist ein mögliches Werkzeug, keine Voraussetzung für diese Arbeitsweise.
+
+**Kleines Beispiel:** Eine Suche ohne Treffer zeigt einen verständlichen Hinweis und öffnet kein Dokument. Der Akzeptanztest prüft beides. Den erwarteten Ausgang vor der Umsetzung festlegen und eine repräsentative Gegenprobe vorsehen. Wer Code und Tests gemeinsam generieren lässt, lässt die erwarteten Ergebnisse unabhängig prüfen: Sonst kann dieselbe falsche Annahme in beiden landen. Specs erleichtern Wiederaufnahme und Änderungen, garantieren aber keine identische Regenerierung. Kein eigener Vergleichslauf.

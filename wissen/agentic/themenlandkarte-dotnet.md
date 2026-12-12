@@ -79,3 +79,9 @@ Evals stehen in der Reihenfolge als eigene Übung, **einfache Prüforakel kommen
 - [Microsoft.Extensions.AI](https://learn.microsoft.com/en-us/dotnet/ai/ai-extensions) und [Agent Framework: Observability](https://learn.microsoft.com/en-us/agent-framework/agents/observability/).
 - [Ollama Chat-API](https://docs.ollama.com/api/chat) und [SciSharp LLamaSharp v0.30.0](https://github.com/SciSharp/LLamaSharp/releases/tag/v0.30.0).
 - Ergänzende versionsbezogene Primärquellen stehen in den verlinkten Fachnotizen.
+
+## Backend-Grundlagen zuerst, Cloud-Dienste bei Bedarf
+
+[Kanaiya Katarmals Roadmap-Vorschau](https://lnkd.in/p/eQADaERt) ergänzt die Lernliste um APIs, Authentifizierung, Datenzugriff und Hintergrundarbeit. Diese Grundlagen sind auch für lokale Anwendungen sinnvoll. Kubernetes, Azure-Dienste und mehrere Datenbanken sind dagegen **keine Pflicht** für den lokalen Einstieg. Die Roadmap ist eine Empfehlung des Autors, kein Beleg für eine notwendige Reihenfolge oder Produkteignung.
+
+**Kleine Lernschritte mit gleichem Ergebnisvertrag:** Erst den lokalen Chat in C# und Python mit demselben Ollama-Vertrag prüfen. Danach einen lesenden Dokumentendienst so ergänzen, dass beide Clients dieselben synthetischen Testfälle, berechtigten Fundstellen und Fehlermeldungen sehen. Erst wenn ein Auftrag wirklich außerhalb der Anfrage weiterlaufen muss, Hintergrundverarbeitung ergänzen. [Microsoft Learn: lokaler Chat](https://learn.microsoft.com/en-us/dotnet/ai/quickstarts/chat-local-model) · [Ollama Chat-API](https://docs.ollama.com/api/chat) · [ASP.NET Core: Background Services](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/host/hosted-services?view=aspnetcore-10.0). Ein Background Service allein ist noch kein dauerhaft gespeicherter Job. Kein eigener Lauf für diesen Nachtrag.
