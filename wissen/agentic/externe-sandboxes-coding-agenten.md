@@ -50,3 +50,9 @@ Ein gewöhnlicher Linux-Container teilt den Kernel des Linux-Hosts. [Rootless Do
 Weiterlesen: [Kontext- und Run-Budgets](kontext-und-run-budgets.md), [Wiederaufnahme und Checkpoints](workflow-checkpoints.md) und [Sandbox-Grundlagen im technischen Handbuch](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/10_Sicherheit_und_Governance/01_Sandbox.md).
 
 **Prüfumfang:** Öffentliche Primärquellen und Adapter-Quellcode abgeglichen. Keiner der Prototypen wurde installiert oder gestartet; keine eigenen Laufzeit- oder Sicherheitstests.
+
+## Modellverweigerung ist keine Zugriffskontrolle
+
+**Quellenprüfung am 12.12.2026.** Der [Bericht des UK AI Security Institute vom 08.12.2026](https://www.aisi.gov.uk/blog/kimi-k3-1-pro-performs-comparably-to-claude-mythos-5-on-our-new-cyber-ranges) nennt rund 42 US-Dollar durchschnittliche Modell-API-Kosten für vier **erfolgreiche** Läufe in simulierten Umgebungen. Die Zahl erfasst weder Fehlversuche noch die Kosten eines Vorfalls in einem realen Unternehmensnetz. Die Ergebnisse sind auf die berichteten Szenarien und Konfigurationen begrenzt.
+
+**Ableitung für den Betrieb:** Auch bei einem lokal gehosteten Modell muss außerhalb des Modells entschieden und erzwungen werden, welche Dateien, Dienste und Verbindungen ein Werkzeug erreichen darf. Unabhängig vom Modell prüfen: minimale Dienstrechte, begrenzte Ausführungsumgebung, freigegebene Netzwerkziele und Protokollierung. Eine sinnvolle Abnahme prüft mit synthetischen Testressourcen, dass fehlende Berechtigungen den Zugriff auch dann verhindern, wenn der Agent ihn anfordert. Quellenbefund, keine eigene Sicherheits- oder Laufzeitprüfung. Siehe [#93](https://github.com/MaikHo/AI-KnowledgeBase/issues/93).
