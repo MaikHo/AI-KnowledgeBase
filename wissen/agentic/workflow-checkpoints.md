@@ -204,6 +204,29 @@ Die einfachen Strings stehen für einen im Host gebundenen Payload-Digest. Der V
 
 Das ergänzt [Handbuch 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) und dessen [sequenzielles SQLite-Beispiel](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Beispiele/checkpoints.py) um eine PostgreSQL-spezifische Frage. Es ist kein Fehlerbefund am SQLite-Beispiel.
 
+## Ablauf bei fehlender Rückmeldung
+
+Das Diagramm zeigt den Fall, dass die Ausführung angestoßen wurde, aber eine verlässliche Antwort fehlt. Der Worker prüft zuerst den Zielzustand; erst daraus leitet er die nächste Handlung ab. Auf schmalen Bildschirmen lässt sich das Diagramm in der KnowledgeBase-Webansicht horizontal scrollen.
+
+```mermaid
+sequenceDiagram
+    participant A as Auftragsakte
+    participant W as Worker
+    participant Z as Ziel
+    W->>A: Auftrag übernehmen
+    A-->>W: Operations-ID
+    W->>Z: Auftrag ausführen
+    Z--xW: Antwort fehlt
+    W->>Z: Zielzustand prüfen
+    alt Wirkung bestätigt
+        W->>A: Beleg speichern
+    else Wirkung ungeklärt
+        W->>A: Klärung vormerken
+    end
+```
+
+Ohne Diagramm: Bei fehlender Antwort mit derselben Operations-ID nach dem tatsächlichen Ergebnis suchen. Nur die bestätigte Wirkung quittieren. Bleibt die Wirkung offen, den Zustand dokumentieren und keinen blinden neuen Versuch starten.
+
 ## Quellenprobe: Ausführungsprotokoll vom Zeitplan trennen
 
 **Dokumentarisch geprüft am 09.12.2026, kein neuer Laufzeitversuch.** [OpenTelemetry 1.63.0](https://github.com/open-telemetry/opentelemetry-specification/blob/v1.63.0/specification/logs/data-model.md#field-timestamp) unterscheidet den Zeitpunkt am Ursprung (`Timestamp`) von der Beobachtung durch die Sammlung (`ObservedTimestamp`). Ist der Ursprung unbekannt, darf dessen Zeitfeld fehlen. Die Spezifikation liefert Log-Felder, aber weder fachliche Quittungen noch einen Auftragsspeicher. [Handbuch Kap. 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) grenzt konsistenten Wiederanlauf bereits vom Event-Log ab; im [SQLite-Beispiel](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Beispiele/checkpoints.py) gibt es bewusst keine externen Effekte.
