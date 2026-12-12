@@ -48,3 +48,5 @@ SQLite erlaubt im WAL-Modus gleichzeitiges Lesen und Schreiben. Eine lange Leset
 
 - SQLite: [Write-Ahead Logging, Concurrency](https://sqlite.org/wal.html#concurrency) und [PRAGMA wal_checkpoint](https://sqlite.org/pragma.html#pragma_wal_checkpoint).
 - [Microsoft.Data.Sqlite 10.0.15](https://www.nuget.org/packages/Microsoft.Data.Sqlite/10.0.15), [Python 3.12 sqlite3](https://docs.python.org/3.12/library/sqlite3.html).
+
+**Messgrenze bei `ATTACH` (Quellenprüfung 12.12.2026):** Bei `sqlite3_wal_checkpoint_v2` versucht ein leerer oder `NULL`-Datenbankname den Checkpoint für alle angehängten WAL-Datenbanken. Die ausgegebenen Frame-Zähler sind in diesem Fall laut [C-API-Vertrag](https://www.sqlite.org/c3ref/wal_checkpoint_v2.html) undefiniert; sie sind keine Summe und nicht zwingend die Werte für `main`. Soll ein Dashboard eine bestimmte Datenbank messen, diese ausdrücklich benennen, etwa `main`. Der Versuch kann nach `SQLITE_BUSY` bei einer Datenbank die übrigen noch bearbeiten. Ein gemeinsamer Fehlerstatus belegt daher keinen einheitlichen Zustand aller Dateien. Kein zusätzlicher Laufzeittest.
