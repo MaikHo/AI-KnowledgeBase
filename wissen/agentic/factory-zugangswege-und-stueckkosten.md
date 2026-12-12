@@ -25,3 +25,9 @@ description: "Warum ein Abo, ein API-Key und ein planbarer Betrieb drei verschie
 **Plan B im Ablauf, nicht nur in der Konfiguration:** Ein Gateway erleichtert den Austausch eines Adapters. Es belegt nicht, dass Modell B dasselbe Ergebnis liefert. Dieselben repräsentativen Aufgaben, Tool-Verträge, Datenfreigaben, Kapazitätsgrenzen und Akzeptanzkriterien erneut prüfen. Ein Auftrag kann außerdem auf Fachklärung oder Release-Freigabe warten, ohne einen Runner zu blockieren. Automatischer Start und menschliche Verantwortung widersprechen sich nicht.
 
 Siehe [FLK-Fallstudie](claude-software-factory-flk.md) und [Kontext- und Run-Budgets](kontext-und-run-budgets.md). Kein eigener Tarif-, Last- oder Modelltest.
+
+### Fehlende Nutzungsdaten sind keine kostenlosen Versuche
+
+**Quellenstand 12.12.2026.** In den als „Development“ gekennzeichneten [OpenTelemetry-GenAI-Konventionen am geprüften Commit](https://github.com/open-telemetry/semantic-conventions-genai/blob/203e363943bd35b0f1d32cc9ba8bc17bb64b181d/docs/gen-ai/gen-ai-token-metrics.md#L1254-L1261) gibt es eine Metrik für Ausgabetokens je Inferenzoperation. Die Beschreibung sieht dort 0 vor, wenn keine Antwort oder kein Usage-Feld zurückkommt. Daraus kann eine Projektabrechnung nicht ableiten, dass keine Tokens verarbeitet oder berechnet wurden. Auch zwei abgerechnete Modellversuche können zum selben fachlichen Auftrag gehören.
+
+Für Stückkosten daher je Versuch Nutzungsdaten und Herkunft erfassen: vom Anbieter gemeldet, geschätzt, unbekannt oder nachträglich abgerechnet. Der Auftragsstatus wird getrennt davon am Ergebnis geprüft. **Beispiel:** Der erste Versuch bricht ohne Usage-Antwort ab, der zweite liefert einen abgenommenen Bericht. Das sind zwei Versuche, ein abgenommener Auftrag und ein offener Kostenbeleg. Einen vorläufigen Stückpreis als solchen ausweisen; eine beobachtete 0 nicht ungeprüft als Abrechnungswert übernehmen. Kein Telemetrie- oder Abrechnungstest.
