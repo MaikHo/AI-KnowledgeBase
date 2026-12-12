@@ -19,6 +19,12 @@ Beide Primärquellen geprüft am 09.12.2026. Die Anbieter sind Beispiele für un
 
 **HTTP-Grenze (Quellenprüfung 12.12.2026).** Laut [RFC 9110, Abschnitt 9.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2) soll ein Client einen Request mit nicht idempotenter Methode nicht automatisch wiederholen, außer er kann die für diesen Aufruf tatsächlich idempotente Semantik belegen oder feststellen, dass die ursprüngliche Anfrage nicht angewendet wurde. Ein Verbindungsabbruch ohne Antwort ist nicht dieser Nachweis. Das RFC unterscheidet Client und Proxy: Ein Proxy darf nicht idempotente Requests nicht automatisch wiederholen; der Client soll einen bereits fehlgeschlagenen automatischen Retry nicht erneut automatisch wiederholen. Die Auftragsfrist aus diesem Beispiel ist ein Adaptervertrag, keine HTTP-Garantie. Keine erneute Ausführung des Labors.
 
+### Versionsvergleich und Deduplizierung schützen vor unterschiedlichen Fehlern
+
+`If-Match` schützt einen Schreibaufruf vor dem Überschreiben einer inzwischen geänderten Darstellung, **wenn das Ziel diesen Vertrag für die Operation anbietet**. [RFC 9110, Abschnitt 13.1.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.1) verlangt dafür einen starken ETag-Vergleich. Beispiel: Der Worker liest Revision A; ein Kollege speichert Revision B. Ein Schreibaufruf, der noch A voraussetzt, darf dann nicht als neuer Schreibvorgang ausgeführt werden. Eine Operations-ID löst dieses Problem nicht: Der erste Aufruf kann mit einer ganz neuen ID trotzdem auf einer veralteten Revision beruhen.
+
+**Umgekehrt ist `If-Match` kein Beleg für die Wirkung eines früheren Versuchs.** Nach einer verlorenen Antwort kann dieselbe Vorbedingung jetzt scheitern, gerade weil der erste Versuch die Revision geändert hat. Der RFC erlaubt bei nicht erfüllter Bedingung auch eine 2xx-Antwort, wenn die beabsichtigte Änderung bereits angewendet scheint. Der Adapter soll deshalb bei unklarer Wirkung den aktuellen Zustand plus fachliche Referenz prüfen. Nie automatisch den alten ETag durch den frisch gelesenen ersetzen und den unveränderten Auftrag neu senden. Quellenprüfung 12.12.2026, kein Netzwerk- oder Laufzeittest.
+
 ## Direkt ausprobieren
 
 ```sh
