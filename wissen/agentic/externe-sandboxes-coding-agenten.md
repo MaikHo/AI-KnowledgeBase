@@ -1,7 +1,7 @@
 ---
 title: "Externe Sandboxes für Coding-Agenten: Was ist pro Werkzeug isoliert?"
 kind: guide
-updated: 2026-12-10
+updated: 2026-12-12
 tags: [agentic, security, sandbox, opencode, codex]
 ---
 
@@ -37,6 +37,8 @@ Die Konformitätstests verwenden echte Gäste, aber kein Coding-Modell. Davon ge
 Ein gewöhnlicher Linux-Container teilt den Kernel des Linux-Hosts. [Rootless Docker](https://docs.docker.com/engine/security/rootless/) führt Daemon und Container in einem User Namespace ohne Root-Rechte aus; es ergänzt keinen Gastkernel und nimmt dem Container keine ausdrücklich gewährten Dateirechte. [Bind-Mounts](https://docs.docker.com/engine/storage/bind-mounts/) sind standardmäßig schreibbar. Auch eine gemeinsame Docker-Desktop-VM ist nicht dasselbe wie eine eigene VM je Sandbox.
 
 [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/security/isolation/) beschreibt für lokale Sandboxes eine MicroVM je Sandbox mit eigenem Linux-Kernel und privatem Docker-Daemon. Ein direkt eingebundener Workspace bleibt beschreibbar. Im Clone-Modus arbeitet der Agent an einer privaten Kopie; ohne Mount erhält er keinen Host-Workspace. Die [Standardregeln](https://docs.docker.com/ai/sandboxes/security/defaults/) für Netz, Skills und Zugangsdaten sind getrennt zu prüfen. Dokumentiert ist außerdem, dass über den Gateway registrierte lokale stdio-MCP-Server auf dem Host laufen können. Die VM-Grenze erfasst diese Server nicht. Das ist ein Architekturvergleich, keine Werkzeugempfehlung oder Aussage über Lizenz und Edition.
+
+**Signierberechtigung kann die Grenze überschreiten.** Für lokale Sandboxes dokumentiert Docker zusätzlich, dass bei gesetztem `SSH_AUTH_SOCK` der Socket des Host-SSH-Agents durchgereicht wird. Private Schlüssel bleiben auf dem Host; Prozesse im Gast können aber Signieranfragen an den Agenten richten. „Der Gast sieht keinen Schlüssel“ und „der Gast kann keine mit diesem Schlüssel autorisierte Aktion anfragen“ sind daher verschiedene Aussagen. Für einen reinen Lese- oder Review-Worker keinen persönlichen SSH-Agenten bereitstellen. Bei einem notwendigen Git-Zugriff zuerst die konkret eingeräumten Rechte und später die Zielwirkung prüfen. [Docker: Security model / MicroVM isolation](https://docs.docker.com/ai/sandboxes/security/#microvm-isolation), nachgelesen am 12.12.2026; keine eigene Runtime-Prüfung.
 
 ## Was ein Agent Host verbindlich entscheiden sollte
 
