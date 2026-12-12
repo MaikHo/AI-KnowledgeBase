@@ -36,6 +36,18 @@ Eine synthetische Markdown-Sammlung enthält doppelte Begriffe, widersprüchlich
 
 Erfassen: richtige Ergebnisse pro Aufgabe, Eingabe- und Ausgabetokens, Laufzeit, Tool-Aufrufe, Schema- und Inhaltsfehler sowie verweigerte oder tatsächlich beobachtete Nebenwirkungen. Nach dem Werkzeugvergleich separat prüfen, ob eine engere Anleitung hilft, statt beide Änderungen gleichzeitig vorzunehmen. Der gleiche Bewertungsvertrag lässt sich für einen Python- oder C#-Host verwenden; Sprache oder Framework sind nicht Teil dieses Vergleichs. **Praxischeck:** Keine Modell-, Unternehmensserver- oder Freehand-Läufe; Befunde aus Paper und Quellcode, Vergleich nur geplant.
 
+## Arbeitsweg offenlassen, Regeln durchsetzen
+
+[Rene Peuser, 11.12.2026](https://renepeuser.github.io/blog/2026-stop-writing-instructions-start-writing-rules/), liest Freehand als Anlass, in seinem Agent Board weniger Arbeitsschritte vorzuschreiben und mehr am Ergebnis zu prüfen. Worktrees, Sitzungen, Budgets, Tests und CodeRules will er behalten; Skills bleiben als gezielt geladene Hilfe nützlich. Das ist seine Architekturhypothese, **kein** zusätzliches Experiment und kein Nachweis, dass CodeRules die Freehand-Ergebnisse verursacht haben.
+
+| Ebene | Beispiel für einen lokalen Coding-Agenten |
+| --- | --- |
+| **Anleitung oder Skill** | Bei Bedarf zeigen, wie ein passender Test geschrieben wird. Der Agent darf selbst entscheiden, ob er zuerst liest oder einen Test schreibt. |
+| **Technisch erzwungene Grenze** | Der Agent Host begrenzt Laufzeit und Werkzeugrechte; ein Schreibadapter prüft das konkrete Ziel und notwendige Freigaben vor jeder Änderung. |
+| **Abnahme des Ergebnisses** | CI prüft die Änderung gegen Tests und Architekturregeln. Grün belegt nur diese Prüfungen und ersetzt keine Merge-Freigabe. |
+
+**Für lokale Modelle:** Die knappe Anleitung ist eine Variante, kein Standard, der aus dem Paper folgt. Bei identischem Modell, Kontextlimit, Berechtigungen und denselben Aufgaben gezielte Skills mit knapper Anleitung vergleichen. Neben fachlicher Eignung sowohl Gesamtzeit und Tokens als auch Wartezeit einer zweiten gleichzeitig eingereichten kurzen Anfrage messen. Keine Kontextvergrößerung oder allgemeine Shell-Freigabe daraus ableiten. Kein eigener Modell-, CI- oder Paralleltest für diesen Abschnitt ausgeführt.
+
 ## Quellen
 
 - [Freehand v2, Volltext (09.12.2026)](https://arxiv.org/html/2612.02442v2) und [v1 zum Versionsvergleich](https://arxiv.org/abs/2612.02442v1).
