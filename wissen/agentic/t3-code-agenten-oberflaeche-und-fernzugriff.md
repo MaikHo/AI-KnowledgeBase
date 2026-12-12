@@ -26,6 +26,16 @@ Für unabhängige Änderungen kann T3 Code einen eigenen Git-Worktree mit Branch
 
 Die [Fernzugriffs-Doku am Release-Stand](https://github.com/pingdotgg/t3code/blob/64fe9a63cd58b36bf61ef950796c1a2f7fcfcbff/docs/user/remote-access.md) unterscheidet T3 Connect, direktes Pairing in einem privaten Netz und Desktop-Zugriff über SSH. Ein automatisch entdeckter Netzpfad, dessen Anmeldung noch über T3 Connect läuft, bleibt davon abhängig, bis er separat direkt gepaart ist. Die [Produktdokumentation](https://t3.codes/docs) bezeichnet lokale Modelle nicht als Schwerpunkt und nennt OpenAI-kompatible lokale Endpunkte etwa für leichte Textaufgaben wie Threadtitel. Das belegt kein vollständiges lokales Ollama-Coding-Setup.
 
+## Fernbedienung und Rechnerwechsel sind zwei verschiedene Dinge
+
+[Antonio Agudos Kurzguide, S. 1–3](https://antonioagudo.com/downloads/2026-12-t3-code-guide.pdf) ergänzt die Bedienperspektive. Der Abgleich mit der [Originaldokumentation zu v0.1.16](https://github.com/pingdotgg/t3code/blob/64fe9a63cd58b36bf61ef950796c1a2f7fcfcbff/docs/user/remote-access.md#continue-a-thread-on-another-machine) zeigt:
+
+- **Nur die Oberfläche wechseln:** Der Agent bleibt auf seinem bisherigen Host.
+- **Thread übergeben:** Bei verknüpften Rechnern kann ein ruhender Thread Gesprächsausschnitt und Git-Arbeitsstand übergeben, einschließlich ungepushter Commits, Änderungen und neuer Dateien. Das Ziel arbeitet in einem neuen Worktree weiter; die Quellkopie bleibt schreibgeschützt. Laufende Prozesse werden nicht verschoben; lange Verläufe können gekürzt ankommen. Ignorierte Dateien wie `.env` bleiben zurück. Geplante Tasks bleiben auf der Quelle und schalten sich beim nächsten Lauf ab; am Ziel müssen sie neu eingerichtet werden.
+- **Ausführung isolieren:** [Docker dokumentiert eine SSH-Anbindung](https://docs.docker.com/ai/sandboxes/integrations/t3-code/): Aus Sicht von T3 ist die Sandbox ein SSH-Host, keine eigene T3-Isolationsfunktion. Zugängliche Arbeitsdateien, Credentials und Netzwerkziele bleiben Teil der eigenen Freigabe. Die Empfehlung zu breitem Zugriff im Guide ist deshalb kein Sicherheitsaudit und hier keine Empfehlung.
+
+Für einen eigenen Agent Host folgt daraus: Bei einer Rechnerübergabe explizit dokumentieren, was verlagert wird, welche Aufgaben neu verbunden werden müssen und was am Ziel noch nicht geprüft ist. Ein dokumentierter Handoff ist kein Nachweis für Crash-Recovery. Nicht praktisch getestet.
+
 ## Datenschutz: Was sich mit v0.1.12 geändert hat
 
 Die Änderung [PR #42299](https://github.com/pingdotgg/t3code/pull/42299) ist im [Quellstand v0.1.12](https://github.com/pingdotgg/t3code/blob/v0.1.12/apps/server/src/telemetry/Identify.ts#L131-L165) sichtbar. Zur Installationsidentität dient dort ein Hash einer lokalen Zufalls-ID, nicht die Codex- oder Claude-Account-ID aus den Anmeldedateien. Der [Quellstand v0.1.16](https://github.com/pingdotgg/t3code/blob/64fe9a63cd58b36bf61ef950796c1a2f7fcfcbff/apps/server/src/telemetry/Identify.ts#L131-L165) behält diese Unterscheidung bei. Das ist ein Befund zu diesem Teil der Telemetrie, keine Aussage „T3 sendet keine Daten“.
