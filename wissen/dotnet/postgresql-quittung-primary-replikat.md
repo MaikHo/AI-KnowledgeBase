@@ -1,7 +1,7 @@
 ---
 title: "PostgreSQL: Eine fehlende Quittung auf der Replica ist kein Negativnachweis"
 kind: guide
-updated: 2026-12-10
+updated: 2026-12-12
 tags: [postgresql, dotnet, python, idempotenz, replikation]
 ---
 
@@ -20,6 +20,8 @@ Nach einem Verbindungsabbruch kann der Schreibvorgang bereits festgeschrieben se
 PostgreSQL 19 führt [`WAIT FOR LSN`](https://www.postgresql.org/docs/19/sql-wait.html) ein. Für Read-your-writes holt der Client die WAL-Position **nach** dem sicher bekannten Commit am Primary, wartet am vorgesehenen Standby im Modus `standby_replay` mit begrenzter Wartezeit und liest erst danach. `timeout` und `not in recovery` sind keine Bestätigung. Nach Promotion muss die Anwendung die Gültigkeit der ursprünglichen Position für die neue Timeline neu beurteilen. Ein LSN ohne belegten Bezug zum gewünschten Commit beantwortet einen abgebrochenen Schreibversuch nicht. [PostgreSQL 19: Read-Your-Writes](https://www.postgresql.org/docs/19/warm-standby.html).
 
 Bei PostgreSQL 18 ist dieses SQL-Kommando nicht verfügbar. Für einen belegten Zielstand kann ein eigenes eng begrenztes Warten auf `pg_last_wal_replay_lsn()` getrennt geprüft werden. `synchronous_commit=remote_apply` ist ein anderer Vertrag: Der Commit wartet auf das Replay der für ihn erforderlichen synchronen Standbys, nicht auf beliebige Lesereplikate. Mehr Commit-Wartezeit und mögliche Wartefälle gegen den Nutzen abwägen. [Funktionen in PostgreSQL 18](https://www.postgresql.org/docs/18/functions-admin.html#FUNCTIONS-RECOVERY-INFO), [WAL-Einstellungen in PostgreSQL 18](https://www.postgresql.org/docs/18/runtime-config-wal.html#GUC-SYNCHRONOUS-COMMIT), [Release Notes 19](https://www.postgresql.org/docs/19/release-19.html).
+
+**Quellenprüfung PostgreSQL 18, 12.12.2026:** Ist `synchronous_standby_names` leer, bleibt `remote_apply` bei derselben lokalen WAL-Synchronisierung wie `on`; der erfolgreiche Commit belegt dann kein Replay auf einer Replica. Auch auf dem richtigen Standby kann ein bereits zuvor festgelegter `REPEATABLE READ`-Snapshot die neue Quittung nicht sehen. Deshalb vor dem Readback nicht nur das Ziel und seinen Replay-Stand, sondern auch den frischen Snapshot prüfen. [WAL-Einstellungen](https://www.postgresql.org/docs/18/runtime-config-wal.html#GUC-SYNCHRONOUS-COMMIT) · [Transaktionsisolation](https://www.postgresql.org/docs/18/transaction-iso.html#XACT-REPEATABLE-READ). Diese Ergänzung ist gegen die Dokumentation geprüft, nicht gegen einen laufenden Replikationsverbund.
 
 ## Empfehlung für C# und Python
 
