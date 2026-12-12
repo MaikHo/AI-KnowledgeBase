@@ -40,3 +40,5 @@ Für 27 Milliarden Parameter ergeben reine 4-Bit-Werte rechnerisch **13,5 GB**: 
 **Prüfstatus:** Originalarbeiten und Quellen gesichtet, Speicherbeispiel gerechnet. Kein Adapter trainiert oder geladen; keine VRAM-Messung, keine Aussage zum Durchsatz eines bestimmten Servers.
 
 Anlass für die Quellenprüfung: [öffentlicher Methodenüberblick zu LLM-Fine-Tuning](https://www.linkedin.com/posts/sivasankar-natarajan_llm-finetuning-generativeai-share-7535578672263675904-5S-u/).
+
+Für die Einordnung von Durchsatz, Schrittzeit und Verlustkurven siehe [LLM-Trainingslogs lesen](llm-trainingslogs-durchsatz-und-loss.md).
