@@ -20,6 +20,8 @@ Der Client stellt denselben Auftrag zweimal, weil beim ersten Versuch die Antwor
 
 Die [Syntax für Version 18](https://www.postgresql.org/docs/18/sql-insert.html#SQL-ON-CONFLICT) und für [Version 19](https://www.postgresql.org/docs/19/sql-insert.html#SQL-ON-CONFLICT) getrennt lesen. In 19 sind für `DO SELECT` ein Konfliktziel und `RETURNING` nötig. Mit einem zusätzlichen `WHERE` kann ein Datensatz von der Rückgabe ausgeschlossen werden; eine leere Rückgabe ist dann keine positive Quittung. Die Rechte für `INSERT`, Rückgabe und gegebenenfalls Locking gelten weiterhin.
 
+
+**Neu angelegt oder wiederverwendet?** Dafür reicht die zurückgegebene Auftrags-ID nicht. Wenn der Adapter diese Fälle für Metriken unterscheiden muss, kann er unter PostgreSQL 19 bei einer garantiert nicht-nullbaren ID zusätzlich `OLD.task_id IS NULL AS angelegt` in `RETURNING` ausgeben. Laut [INSERT-Dokumentation, `output_expression`](https://www.postgresql.org/docs/19/sql-insert.html) ist `OLD` beim Einfügen leer; im `DO SELECT`-Zweig sind die alten und neuen Werte identisch, da keine vorhandene Zeile geändert wird. Eine leere Rückgabe bleibt ein eigener Ausgang. Das Kennzeichen beschreibt die SQL-Wirkung und steht erst nach bestätigtem Commit für ein angelegtes Ticket; es löst keine externe Aktion aus. Quellenprüfung, kein neuer Labortest.
 ## Kleines Beispiel für die Adapterschicht
 
 **Illustrativ, nicht ausgeführt.** Vorausgesetzt ist ein eindeutiger Schlüssel auf `(project_id, operation_key)`. Die Parameter stehen für bereits autorisierte Projekt-ID, stabilen Operationsschlüssel und einen Digest der fachlich relevanten Eingabedaten. Das Schema ist ein Beispiel, keine Festlegung für eine bestehende Datenbank.
