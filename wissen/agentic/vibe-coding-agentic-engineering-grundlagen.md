@@ -32,6 +32,12 @@ tags: [agentic-ai, coding-agents, orchestration, evaluation, software-engineerin
 
 Die [Zusammenarbeit von Fachseite und Entwicklung](https://agilemanifesto.org/principles.html) und [eine gemeinsame Modellsprache, beschrieben von Martin Fowler](https://martinfowler.com/bliki/UbiquitousLanguage.html), liefern dafür die methodische Grundlage. Der Agent kann aus bestätigten Beispielen Tests vorschlagen. Ob das Beispiel fachlich richtig ist, entscheidet die verantwortliche Fachseite. Keine reale Geschäftsregel und kein ausgeführter Test. Quellen geprüft am 12.12.2026.
 
+### Auch die Reihenfolge im Backlog ist eine fachliche Entscheidung
+
+[Michael Albrecht](https://de.linkedin.com/posts/michael-albrecht-scrum_scrum-ki-productowner-activity-7536451032785145856-XLYu) schildert eine Backlog-Sichtung mit KI. Sie markierte unter anderem mögliche Dubletten und schlug sechs User Stories vor. Zwei verwarf er aufgrund geänderter Kundenprioritäten. Das ist ein Eigenbericht, keine Messung ihres allgemeinen Nutzens oder ihrer Fehlerquote. Der [Scrum Guide 2020, Abschnitt Product Owner](https://scrumguides.org/scrum-guide.html#product-owner) hält fest: Die Arbeit am Backlog kann delegiert werden, die Verantwortung für ein wirksames Backlog-Management bleibt beim Product Owner.
+
+**Arbeitsregel für die Vorbereitung:** Einen Sortiervorschlag mit Original-ID, Grund, Informationsstand und ungeklärter Annahme ausgeben. Mögliche Dubletten als Kandidaten verlinken, nicht automatisch schließen. Bei einer neueren fachlichen Entscheidung oder unbekannter Priorität die Abweichung markieren, bevor der führende Tracker geändert wird. Beispiel: Ein Systemvorschlag priorisiert die Exportfunktion; die neuere Kundenentscheidung verlangt zuerst den Freigabeschritt. Die Gegenprobe für den Ablauf ist nicht ein schöner Text, sondern dass ein veralteter Vorschlag die neue Priorität nicht überschreibt. Quellenprüfung, kein eigener Scrum- oder KI-Test.
+
 ## Was steckt hinter dem Chat?
 
 | Baustein | Aufgabe | Was er nicht garantiert |
