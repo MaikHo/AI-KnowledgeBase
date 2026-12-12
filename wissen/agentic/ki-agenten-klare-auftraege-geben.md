@@ -111,6 +111,12 @@ Die [Originalarbeit zu SQuAD 2.0](https://aclanthology.org/P18-2124/) zeigt, war
 
 **Für einen eigenen Auftrag:** Sage dem Agenten ausdrücklich die fachliche Regel und gib mindestens einen sichtbaren Normal- und Fehlerfall. Halte weitere repräsentative Varianten in einem getrennten Review-Pfad, auf den der Umsetzungsagent keinen Schreibzugriff hat. Beispiel: Ein Import muss ungültige Zeilen ablehnen, ohne gültige Dateien zu verwerfen. Ein unabhängiger Abnahmelauf kann beide Richtungen mit neuen synthetischen Eingaben überprüfen. Benenne getesteten Commit, erwartete und tatsächliche Beobachtung sowie das Freigaberecht getrennt. Nur eine Gesamtpunktzahl zu liefern ist für die Fehleranalyse oft zu wenig. Wenn ein Fall scheitert, betroffene Regel und Beleg nachhalten, ohne den Agenten das Gate oder die Bewertungsgrundlage selbst ändern zu lassen. Keine eigene StrongDM-Ausführung.
 
+### Gegenprobe: Zeigt der Test den gewünschten Fehler wirklich?
+
+[white duck](https://whiteduck.de/das-playbook-fuer-den-ki-nativen-sdlc-was-es-richtig-macht-und-welche-vier-pruefungen-wir-ergaenzen-wuerden/) trennt eine unveränderliche Testdatei von der Frage, ob sie den Defekt überhaupt erkennt. Das eine ist eine Schreib- oder Freigaberegel; das andere prüfst du am Verhalten. Führe für einen gezielten Nachweis drei Läufe aus: erwarteter Code grün, absichtlich falsche Implementierung am **passenden Fehler** rot, nach Wiederherstellung erneut grün. Beispiel: Ein Grenzwert-Test muss scheitern, wenn der exakt erlaubte Grenzwert plötzlich abgelehnt wird. Ein fehlgeschlagener Build allein wäre dafür kein Nachweis.
+
+[Stryker](https://stryker-mutator.io/docs/mutation-testing-elements/mutant-states-and-metrics/) nennt eine Änderung „survived“, wenn alle Tests damit weiter bestanden werden. Ein solcher Befund ist eine konkrete Frage an Test oder Mutante, kein pauschales Qualitätsurteil. Einen Hook zusätzlich daran messen, ob er eine unzulässige Änderung wirksam blockiert, oder nur protokolliert. Keine Gegenprobe aus diesem Abschnitt ausgeführt.
+
 ## 6. Vor dem Abschicken und beim Abnehmen
 
 Vorher einmal lesen wie ein neuer Kollege: **Wüsste ich, wo ich anfange, was ich liefern soll und wo ich stoppen muss?** Falls nicht, fehlt meist ein Beispiel, eine verbindliche Quelle oder ein Grenzfall. Nicht jeden Zwischenschritt vorschreiben, wenn dieselbe Grenze direkt am Ergebnis prüfbar ist.

@@ -19,3 +19,5 @@ description: "Was der Archify-Skill an einem Repo prüft und weshalb ein gültig
 **Lizenz und Daten:** Das [NOTICE am geprüften Commit](https://github.com/tt-a1i/archify/blob/e49d268e89f10970039b2e14975a2da39720fa73/NOTICE) nennt für den aktuellen Stand Apache-2.0 mit Ausnahmen sowie eine historisch weiter geltende MIT-Fassung für ältere Beiträge. [Drittkomponenten und Marken](https://github.com/tt-a1i/archify/blob/e49d268e89f10970039b2e14975a2da39720fa73/THIRD_PARTY_NOTICES.md) haben eigene Bedingungen. Daher kein aktuelles Archify-Bundle in ein MIT-only-Auslieferungsprojekt übernehmen. Eigenständiges HTML belegt zudem nicht, dass der erzeugende Agent oder sämtliche Werkzeuge offline bleiben; das README beschreibt auch eine optionale Updateabfrage. Keine Installation oder Ausführung und keine privaten Repositorys verwendet.
 
 Weiterführend: [Klare Aufgaben und Abnahme für Agenten](../agentic/ki-agenten-klare-auftraege-geben.md). Quellen und Release-Stand geprüft am 12.12.2026.
+
+Zum Unterschied zwischen gezeichneter Architektur und nachgezeichnetem Bild siehe [Unlimited-SVG und Qwen-SVG](../lokal/unlimited-svg-und-qwen-svg.md).
