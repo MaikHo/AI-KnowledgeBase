@@ -1,7 +1,7 @@
 ---
 title: "Factory in Rust: Daemon, herdr und überprüfbare Arbeitsaufträge"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-12
 tags: [agentic, factory, rust, orchestration]
 description: "Quellcode-Analyse einer Software-Factory: Aufgaben, Agentenlaufzeit, SQLite und unabhängige Abnahme."
 ---
@@ -50,3 +50,17 @@ Der [Entwurf](https://github.com/ingo-eichhorst/factory/blob/b353d054b172dfed6df
 **Nicht unverändert übernehmen:** Der [HTTP-Code](https://github.com/ingo-eichhorst/factory/blob/b353d054b172dfed6dfa701b73fbf46e8a8b8166/crates/factory-daemon/src/interfaces/http.rs#L50-L75) behandelt die nicht authentifizierte Oberfläche als lokal; sie nicht ans Netz stellen. Die SQLite-Implementierung [verwirft bei abweichender Schema-Version vorhandene Tabellen](https://github.com/ingo-eichhorst/factory/blob/b353d054b172dfed6dfa701b73fbf46e8a8b8166/crates/factory-plugins/src/builtin/store_sqlite.rs#L197-L225), statt sie zu migrieren. Worktrees sind keine Sicherheitsgrenze, und vorhandene Adapter-Schnittstellen beweisen noch nicht, dass für jeden Typ ein dynamischer Plugin-Pfad implementiert ist. Die [dokumentierten Prototypgrenzen](https://github.com/ingo-eichhorst/factory/blob/b353d054b172dfed6dfa701b73fbf46e8a8b8166/README.md#what-this-prototype-does-not-do-yet) sind für produktive Mehrnutzerarbeit entscheidend.
 
 [Vergleich mit der getrennten Claude-Software-Factory von FLK](claude-software-factory-flk.md).
+
+## Open Factory Spec: Beschreibung, Laufzeit und Worker sind nicht dasselbe
+
+**Quellenstand 12.12.2026:** [Open Factory Spec 0.1, gepinnter Stand](https://github.com/warpdotdev/open-factory-spec/blob/a2e08ab586c0c962b19a74cec89781c8bd6f88fa/SPEC.md) und [Blueprint-Dokument](https://github.com/warpdotdev/open-factory-spec/blob/a2e08ab586c0c962b19a74cec89781c8bd6f88fa/docs/blueprints.md). Die Spezifikation steht [unter MIT](https://github.com/warpdotdev/open-factory-spec/blob/a2e08ab586c0c962b19a74cec89781c8bd6f88fa/LICENSE). [Warp Factories](https://docs.warp.dev/factories/blueprints/) dokumentiert eine Umsetzung; weder deren Lizenz noch Kompatibilität zum oben beschriebenen Rust-Daemon folgt aus der offenen Spezifikation.
+
+| Ebene | Was sie festlegt | Was sie nicht belegt |
+| --- | --- | --- |
+| Spezifikation | Rollen, Eingaben, Artefakte, Stufen und Übergaben. [JSON-Schema](https://github.com/warpdotdev/open-factory-spec/blob/a2e08ab586c0c962b19a74cec89781c8bd6f88fa/schemas/factory.schema.json) prüft die Dokumentform; dateiübergreifende Verweise sind eine zusätzliche Prüfung. | Keine Ausführung, kein Rechtemodell eines konkreten Hosts. |
+| Laufzeit | Nimmt den Auftrag an, hält den Zustand und setzt die erlaubten Wirkungen durch. In einem Blueprint können semantische Übergänge vom orchestrierenden Worker gewählt werden, menschliche Eingabe ist als Gate beschreibbar. | Ein Text wie „freigegeben“ im Artefakt ist keine authentisierte, revisionsgebundene Freigabe. |
+| Coding- oder Dokumentationsworker | Bearbeitet einen begrenzten Auftrag und liefert z. B. einen Diff mit Nachweisen zurück. | Ein Worker-Bericht ist weder Veröffentlichung noch unabhängige Abnahme. |
+
+**Beispiel: Technische Dokumentation aktualisieren.** Die Definition benennt eine Entwurfsstufe, ein Review-Gate und das erwartete Diff. Ein lokaler Worker erstellt den Entwurf in einer getrennten Arbeitskopie. Der Host hält Auftrags-ID, Quellenrevision, Diff-Prüfsumme und den Zustand „wartet auf Freigabe“ dauerhaft fest. Nur wenn eine berechtigte Person genau diesen Stand bestätigt, darf eine separat berechtigte Aktion veröffentlichen. Ändert sich der Diff nach der Freigabe, fordert der Host erneut eine Freigabe an. Nach einem Verbindungsabbruch liest er den Zielstand, statt den Schreibvorgang blind zu wiederholen.
+
+**Praxischeck, nicht ausgeführt:** Eine gültige Definition mit fehlendem Worker-Verweis ablehnen; ein positives Review eines älteren Diffs nicht übernehmen; den Auftrag im Wartezustand neu laden; die tatsächlich veröffentlichte Revision zurücklesen. Vorteil für einen lokalen Agent Host: Rollen und Übergaben lassen sich versionieren, ohne das bestehende Modell-Hosting oder den Coding-Worker zu ersetzen. Kein Produktdienst, Runtime-Test oder kompatibler Import belegt. [Arbeitsnachweis #96](https://github.com/MaikHo/AI-KnowledgeBase/issues/96).
