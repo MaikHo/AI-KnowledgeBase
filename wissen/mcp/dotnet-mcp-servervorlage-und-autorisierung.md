@@ -1,7 +1,7 @@
 ---
 title: "Die .NET-MCP-Servervorlage richtig absichern"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-12
 tags: [mcp, dotnet, security, authorization]
 description: "Die Servervorlage erleichtert das Anlegen eines MCP-Projekts, ersetzt aber keine Endpunkt- und Fachrechteprüfung."
 ---
@@ -22,3 +22,11 @@ description: "Die Servervorlage erleichtert das Anlegen eines MCP-Projekts, erse
 **Einordnung:** Bei einer bestehenden Anwendung kann MCP eine dünne Adapterschicht bleiben: Ein Tool ruft etwa den vorhandenen lesenden Lieferstatus-Dienst auf. Die Fachlogik und Datenberechtigungen bleiben dort; ein gültiges Token allein garantiert noch keinen Zugriff auf die konkrete Bestellung. Belege: [Offizielles ASP.NET-Core-Beispiel für geschütztes MCP](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/docs/2026-07-28/tutorials/security/authorization.mdx), [MCP-Autorisierung der Revision 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization). Dieser Nachtrag ist eine Quellenprüfung, kein eigener .NET-11-Build oder OAuth-Interoperabilitätstest. Er ändert nichts an bestehenden STDIO-Proben oder deren Grenzen. [Nachverfolgung](https://github.com/MaikHo/AI-KnowledgeBase/issues/25).
 
 [Zur Übersicht über MCP 2026-07-28](protokoll-2026-07-28.md).
+
+## Mandantenrechte: Das Tool-Argument ist keine Identität
+
+**Quellenstand: 12.12.2026.** Eine vom Modell übergebene Seriennummer ist die Kennung einer angefragten Anlage, keine Berechtigung und keine Mandantenzuordnung. Der HTTP-MCP-Server nimmt die Identität aus der validierten Anfrage. Den zulässigen Mandantenkontext leitet er aus vertrauenswürdigen Claims oder einer serverseitig geprüften Mitgliedschaft ab. Ein Benutzer kann mehrere Mitgliedschaften haben; ein gewünschter Mandant aus der Oberfläche wäre dann eine Auswahl, die der Server erst gegen diese Mitgliedschaften prüft. Tool-Recht und Recht auf die konkrete Anlage sind zwei Prüfungen. Siehe [ressourcenbasierte Autorisierung in ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/authorization/resource-based?view=aspnetcore-10.0).
+
+**Für Freigabe und Tests:** Zugriff auf eine erlaubte Anlage muss funktionieren; unbekannte und fremde Anlagen sollen für den Aufrufer bei Bedarf gleich aussehen und keine geschützten Daten zurückgeben. Gleicher Fehlertext allein reicht nicht: auch Status bzw. MCP-Fehlerobjekt und Antwortinhalt prüfen. Intern kann ein geschütztes Auditprotokoll Gründe unterscheiden. Ein Token mit falscher Audience wird abgelehnt; das eingehende MCP-Token nicht als pauschale Berechtigung an eine andere API weitergeben. Der nachgelagerte Dienst braucht eigene, für ihn ausgestellte und angemessen beschränkte Zugangsdaten. Siehe [MCP Security Best Practices](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices#token-passthrough).
+
+Anstoß: [Florian Baders LinkedIn-Beitrag](https://lnkd.in/p/ejcsku5D), dessen Vorschau das Anlagenbeispiel beschreibt. Belegt sind hier die referenzierten Sicherheitsprinzipien, nicht die Implementierung des dort genannten Serviceportals. Keine eigenen Interoperabilitäts- oder Laufzeittests.
