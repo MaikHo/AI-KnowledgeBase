@@ -1,7 +1,7 @@
 ---
 title: "Technische Grundlagen: Was beim Arbeiten mit einem Coding-Agenten passiert"
 kind: guide
-updated: 2026-12-06
+updated: 2026-12-12
 tags: [agentic-ai, coding-agents, orchestration, evaluation, software-engineering]
 ---
 
@@ -16,6 +16,21 @@ tags: [agentic-ai, coding-agents, orchestration, evaluation, software-engineerin
 **AI-assisted Software Engineering:** Hier der Oberbegriff für Softwareentwicklung mit KI-Unterstützung. Enger und anschaulicher ist „KI-Assistenz bei einzelnen Schritten“: Der Mensch führt, die KI ergänzt etwa Code oder Tests. Ein Produkt kann [Inline-Vorschläge](https://docs.github.com/en/copilot/responsible-use/inline-suggestions) und einen [delegierten Coding-Auftrag](https://blog.github.com/ai-and-ml/github-copilot/assigning-and-completing-issues-with-coding-agent-in-github-copilot/) zugleich anbieten; der Unterschied liegt im Arbeitsmodus.
 
 **Agentic Software Engineering:** Als Arbeitsdefinition delegiert der Mensch ein Ziel mit Grenzen; ein Agent wählt innerhalb des Auftrags Zwischenschritte und Werkzeuge. Für **kontrollierte** agentische Entwicklung kommen messbare Kriterien, begrenzte Rechte, überprüfbare Ergebnisse und eine verantwortete Freigabe hinzu. [Karpathys Rückblick](https://x.com/karpathy/status/2019137879310836075) nennt „Agentic Engineering“ als bevorzugten Begriff, nicht als verbindliche Definition. [Anthropics Unterscheidung](https://www.anthropic.com/research/building-effective-agents) zwischen fest gekoppelten Workflows und dynamisch handelnden Agenten stützt die technische Seite der Arbeitsdefinition, nicht die gesamte Dreiteilung. Autonomie und Aufsicht sind getrennte Achsen: Ein autonomer Agent kann ohne Review arbeiten; ein Mensch kann streng prüfen, obwohl er kaum etwas delegiert.
+
+## Fachregeln prüfen, nicht nur den sichtbaren Ablauf
+
+[Michael Zuber beschreibt in seinem Beitrag](https://de.linkedin.com/posts/michael-zuber-71363277_saas-produktmanagement-ki-activity-7536871483495579648--ENX), warum ihn in der SaaS-Entwicklung Fachwissen aus der Kundenarbeit mehr beschäftigt als die Geschwindigkeit der Codeerzeugung. Das ist seine Praxiseinschätzung, kein Nachweis dafür, dass komplexe Anwendungen zuverlässig kopierbar sind oder dass Codequalität an Bedeutung verliert. Von außen beobachtete Abläufe können eine Regel nahelegen, beantworten aber nicht, welche Ausnahmen fehlen oder wer sie festlegt.
+
+**Synthetisches Beispiel:** Eine Änderungsmaske sieht in beiden Implementierungen gleich aus. Bei einem offenen Vorgang darf der Betrag geändert werden; bei einem freigegebenen Vorgang soll stattdessen eine Korrektur entstehen, die den ursprünglichen Betrag unverändert lässt. Wenn die Demo nur den offenen Vorgang zeigt, sehen beide Lösungen richtig aus.
+
+| Was festhalten? | Beispiel für den Auftrag |
+| --- | --- |
+| Fachbegriff und Quelle | „Freigegeben“ mit dem zuständigen Fachteam eindeutig definieren. Keine Bedeutung aus einer Schaltfläche erraten. |
+| Normalfall und Gegenbeispiel | Offenen Vorgang ändern; bei freigegebenem Vorgang Original behalten und eine Korrektur verknüpfen. |
+| Prüfort | Erwarteten Zustand der Geschäftsdaten prüfen, nicht nur die Bestätigung in der Oberfläche. |
+| Klärfall | Ist das Verhalten bei widerrufener Freigabe offen, die Frage samt Beispiel im Ticket festhalten. Keine neue Regel erfinden. |
+
+Die [Zusammenarbeit von Fachseite und Entwicklung](https://agilemanifesto.org/principles.html) und [eine gemeinsame Modellsprache, beschrieben von Martin Fowler](https://martinfowler.com/bliki/UbiquitousLanguage.html), liefern dafür die methodische Grundlage. Der Agent kann aus bestätigten Beispielen Tests vorschlagen. Ob das Beispiel fachlich richtig ist, entscheidet die verantwortliche Fachseite. Keine reale Geschäftsregel und kein ausgeführter Test. Quellen geprüft am 12.12.2026.
 
 ## Was steckt hinter dem Chat?
 
