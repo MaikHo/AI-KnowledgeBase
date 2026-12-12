@@ -226,6 +226,14 @@ Bei einer dokumentierten Unterbrechung kann der Client die vom Adapter geliefert
 
 **Abnahmevorschlag:** Mit einer harmlosen Testaufgabe vor einem Freigabepunkt stoppen. Nach Prozessneustart getrennt prüfen: (1) Die Oberfläche zeigt den alten Thread. (2) Die richtige, noch offene Anforderung ist erneut adressierbar; ein anderer Scope wird abgewiesen. (3) Der Host prüft die Freigabe neu und verarbeitet die fachliche Wirkung höchstens einmal. Dieselbe Oberfläche muss „Verlauf verfügbar, Fortsetzung nicht möglich“ anzeigen können, falls nur der UI-Zustand geladen wurde. Das ergänzt die Wiederanlaufgrenze aus [Handbuch 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md), statt eine neue Quelle der Aufgabenwahrheit einzuführen.
 
+## CodeClimb: Über Nacht arbeiten heißt nicht, eine Sitzung offen halten
+
+[Paul Iusztin berichtet](https://www.linkedin.com/posts/pauliusztin_i-built-an-ai-agent-that-runs-for-12-hours-share-7535640515220897793-V_Oy/) von einem ausgewählten Lauf mit 26 Experimenten in 11,8 Stunden für 74,63 US-Dollar. Das ist keine Preis- oder Qualitätsprognose. Das [Projekt-README am geprüften Commit](https://github.com/itsdecodingai/codeclimb/blob/b36ff18421417d70c7362a16f3bbbb268cce8435/README.md) nennt für die Knotenextraktion F1 0,764 auf Dev und 0,738 auf Test. Der Coding-Agent sieht den Dev-Split nicht direkt, bekommt aber Rückmeldung aus der Bewertung für die nächste Runde. Dev ist damit Teil der Optimierung und nicht der unabhängige Abschlusstest.
+
+Im [Orchestrator-Quellcode](https://github.com/itsdecodingai/codeclimb/blob/b36ff18421417d70c7362a16f3bbbb268cce8435/inngest/codeclimb/functions.ts#L156-L196) wartet der Elternlauf bei fehlendem Modellguthaben auf ein Resume-Ereignis mit passender Nacht-ID. Die gestoppte Auswertung erhält beim Neustart eine neue Schritt-ID. Gespeicherte Schrittergebnisse halten den Ablauf zusammen, nicht ein ständig wachsender Modellkontext. [Inngest](https://www.inngest.com/docs/durable-execution/best-practices) weist auf den Grenzfall hin: Eine externe Aktion kann schon erfolgt sein, bevor das Schrittergebnis gespeichert wurde. Für einen eigenen Agent Host deshalb separat nachweisen, dass beim Wiederanlauf keine externe Wirkung doppelt ausgeführt wird und dass bei Abbruch der Worker tatsächlich endet.
+
+**Eigener Abnahmevorschlag:** Kleines synthetisches Repo, feste Eval-Version, Abbruch nach einer ausgewerteten Runde und Resume ohne Wiederholung der bestätigten Runde. Danach die beste Revision einmal gegen getrennte Testfälle bewerten. Kein eigener CodeClimb- oder Inngest-Lauf; keine Empfehlung zur Einführung eines Dienstes.
+
 ## Vertiefung
 
 [Planner und Writer mit Microsoft Agent Framework](design-patterns-maf-planner-writer.md) zeigt den Gegenfall: ein getypter In-Process-Workflow mit eindeutigem Abschluss, aber ohne persistenten Task oder Freigabe.
