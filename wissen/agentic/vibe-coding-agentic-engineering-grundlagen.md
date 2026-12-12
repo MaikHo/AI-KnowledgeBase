@@ -140,3 +140,5 @@ Das ist ein Entwurf, kein hier ausgeführter Pilot. Für den getrennten Zustands
 - [RFC 4180, Abschnitt 2](https://www.rfc-editor.org/rfc/rfc4180.html#section-2): verbreitetes CSV-Format; informatives RFC, kein Beleg dafür, dass jeder CSV-Export so aufgebaut ist.
 - [Microsoft: TextFieldParser für .NET 10](https://learn.microsoft.com/en-us/dotnet/api/microsoft.visualbasic.fileio.textfieldparser?view=net-10.0).
 - [Handbuch Kap. 7.3 Software Factories](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/03_Software_Factories.md) und [Kap. 12.3 Agent-Orchestrator](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/12_Praxisprojekte_und_fortgeschrittene_Systeme/03_Agent-Orchestrator.md) unterscheiden Agent Loop, Task-Store, wiederholbare Gates und Integration. Hier ist derselbe Gedanke an einem bewusst kleinen Einzelauftrag konkretisiert.
+
+Für einen wiederverwendbaren Auftrag mit Quellen, Beispiel, Gegenprobe und Nachweis siehe [KI-Agenten klare Aufträge geben](ki-agenten-klare-auftraege-geben.md).
