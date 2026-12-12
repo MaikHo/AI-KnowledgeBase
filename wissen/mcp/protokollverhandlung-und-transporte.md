@@ -1,7 +1,7 @@
 ---
 title: "MCP-Protokollverhandlung über STDIO und HTTP"
 kind: guide
-updated: 2026-12-11
+updated: 2026-12-12
 tags: [mcp, transport, dotnet, testing]
 description: "Zwei reproduzierte Matrizen prüfen MCP-Revisionspins über STDIO sowie HTTP-Session-Modi."
 ---
@@ -33,6 +33,18 @@ dotnet build -c Release --no-restore -warnaserror
 python3 protokollmatrix.py "$(command -v dotnet)" > matrix.json
 diff -u protokollmatrix-erwartet.json matrix.json
 ```
+
+## STDIO im Wetterbeispiel: Lokal ist der erste Verbindungsabschnitt
+
+**Quellenprüfung, 12.12.2026:** Das [MCP-Servertutorial 2026-07-28](https://modelcontextprotocol.io/docs/2026-07-28/develop/build-server) startet den MCP-Server lokal über Standard-Ein- und -Ausgabe. Das gezeigte Fachwerkzeug fragt seinerseits die öffentliche Wetter-API unter `api.weather.gov` ab. Das [separate Clienttutorial](https://modelcontextprotocol.io/docs/2026-07-28/develop/build-client) sendet Anfrage und Werkzeugbeschreibungen an Claude; nach einem Toolaufruf gehen auch dessen Ergebnisse zurück an Claude. Das ist der konkrete Datenweg dieses Tutorials, keine MCP-Anforderung an den Modellanbieter.
+
+| Verbindungsabschnitt | Was im Beispiel passiert |
+| --- | --- |
+| Host mit MCP-Client → lokaler MCP-Server | MCP-Anfragen und Antworten über die Pipes eines Kindprozesses. |
+| Lokaler MCP-Server → Wetterdienst | Das Werkzeug stellt eigene HTTPS-Anfragen. Sie laufen nicht über die MCP-Pipes. |
+| Host → Modellanbieter | Der Host sendet Modellanfragen und bindet bei Bedarf Toolantworten ein. |
+
+Python wählt im Servertutorial den Transport mit `mcp.run(transport="stdio")`; C# mit `WithStdioServerTransport()`. In beiden Fassungen gilt: Aus einem lokalen Prozess folgt weder Offlinebetrieb noch lokale Modellverarbeitung. Für die Abnahme jeden Abschnitt getrennt mit Ziel, Daten und zulässiger Verarbeitung dokumentieren. Die lokalen Laborproben oben und unten verwenden weder den Wetterdienst noch Claude; der Tutorial-Ablauf wurde hier nur anhand der Quellen geprüft.
 
 ## HTTP-Praxisprobe: Automatische Verbindung kann die Revision wechseln
 
