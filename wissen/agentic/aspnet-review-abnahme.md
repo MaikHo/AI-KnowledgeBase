@@ -1,7 +1,7 @@
 ---
 title: "KI-generierten ASP.NET-Core-PR prüfen: Ein grüner Test reicht nicht"
 kind: guide
-updated: 2026-12-10
+updated: 2026-12-12
 tags: [dotnet, aspnetcore, code-review, tests, autorisierung]
 ---
 
@@ -37,3 +37,9 @@ dotnet run -c Release --no-build
 **Mein Review-Votum:** Mit nur einem positiven Test würde ich die Abnahme zurückstellen. Nach der erweiterten Prüfung ist der enge Laborvertrag abgedeckt. Das ist keine Produktivfreigabe: echte Identität, Datenbankplan, Fehlertelemetrie und Belastbarkeit wurden nicht geprüft. Ein hoher Schweregrad beschreibt hier das Risiko eines fehlenden Nachweises, nicht eine behauptete Sicherheitslücke im veröffentlichten Beispiel.
 
 Weiterlesen: [Integrationstests in ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/test/integration-tests?view=aspnetcore-10.0) und [ressourcenbasierte Autorisierung](https://learn.microsoft.com/en-us/aspnet/core/security/authorization/resource-based?view=aspnetcore-10.0). Inspiration war [Sandeep Pals Review-Fall](https://www.linkedin.com/posts/sandeeppal_aiengineering-softwaredevelopment-dotnet-share-7536662356450430976-8vKJ/); Anforderungen, Code und Prüfergebnisse sind eine eigene Übung. Zur Einordnung siehe [Vibe Coding oder Agentic Software Engineering?](vibe-coding-agentic-engineering.md).
+
+## Praxisfall: MFA und grünes KI-Review ersetzen keinen Zugriffsnachweis
+
+[DAVISEC, Dezember 2026](https://www.davisec.at/blog/ki-entwickelte-app-pentest.html) berichtet über eine mit KI erstellte Web-App, bei der ein unabhängiger Test trotz MFA und zuvor unauffälliger automatisierter Reviews einen kritischen Fehler in der Zugriffskontrolle aufdeckte. Die im Bericht genannten Modelle fanden den Fehler im ungeleiteten Review zunächst nicht; in einem Lauf mit gezielten Security-Skills wurde er erkannt. Das ist ein Praxisbericht mit einem Fall, keine verlässliche Erkennungsquote und kein Ranking der Modelle. Die Übung oben enthält keinen verwundbaren Ausgangsendpoint; der Fall wurde nicht nachgestellt.
+
+**Prüfregel:** MFA stärkt die Anmeldung. Ob die angemeldete Identität die konkrete Ressource lesen oder ändern darf, muss der Server für die jeweilige Anfrage separat entscheiden. [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html#validate-the-permissions-on-every-request) empfiehlt standardmäßig zu verweigern und Berechtigungen bei jeder Anfrage zu prüfen. Für die Abnahme sollen die Tests sowohl erlaubte Zugriffe als auch verweigerte Zugriffe ohne gültige Anmeldung, ohne passende Rolle und auf einen fremden Bereich belegen. Bei Verweigerung dürfen keine geschützten Daten zurückgegeben werden. Ein KI-Review hilft, Lücken zu finden; es ersetzt weder diese Tests noch unabhängige Prüfung sicherheitskritischer Änderungen.
