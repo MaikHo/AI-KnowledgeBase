@@ -1,7 +1,7 @@
 ---
 title: "Microsoft Agent Framework: Wer führt einen Tool-Aufruf aus?"
 kind: guide
-updated: 2026-12-10
+updated: 2026-12-12
 tags: [dotnet, agentic, tool-calling, skills, governance]
 description: "Wie sich Tool-Schleife, parallele Ausführung und fachliche Freigabe am .NET-Agenten voneinander trennen lassen."
 ---
@@ -43,3 +43,9 @@ Das sind **vorgeschlagene Abnahmefälle**, keine ausgeführten .NET-, Provider- 
 Am [gepinnten Quellstand `05e5fe82`](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI/AnonymousDelegatingAIAgent.cs#L174-L189) wartet der Rückfallpfad zuerst auf die fertige `AgentResponse`. Erst danach formt `ToAgentResponseUpdates()` sie in Updates um. Aus mehreren Updates allein lässt sich deshalb **kein frühes erstes Update** folgern. Der [umgekehrte Weg](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI/AnonymousDelegatingAIAgent.cs#L122-L131) führt einen nur streamenden Callback auch für einen nicht streamenden Lauf aus und sammelt dessen Updates zu einer Antwort. Der Befund gilt für diesen Wrapper und diesen Quellstand, nicht automatisch für andere Middlewareebenen.
 
 **Praktische Prüfung:** Prüfe den ersten sichtbaren Teil der Antwort und den Abschluss getrennt. Vergleiche einen Lauf ohne Middleware mit dem vorgesehenen Middleware-Aufbau. Wenn du sowohl Eingaben als auch gestreamte Ausgaben prüfen musst, verwende ausdrücklich die dafür vorgesehenen Callbacks und teste beide Wege. Das ist eine Auswertung der offiziellen Dokumentation am 10.12.2026, kein eigener Lauf und keine Aussage über jeden historischen Paketstand.
+
+## Python 1.27.0: Ein Freigabedialog ersetzt keine aktuelle Policy-Prüfung
+
+**Quellenstand 12.12.2026; nicht ausgeführt.** Die [Python-Release-Notes für 1.27.0](https://github.com/microsoft/agent-framework/releases/tag/python-1.27.0) und der [versionierte Function-Calling-Vertrag](https://github.com/microsoft/agent-framework/blob/5aac71c017b46647006afc475825accb54694523/docs/specs/004-python-function-calling-loop.md#approval-request-and-resume) unterscheiden zwei Entscheidungen. In einer gespeicherten gemischten Aufrufgruppe kann bereits feststehen, dass ein einzelner lokaler Aufruf nach damaliger Einstufung keine Rückfrage braucht. Eine spätere Änderung von `approval_mode` widerruft diese Einstufung nicht rückwirkend. Die Sicherheitsprüfung beim tatsächlichen Werkzeugaufruf bleibt laut Vertrag wirksam. Die Quelle weist für den kombinierten Fall einschließlich Sitzungsserialisierung eine noch nicht zugeordnete dedizierte Regression aus. Daraus folgt weder dieselbe Semantik in .NET noch ein eigener Laufzeitnachweis.
+
+**Für den Host:** Bei einer Wiederaufnahme Berechtigung und Ressource vor einer Wirkung erneut aus dem führenden System prüfen. Eine UI-Antwort oder gespeicherte Einstufung ersetzt diese Prüfung nicht. Das entspricht auch dem [Handbuch Kap. 7.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/05_Human_in_the_Loop.md). Für C# und Python denselben fachlichen Abnahmevertrag festlegen, aber Frameworkverhalten getrennt belegen: Bei entzogenem Recht darf ein harmloser Testadapter keine Zustandsänderung am künstlichen Ziel sehen. Dieser Abnahmefall wurde hier nicht ausgeführt.
