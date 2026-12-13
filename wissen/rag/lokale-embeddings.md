@@ -1,7 +1,7 @@
 ---
 title: "Lokale Embeddings mit Ollama und LM Studio wechseln"
 kind: guide
-updated: 2026-12-08
+updated: 2026-12-13
 tags: [rag, embeddings, ollama, lm-studio, postgresql, pgvector]
 ---
 
@@ -169,6 +169,12 @@ Der vollständige Quellenreview steht unter [Hugging Face Cookbook: Reranking, E
 **IVFFlat: Startbudget geändert, iterative Scans weiterhin separat.** Der [0.8.7-Quellstand](https://github.com/pgvector/pgvector/blob/v0.8.7/src/ivfflat.h#L54-L61) setzt standardmäßig einen Probe an. Der [1.0.0-Quellstand](https://github.com/pgvector/pgvector/blob/5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc/src/ivfflat.h#L60-L67) setzt stattdessen den Stellvertreterwert `-1`. Laut [Release-README, Query Options](https://github.com/pgvector/pgvector/blob/5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc/README.md#query-options-1) steht er für `sqrt(lists)`. Deshalb ist der mit `SHOW ivfflat.probes` angezeigte Wert `-1` keine negative Zahl besuchter Listen. Ein fest konfigurierter Wert bleibt von diesem Wechsel des Defaults zu unterscheiden. Zuerst Indexparameter, effektive Einstellung und Plan erfassen; Recall und Latenz nicht allein auf die Versionsnummer zurückführen. Quellenprüfung 12.12.2026, kein Upgrade oder Lasttest.
 
 Für einen späteren Vorher-Nachher-Vergleich je Index die aktive Einstellung (z. B. `SHOW hnsw.iterative_scan`), tatsächlichen Plan, Recall und Latenz gemeinsam erfassen. Der [Paket-Metadatensatz](https://github.com/pgvector/pgvector/blob/5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc/META.json#L13-L17) verlangt für 1.0.0 PostgreSQL 15+. Das ist ein Versionsbeleg, keine Empfehlung, eine ungepatchte Minor-Version einzusetzen. Keine native Messung oder Upgrade-Probe.
+
+### Cosine Similarity anzeigen, aber nach der rohen Distanz suchen
+
+**Fachprüfung am 13.12.2026:** Die Aussage zur Reihenfolge und zum Kandidatenumfang oben bleibt richtig. Ergänzung zur tatsächlichen Nutzung des Index: Im [gepinnten pgvector-Stand 1.0.0](https://github.com/pgvector/pgvector/blob/5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc/README.md#L847-L862) verlangt die indexfähige Top-k-Abfrage den passenden Distanzoperator aufsteigend in `ORDER BY` und ein `LIMIT`. Für Cosine ist `ORDER BY embedding <=> $1 LIMIT 10` bei passender Operator-Klasse eine indexfähige Form; der Planner kann trotzdem einen anderen Plan wählen. Die mathematisch entsprechende Sortierung `ORDER BY 1 - (embedding <=> $1) DESC LIMIT 10` ist dafür nicht indexfähig. Wer Ähnlichkeit anzeigen will, kann sie im `SELECT` berechnen, ohne die Sortierform der Kandidatensuche zu ändern.
+
+**Gegenprobe, nicht ausgeführt:** Beide SQL-Formen mit identischem Parameter, gleicher Operator-Klasse, demselben Scope und denselben Daten per `EXPLAIN` nebeneinander prüfen. Die ungeeignete Form darf in dieser Testfrage nicht als ANN-Indexpfad gewertet werden, auch wenn sie dieselben Treffer liefert. Erst danach Recall gegenüber einer exakten, gleich gefilterten Referenz bewerten. Der Plan ist ein anderer Nachweis als die fachliche Trefferqualität.
 
 ## Fehlende Embeddings und Nullvektoren vor der Suche unterscheiden
 
