@@ -1,7 +1,7 @@
 ---
 title: "Avalonia und asyncio: Abbruch ist kein Schutz vor veralteten Ergebnissen"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-13
 tags: [avalonia, dotnet, python, asyncio, cancellation, testing]
 ---
 
@@ -33,6 +33,12 @@ Der Test plant zwei Ausgaben: `stale` gehört zur alten Generation (Workspace A)
 | Stoppt eine Stornierung bereits laufenden Code? | Nein, nicht als Präemption. Ein gestarteter Callback muss selbst kooperieren. Das ist getrennt von der Frage, ob das Ergebnis noch zum aktuellen Workspace, Suchauftrag oder Diktat gehört. |
 
 **Anwendungsmuster:** Epoch bzw. Request-ID beim Start im zuständigen Besitzer erfassen. Im serialisierten UI-Callback unmittelbar vor der Mutation mit der aktuellen Generation vergleichen. Bei Wechsel zuerst die Generation weiterstellen und dann die alte Arbeit bestmöglich abbrechen. Genauso alte Fehler-, Status- und Fortschrittsmeldungen abweisen. Falls die eigentliche Mutation nach einem `await` liegt, am neuen Veröffentlichungspunkt erneut prüfen; keinen gültigen Zustand vor dem `await` als Freigabe mitnehmen. Ein UI-Gate schützt nur die Anzeige, nicht eine bereits ausgeführte Datenbankmutation oder einen externen Effekt.
+
+### Bei async-Callbacks gibt es zwei Wartephasen
+
+**Nachprüfung am 13.12.2026, Avalonia 12.2.1, nur Quellcode:** Die [`Func<Task>`-Überladung](https://github.com/AvaloniaUI/Avalonia/blob/f82550b9cd828c89a362de308cf57e433b6f147f/src/Avalonia.Base/Threading/Dispatcher.Invoke.cs#L554-L609) hängt die Wartezeit des inneren Tasks an das Ergebnis des Dispatchers an (`Unwrap`); diese Komfortüberladung nimmt keinen CancellationToken an. Die [Tokenregistrierung](https://github.com/AvaloniaUI/Avalonia/blob/f82550b9cd828c89a362de308cf57e433b6f147f/src/Avalonia.Base/Threading/Dispatcher.Invoke.cs#L399-L448) gehört zur eingeplanten Dispatcher-Operation. Bei einer Callback-Funktion, die einen Task zurückgibt, ist „Callback wurde aufgerufen und hat seinen Task geliefert“ noch nicht „dieser Task ist fertig“. Auch ein an eine passende generische Dispatcher-Überladung übergebener Token steuert nicht automatisch den inneren Vorgang.
+
+**Prüfidee, nicht ausgeführt:** Callback A erreicht ein blockiertes `await`, der Benutzer wechselt zu B, dann läuft A weiter. Der innere Vorgang kann kooperativ denselben Token beachten. Unabhängig davon muss der Veröffentlichungs-Callback die Generation **nach** dem Warten prüfen. Für einfache UI-Mutationen die I/O vorher ausführen und nur die kurze Prüfung und Zuweisung dispatchen.
 
 ## Ausgeführte Probe in C# und Python
 
