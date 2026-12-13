@@ -29,3 +29,9 @@ Quellenabgleich 13.12.2026 nach dem [Beitrag von Eduardo Ordax](https://www.link
 Weiterführend: [Klare Aufgaben und Abnahme für Agenten](../agentic/ki-agenten-klare-auftraege-geben.md). Quellen und Release-Stand geprüft am 12.12.2026.
 
 Zum Unterschied zwischen gezeichneter Architektur und nachgezeichnetem Bild siehe [Unlimited-SVG und Qwen-SVG](../lokal/unlimited-svg-und-qwen-svg.md).
+
+### Von der Architekturzeichnung zur geprüften Regel
+
+[Fred Erhardt](https://de.linkedin.com/posts/fred-erhardt-3523097_die-architektur-ist-freigegeben-der-code-activity-7537773357824454656-uI2x) beschreibt Architekturregeln als überprüfbare Vorgaben in der CI, nicht nur als gepflegtes Zielbild. Ein belegtes Diagramm zeigt, **was sich geändert hat**. Erst eine Regel mit Gegenprobe zeigt, **ob es zulässig ist**. Beispiel für .NET: `Core` darf den Port definieren, aber den Datenbankadapter nicht referenzieren. Ein [ArchUnitNET-Abhängigkeitstest](https://archunitnet.readthedocs.io/en/stable/guide/) oder ein Test über Projektverweise kann eine bewusst eingefügte verbotene Abhängigkeit im CI-Diff erkennen. Eine Ausnahme braucht eine enge Kante, Begründung, zuständige Person und überprüfbares Ablaufdatum.
+
+Das beweist nicht, mit welchen Berechtigungen eine Produktionseinheit läuft. Beispiel Kubernetes: Laut [NetworkPolicy-Dokumentation 1.36](https://v1-36.docs.kubernetes.io/docs/concepts/services-networking/network-policies/) wirkt das Objekt nur mit einer Netzwerkkomponente, die die Regel durchsetzt. Das ist ein getrenntes Betriebsorakel: zulässige Kommunikation muss funktionieren, unzulässige muss im vorgesehenen Zielzustand scheitern. Keine neue Plattformempfehlung, kein ausgeführter Architektur- oder Netzwerktest. Quellen geprüft am 13.12.2026.

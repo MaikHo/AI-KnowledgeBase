@@ -257,3 +257,9 @@ cd beispiele/tool-vertrag-net
 python3 -m unittest -v test_ollama_eval_orakel_v2.py test_ollama_eval_orakel.py test_ollama_eval_falltreiber.py
 python3 ollama_eval_orakel_v2.py ollama-eval-manifest.json ollama-eval-r2-c2-c3-result.json
 ```
+
+### Computer Use: Fertiger Zustand statt Zahl der Klicks
+
+[Stefanie Vogel](https://de.linkedin.com/posts/stefanie-vogel-9aa7561a3_sollen-wir-ki-unseren-computer-komplett-ohne-activity-7536770996297728000-qTep) berichtet bei einer kurzen Notizaufgabe von sechs Minuten und von einem übergangenen Teilauftrag. Ein Erfahrungsbericht liefert weder einen Vergleich unter gleichen Bedingungen noch eine allgemeine Leistungszahl für Dot. [OSWorld](https://os-world.github.io/) setzt für Aufgaben einen definierten Startzustand und überprüft das Ergebnis über den tatsächlichen Anwendungszustand. Die [OSWorld-Human-Studie](https://proceedings.mlsys.org/paper_files/paper/2026/hash/5edb57c05c81d04beb716ef1d542fe9e-Abstract-Conference.html) untersucht zusätzlich die Latenz der von ihr ausgewerteten Agentenpfade. Ihre Ergebnisse erklären nicht den Einzelfall.
+
+**Gegenprobe, noch nicht ausgeführt:** Eine synthetische Notiz in einem festgelegten Ordner erstellen, den vorgeschriebenen Titel setzen und nach erneutem Öffnen ihren exakten Inhalt prüfen. Derselbe Auftrag über freigegebene API, Browser-Oberfläche und visuelle Bedienung, soweit für die Aufgabe alle Wege verfügbar sind. Pro Variante Endzustand, Zeit bis zur Akzeptanz, aktive menschliche Zeit, Rückfragen und Fehlversuche protokollieren. Ein übersprungener Nebensatz ist ein fehlerhaftes Ergebnis, auch wenn gespeichert wurde. Unklare Ziele nicht erraten; bei verlorener Sicht auf den Zielzustand pausieren oder sauber übergeben. Kein Zugriff auf produktive Desktops und keine Messung behauptet.
