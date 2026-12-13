@@ -1,7 +1,7 @@
 ---
 title: "Projektgedächtnis: Architekturentscheidungen aus GitHub wiederfinden"
 kind: guide
-updated: 2026-12-05
+updated: 2026-12-13
 tags: [rag, projektgedaechtnis, github, retrieval, provenienz, relore]
 ---
 
@@ -83,3 +83,9 @@ Zum Wiederholen die oben gelisteten öffentlichen IDs mit `index_thread(engine, 
 **Meine Empfehlung:** ADRs plus Git bleiben die Basis. Relore lohnt sich vor allem dort, wo die Begründung regelmäßig in langen Threads steckt und der genaue Review- oder Kommentarlink Arbeit spart. Für diese beiden kleinen Repositories rechtfertigt der Versuch noch keinen separaten dauerhaften Dienst. Bei einem späteren Pilotprojekt zuerst einen größeren, vergleichbaren Korpus mit festgeschriebenem Stand prüfen; PostgreSQL, Embeddings, laufende Synchronisation und C#-Symbol-Parsing waren nicht Teil dieses Tests.
 
 Wie du die Bitte um dauerhaftes Behalten von einem einmaligen Auftrag abgrenzt: [Auftrag, Projektregel und Projektgedächtnis](../agentic/ki-agenten-klare-auftraege-geben.md#2-drei-arten-von-information-auftrag-projektregel-projektgedächtnis).
+
+## Gültigkeitsstichtag vor der Ähnlichkeit prüfen
+
+Eine Freigabe und ein Gültigkeitszeitraum sind eine Fachentscheidung, kein Ranking-Signal. Der Fachbereich oder das führende Dokumentensystem legt sie fest. Für eine Frage zu „heute“ muss der Suchpfad nur freigegebene, für den Nutzer sichtbare Versionen einschließen, die heute gelten. Für „zum Stichtag X“ wird der Stichtag explizit geprüft. Dateiname, Uploadzeit und Similarity dürfen fehlende Freigaben nicht ersetzen. [PostgreSQL 18: Range Types](https://www.postgresql.org/docs/18/rangetypes.html) dokumentiert zum Beispiel Datumsbereiche mit einschließbarem Anfang und ausschließbarem Ende. Das hilft beim Filter; es entscheidet nicht, wer die Freigabe vergeben darf.
+
+**Synthetische Gegenprobe:** v1 endet am 1. April, v2 beginnt am 1. April; ein Entwurf v3 passt sprachlich am besten. Für den 31. März ist v1 erlaubt, am 1. April v2. Fehlt v2 oder widersprechen sich zwei gleichermaßen freigegebene Fassungen, die Lücke bzw. den Konflikt melden, nicht still v1 oder v3 wählen. Den künstlichen Fall zusätzlich mit einem Benutzer prüfen, der v2 nicht lesen darf; weder Inhalt noch Fundstelle der nicht berechtigten Version nennen. Bei ANN ist die fachliche Zulässigkeit der Treffer getrennt von der Trefferquote zu prüfen. Dieses Prüforakel ist ein Entwurf; keine Aussage über die Qualität eines konkreten Index oder Modells.

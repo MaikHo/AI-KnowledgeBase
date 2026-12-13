@@ -1,7 +1,7 @@
 ---
 title: "Themenlandkarte: Agentic AI mit C# und .NET"
 kind: guide
-updated: 2026-12-11
+updated: 2026-12-13
 tags: [dotnet, agentic, lernpfad, evaluation, architektur]
 ---
 
@@ -85,3 +85,7 @@ Evals stehen in der Reihenfolge als eigene Übung, **einfache Prüforakel kommen
 [Kanaiya Katarmals Roadmap-Vorschau](https://lnkd.in/p/eQADaERt) ergänzt die Lernliste um APIs, Authentifizierung, Datenzugriff und Hintergrundarbeit. Diese Grundlagen sind auch für lokale Anwendungen sinnvoll. Kubernetes, Azure-Dienste und mehrere Datenbanken sind dagegen **keine Pflicht** für den lokalen Einstieg. Die Roadmap ist eine Empfehlung des Autors, kein Beleg für eine notwendige Reihenfolge oder Produkteignung.
 
 **Kleine Lernschritte mit gleichem Ergebnisvertrag:** Erst den lokalen Chat in C# und Python mit demselben Ollama-Vertrag prüfen. Danach einen lesenden Dokumentendienst so ergänzen, dass beide Clients dieselben synthetischen Testfälle, berechtigten Fundstellen und Fehlermeldungen sehen. Erst wenn ein Auftrag wirklich außerhalb der Anfrage weiterlaufen muss, Hintergrundverarbeitung ergänzen. [Microsoft Learn: lokaler Chat](https://learn.microsoft.com/en-us/dotnet/ai/quickstarts/chat-local-model) · [Ollama Chat-API](https://docs.ollama.com/api/chat) · [ASP.NET Core: Background Services](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/host/hosted-services?view=aspnetcore-10.0). Ein Background Service allein ist noch kein dauerhaft gespeicherter Job. Kein eigener Lauf für diesen Nachtrag.
+
+## Selbstcheck: Wer erzeugt Vektoren, wer antwortet?
+
+Nimm zwei Fassungen derselben synthetischen Dienstanweisung. Der Embedder (`IEmbeddingGenerator`) erzeugt Suchvektoren; die Anwendung wählt zugängliche und gültige Fundstellen; `IChatClient` liefert die Antwort, bei Bedarf gestreamt. Wenn die gültige Fassung fehlt, lautet das Soll „keine gültige Quelle gefunden“, nicht die alte Fassung flüssig ausgeben. Beide Schnittstellen sind getrennte Abstraktionen in [Microsoft.Extensions.AI](https://learn.microsoft.com/de-de/dotnet/ai/microsoft-extensions-ai). Dieselbe Rollenaufteilung gilt für einen Python-Adapter, auch wenn dort die .NET-Schnittstellennamen nicht verwendet werden. Das ist eine eigene Übung zum Themencheck, kein nachgesprochenes Interview und kein ausgeführter Test.

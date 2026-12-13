@@ -1,7 +1,7 @@
 ---
 title: "Inkling 2 Mini: Schichtschleife, Textgenerierung und Agentenlauf"
 kind: guide
-updated: 2026-12-10
+updated: 2026-12-13
 tags: [lokal, modelle, agentic, evals]
 ---
 
@@ -33,6 +33,10 @@ Die Modellkarte nennt **26,4 Mrd. Gewichte insgesamt**, **3,4 Mrd. aktive Parame
 | [LM-Studio-Modellkatalog](https://lmstudio.ai/models/thinkingmachines/inkling-2-mini) | Modelleinstieg für Text/Bild und dokumentiertes Kontextlimit von 1 Mio. Tokens. | Gleichwertigkeit mit einem Ollama-Tag, Mindesthardware, Parallelbetrieb oder Tempo. |
 
 Für die Entscheidung interessieren **Gewichte, Cache, Arbeitsspeicher bzw. VRAM und Parallelität getrennt**. Ein Downloadmaß sagt weder, was vollständig in den Gerätespeicher passt, noch wie viele Anfragen bei einem bestimmten Kontext gleichzeitig bearbeitet werden können. Ein technisch akzeptierter Tool Call ist noch kein fachlich richtiger Werkzeugaufruf.
+
+## RTX PRO 6000: Einzel-Decode und Gesamtdurchsatz nicht mit 5090 gleichsetzen
+
+[Niels Rogge, Hugging Face](https://huggingface.co/blog/inkling-2-mini-inference-hillclimb), geprüft 13.12.2026: 46 gültige Läufe auf einer einzelnen RTX PRO 6000 mit 96 GB. Der Bericht nennt 136 → 190,6 Tokens/s beim Einzel-Decode und ungefähr 570 → 716 Tokens/s als **Summe** bei acht gleichzeitigen Anfragen. Es änderten sich unter anderem die Runtime (vLLM Nightly statt der SGLang-Baseline) und spekulative Generierung mit DSpark. Das ist kein 5090-, Ollama- oder Mac-Benchmark und keine Aussage über die Wartezeit eines zweiten Nutzers bei großem Kontext. Der [GGUF-Build von ggml-org](https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF) nennt 17,6 GB für die NVFP4-Dateivariante; Dateigröße ist kein gemessener VRAM-Bedarf. Erst konkretes Backend, Kontext und Parallelität prüfen. Kein eigener Modelllauf.
 
 ## Späterer Vergleich mit Qwen: gleicher Prüfvertrag
 
