@@ -71,3 +71,9 @@ Bestehende Sprungmarken bleiben erhalten und führen zu den ausgelagerten Artike
 ### OpenCode: MCP-Pooling ist keine Workspace-Freigabe
 
 → [Verbindungswiederverwendung und Workspace-Grenzen](opencode-mcp-pooling.md#opencode-mcp-pooling-ist-keine-workspace-freigabe)
+
+### Tasks-Erweiterung: `completed` heißt nicht, dass die Fachaktion erfolgreich war
+
+**Quellenprüfung am 13.12.2026.** Der [Entwurf der Tasks-Erweiterung für MCP 2026-07-28](https://tasks.extensions.modelcontextprotocol.io/specification/2026-07-28/tasks) beschreibt asynchrone Tool-Aufrufe, für die beide Seiten die Erweiterung unterstützen müssen. Beim Abruf mit `tasks/get` kann `status: "completed"` auch ein Tool-Ergebnis mit `isError: true` enthalten. `failed` steht dagegen in diesem Entwurf für einen JSON-RPC-Fehler bei der Ausführung. Ein Host wertet deshalb Task-Status **und** Ergebnis aus. Eine abgelaufene Task-ID begründet keinen erneuten Schreibaufruf: Der Host muss zuerst klären, was im Ziel tatsächlich passiert ist. Das ist eine Empfehlung für die Anwendung, kein Versprechen der Erweiterung.
+
+**Synthetische Abnahmeidee, nicht ausgeführt:** Ein Testtool beendet seine Task mit einem fachlichen Fehler. Der Host zeigt „Tool meldet Fehler“ statt „Erledigt“ und verändert den fachlichen Zielstatus nicht. Keine Aussage über die Unterstützung in einem bestimmten SDK oder über andere MCP-Revisionen.
