@@ -1,7 +1,7 @@
 ---
 title: "Lokales Modellrouting: Warum ein langer Prompt kein großes Modell verlangt"
 kind: guide
-updated: 2026-12-10
+updated: 2026-12-13
 tags: [lokale-llms, qwen, modellrouting, benchmark, kv-cache]
 description: "Was ein Qwen-Homelab-Vergleich tatsächlich zeigt und wie man Modellwahl, Kontextkosten und Ergebnisqualität getrennt prüft."
 ---
@@ -28,6 +28,12 @@ Die veröffentlichten Konfigurationen von [Qwen3.5-9B](https://huggingface.co/Qw
 4. **Mit einer einfachen Regel starten.** Zuerst überflüssigen Kontext weglassen, ohne Anweisungen oder Belege zu verlieren. Standardmodell beibehalten, bis ein kleineres Profil dieselbe fachliche Abnahme für eine klar abgegrenzte Klasse besteht. Bei fehlgeschlagener Validierung gezielt an das Standardmodell abgeben und beide Versuche im Auftragsbudget zählen. Kein stiller Wechsel des Providers. [RouteLLM (ICLR 2025)](https://proceedings.iclr.cc/paper_files/paper/2025/hash/5503a7c69d48a2f86fc00b3dc09de686-Abstract-Conference.html) untersucht lernende Router für den Zielkonflikt zwischen Kosten und Qualität; die Studie ersetzt keine Prüfung des eigenen lokalen Profils.
 
 **Prüfstatus:** Quellen und Rechnung geprüft. Keine Reproduktion des Homelab-Benchmarks, keine eigene GPU-Messung, keine Änderung an einer Modellkonfiguration.
+
+### Warteschlange ist nicht Parallelität
+
+Ollama dokumentiert drei unterschiedliche Grenzen: `OLLAMA_MAX_QUEUE` beschränkt wartende Anfragen (bei Überlast meldet der Server HTTP 503), `OLLAMA_NUM_PARALLEL` begrenzt parallele Anfragen **je Modell**, und `OLLAMA_MAX_LOADED_MODELS` bestimmt die Obergrenze zugleich geladener Modelle, soweit der Speicher reicht. Ein höheres Queue-Limit macht die GPU nicht schneller; es lässt mehr Anfragen warten. Mehr parallele Anfragen an ein Modell vergrößern laut Dokumentation den Speicherbedarf für den Kontext. [Ollama FAQ, Warteschlange und Parallelität](https://docs.ollama.com/faq#how-does-ollama-handle-concurrent-requests), geprüft am 13.12.2026.
+
+Für einen Test mit 32k und 64k pro Anfrage denselben Modellstand verwenden. Fälle mit warmer Instanz und Modellwechsel getrennt auswerten: `keep_alive` bei `/api/chat` regelt die Verweildauer des Modells, nicht die Zahl der gleichzeitig arbeitenden Anfragen. Neben der fachlichen Richtigkeit die Wartezeit bis zur ersten sichtbaren Ausgabe für die zweite Anfrage, den Anteil abgelehnter Anfragen und die Gesamtlaufzeit erfassen. Das ist ein Prüfplan, keine gemessene Kapazität. [Ollama API: Chat](https://docs.ollama.com/api/chat)
 
 ## Praxisbericht: Planen, Ausführen und Prüfen aufteilen
 
