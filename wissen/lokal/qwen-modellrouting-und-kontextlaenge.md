@@ -10,6 +10,8 @@ description: "Was ein Qwen-Homelab-Vergleich tatsächlich zeigt und wie man Mode
 
 Die Länge des Prompts hilft bei der **Ressourcenplanung**. Welches Modell die Aufgabe zuverlässig lösen kann, muss man getrennt prüfen. Ein langes Dokument mit einem eindeutigen Suchauftrag kann fachlich einfacher sein als eine kurze, mehrdeutige Änderung am Quellcode.
 
+**Begriffe:** [Architektur, Training und Einsatz bei KI-Modellen unterscheiden](ki-modelle-architektur-training-einsatz.md).
+
 ## Was beobachtet wurde
 
 **Fremdmessung; Quelle geprüft am 10.12.2026.** [Der öffentliche Homelab-Bericht](https://de.linkedin.com/posts/volker-grabbe_homelab-llm-localai-activity-7536709130380824576-VUjg) beschreibt ein Worträtsel mit demselben Prompttext und nach Angaben des Autors 40.532 Tokens. Qwen3.5-9B auf der RTX 4070 löste es korrekt, Qwen3.8-27B auf einer Radeon nicht. Gemeldet wurden 3.565 gegenüber 1.033 Tokens/s beim Prefill, also rund 3,45-mal so viel für das **gesamte erste Setup**, nicht für die Modellgröße allein. Bei vier Rechenaufgaben berichtet der Autor 4/4 für den 27B mit Thinking und 1/4 für den 9B. Daraus folgt weder eine Qualitätsrangliste noch eine belastbare Zuordnung „Worträtsel → klein, Rechnen → groß“.
