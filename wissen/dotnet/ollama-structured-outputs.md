@@ -58,7 +58,31 @@ In C# den äußeren Response prüfen, anschließend `message.content` mit `Syste
 
 **Quellenprüfung 13.12.2026:** Die Modellantwort `{"status":"found","status":"no_evidence","documentId":null,"page":null}` enthält zwei Werte für dasselbe Feld. Wenn der Parser daraus schon ein Wörterbuch mit nur einem Wert gemacht hat, sieht die anschließende Schemavalidierung den Widerspruch nicht mehr. Deshalb gehört dieser synthetische Fall vor die Schema- und Fachprüfung.
 
-- **C#/.NET 10:** Beim DOM-Parsing `JsonDocument.Parse(content, new JsonDocumentOptions { AllowDuplicateProperties = false })` verwenden. Die [.NET-10-Dokumentation](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-10/libraries#disallow-duplicate-json-properties) zeigt, dass dieser Fall eine `JsonException` auslöst.
+- **C#/.NET 10:** Beim DOM-Parsing `JsonDocument.Parse(content, new JsonDocumentOptions { AllowDuplicateProperties = false })` verwenden. Die [.NET-10-Dokumentation](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-10/libraries#option-to-disallow-duplicate-json-properties) zeigt, dass dieser Fall eine `JsonException` auslöst.
 - **Python 3.12:** `json.loads` behält standardmäßig den letzten Wert. Mit `object_pairs_hook` bekommt eine Prüffunktion zunächst alle Schlüssel-Wert-Paare jedes Objekts; bei einem wiederholten Schlüssel kann sie einen Fehler melden, statt ein Wörterbuch zurückzugeben. Siehe [Python-Dokumentation zu wiederholten Namen](https://docs.python.org/3.12/library/json.html#repeated-names-within-an-object).
 
 In beiden Clients heißt das Ergebnis **ungültige Modellantwort**, nicht `no_evidence`. Dokumentation geprüft; kein Parser- oder Modelllauf ausgeführt.
+
+### Python: JSON-Konstanten und doppelte Schlüssel separat behandeln
+
+[JSON nach RFC 8259 § 6](https://www.rfc-editor.org/rfc/rfc8259#section-6) erlaubt die unquotierten Konstanten `NaN`, `Infinity` und `-Infinity` nicht. [Python 3.12](https://docs.python.org/3.12/library/json.html#infinite-and-nan-number-values) akzeptiert sie standardmäßig. `object_pairs_hook` prüft Objektschlüssel; für diese Konstanten ist `parse_constant` zuständig. Beide können vor der eigentlichen Schema- und Fachprüfung abweisen:
+
+```python
+import json
+
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Doppeltes JSON-Feld: {key}")
+        result[key] = value
+    return result
+
+def reject_constant(token):
+    raise ValueError(f"Keine JSON-Zahl: {token}")
+
+decoded = json.loads(content, object_pairs_hook=unique_object,
+                     parse_constant=reject_constant)
+```
+
+Der zweite synthetische Abnahmefall für beide Clients ist `{"status":"found","documentId":"R1","page":NaN}`: Die Modellantwort ist ungültig. Ein gequotetes `"NaN"` ist dagegen gültiger JSON-Text, aber nach dem obigen Schema keine Seitennummer. `parse_constant` prüft nicht die Größenordnung gültiger JSON-Zahlen; der Host muss weiterhin seine fachlichen Wertebereiche prüfen. Quellen geprüft; Beispiel nicht ausgeführt.
