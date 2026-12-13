@@ -52,6 +52,12 @@ Weder der Serverzustand noch der SDK-Client ersetzen Task-Status, Tool-Freigaben
 
 **Konsequenz für Python und C#:** Im Adapter ein Ausgabe-Budget und ein Kontextprofil getrennt modellieren. Nicht annehmen, dass SDK-Zusatzfelder das Kontextfenster erhöhen. Bei einem isolierten Test den verwendeten Ollama-Build und Modell-Digest notieren, zwei Profile oder native Kontextanforderungen separat laden und `context_length` über [`/api/ps`](https://docs.ollama.com/api/ps) zurücklesen. Eine Änderung am Ausgabe-Budget separat prüfen und nicht als Kontextnachweis werten. [Betriebsgrenzen und Laufzeitprüfung](../dotnet/lokale-inferenz-prefill-und-kv-cache.md#ollama-standardwert-anfrage-und-gemeldete-kontextlänge).
 
+## Ollama v0.40.22: Ein abgebrochener nativer Stream ist kein Ergebnis
+
+**Quellenprüfung 13.12.2026.** [Ollama v0.40.22](https://github.com/ollama/ollama/releases/tag/v0.40.22) behandelt einen vorzeitig beendeten Generierungsstream im **nativen Go-Client** als Unterbrechung. Im [gepinnten Quellcode](https://github.com/ollama/ollama/blob/e6d2dbc2842c67bbb5d5c3fa84139e7c226fe694/api/client.go#L292-L343) prüfen `Chat` und `Generate` für Streaming-Anfragen, ob ein Ereignis mit `done: true` kam. Andernfalls liefert ein formal sauberes Ende des Datenstroms `io.ErrUnexpectedEOF`; ein bereits erkannter Fehler oder abgebrochener Kontext wird nicht als Erfolg umgedeutet. Diese zusätzliche Prüfung ist für `stream: false` und `DebugRenderOnly` ausgeschaltet, ohne damit die anderen Fehlerprüfungen auszuschalten.
+
+**Für Python und C#:** Die Korrektur beweist kein entsprechendes Verhalten fremder SDKs und gilt nicht automatisch für Ollamas OpenAI-kompatibles SSE. Prüfe je Adapter und Protokoll separat: (1) Teiltext plus gültiges Abschlussereignis, (2) derselbe Teiltext mit sauber geschlossenem Stream ohne Abschluss, (3) Abbruch durch den Aufrufer. Nur Fall 1 darf als abgeschlossene Antwort gespeichert werden; ein fachlicher Erfolg oder abgeschlossener Tool-Aufruf ist damit noch nicht belegt. Die Fälle hier wurden nicht gegen einen laufenden Modellserver oder externe SDKs ausgeführt.
+
 ## Abnahme vor dem Einsatz
 
 1. **Lokales Ziel:** Modell und Endpunkt erlauben; vergessene Konfiguration, fremden Host und unbeabsichtigte Umleitung blockieren. In einem Stub prüfen, dass genau der konfigurierte Pfad getroffen wird.
