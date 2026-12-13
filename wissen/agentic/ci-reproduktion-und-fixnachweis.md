@@ -35,3 +35,7 @@ Das Werkzeug ist ein Beispiel, kein Beweis für alle Betriebsfälle. Der Workflo
 | Testsession rot, Telemetrie meldet null fehlgeschlagene Einzeltests | Fehlerzustand erhalten; Telemetrie separat untersuchen. |
 
 **Empfehlung:** Für kleine Projekte reicht ein CLI-Auswerter über vorhandene TRX-Dateien plus das Run-Manifest. Die komplette GPU-CI-/Observability-Architektur von Hugging Face muss dafür nicht übernommen werden.
+
+## GitHub-Status: Workflow übersprungen ist nicht Job übersprungen
+
+Laut [GitHub-Dokumentation zu erforderlichen Checks](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks#handling-skipped-but-required-checks) kann ein durch Pfad-, Branch- oder Commitfilter ausgelassener **Workflow** seinen erforderlichen Check in „Pending“ lassen. Ein über eine Bedingung ausgelassener **Job** kann dagegen vom Merge-Gate als bestanden behandelt werden. Deshalb ist ein grünes Merge-Gate kein Beleg dafür, dass der konkrete Build oder Test lief. Für den Fixnachweis die exakte Revision, den Job und sein tatsächliches Testergebnis getrennt festhalten. Quellenprüfung 13.12.2026, keine Änderungen an einem GitHub-Ruleset und kein neuer CI-Test.
