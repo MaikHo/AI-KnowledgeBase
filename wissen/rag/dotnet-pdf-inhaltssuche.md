@@ -1,7 +1,7 @@
 ---
 title: ".NET-Dokumentenpipeline: PDF-Suche mit prüfbarer Seitenherkunft"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-13
 tags: [dotnet, rag, pdf, embeddings, retrieval, provenienz]
 ---
 
@@ -70,3 +70,9 @@ Weiterführend: [ACL und Recall getrennt messen](lokale-embeddings.md#gefilterte
 **Quellenprüfung am 13.12.2026, PdfPig 0.1.16.** Die vorhandene [.NET-Probe](../../beispiele/pdf-ocr-routing/Program.cs) nutzt den [ContentOrderTextExtractor](https://github.com/UglyToad/PdfPig/blob/a7bb35662bbbf405efddad50aedc9bcdcf515afc/src/UglyToad.PdfPig.DocumentLayoutAnalysis/TextExtractor/ContentOrderTextExtractor.cs). Er fügt aus den vorhandenen PDF-Zeichen lesbaren Text zusammen, orientiert sich dabei aber an ihrer Reihenfolge im Dokument. Damit ist nicht geprüft, ob ein Textausschnitt die sichtbare Spaltenreihenfolge wahrt. Für eine alternative Spur bietet dieselbe Version [Blocksegmentierung](https://github.com/UglyToad/PdfPig/blob/a7bb35662bbbf405efddad50aedc9bcdcf515afc/src/UglyToad.PdfPig.DocumentLayoutAnalysis/PageSegmenter/RecursiveXYCut.cs) und eine [heuristische Lesereihenfolge für Blöcke](https://github.com/UglyToad/PdfPig/blob/a7bb35662bbbf405efddad50aedc9bcdcf515afc/src/UglyToad.PdfPig.DocumentLayoutAnalysis/ReadingOrderDetector/UnsupervisedReadingOrderDetector.cs). Das ist keine Garantie für beliebige Layouts.
 
 **Gegenprobe, noch nicht ausgeführt:** Eine synthetische PDF hat links „Artikel A / 12 Stück“, rechts „Artikel B / 90 Stück“. Der Inhaltsstrom schreibt die Titel zuerst und dann die Werte. Beide Titel und Zahlen zu finden reicht nicht: Die Ausgabe muss die richtigen Paare bilden und mit Seite und Textregion belegen. Unsichere Zuordnungen markieren statt raten. So lassen sich fehlender Text, falsch zusammengesetzter Text und falsche Herkunft getrennt prüfen. Die bisherige OCR-Routing-Messung mit vier Sollbegriffen beantwortet diese Frage nicht.
+
+### OCRmyPDF: Der Sidecar ist kein vollständiger Seitenindex
+
+**Quellenprüfung 13.12.2026.** Das [OCRmyPDF-Cookbook, angezeigter Stand 17.15.1](https://ocrmypdf.readthedocs.io/en/stable/cookbook.html#produce-pdf-and-text-file-containing-ocr-text) beschreibt `--sidecar` als Ausgabe des durch OCR erkannten Texts. Bereits vorhandener PDF-Text fehlt darin; auch wegen Seitenwahl, Größenlimit oder OCR-Timeout ausgelassene Seiten können keinen erkannten Text beitragen. Die [Modusdokumentation](https://ocrmypdf.readthedocs.io/en/stable/advanced.html#when-ocr-is-skipped) bestätigt, dass `--mode skip` Seiten mit vorhandener Textebene ohne OCR übernimmt. Der Sidecar ist ein Diagnoseartefakt dieses Schritts, nicht der vollständige Inhalt des PDF. Aus dem Vorhandensein der Ausgabedatei folgt auch nicht, dass jede Seite erkannt wurde.
+
+**Prüfvorschlag, nicht ausgeführt:** Eine synthetische PDF mit drei Seiten verwenden: vorhandener Text auf Seite 1, gut lesbarer Scan auf Seite 2, eine bewusst nicht für OCR ausgewählte Bildseite 3. Seiten 1 und 2 aus dem PDF mit Originalseitenzahl erschließen; für Seite 3 `OCR nicht durchgeführt` statt `kein Text vorhanden` melden. Sidecar und seitenweise PDF-Extraktion getrennt vergleichen. Erscheint der Begriff von Seite 2 fälschlich als Treffer auf Seite 1, würde die Gegenprobe anschlagen. Eine Textschicht mit nur einem Wasserzeichen ist ein eigener Qualitätsfall; der Skip-Modus bewertet nicht, ob die gefundene Textebene fachlich genügt.
