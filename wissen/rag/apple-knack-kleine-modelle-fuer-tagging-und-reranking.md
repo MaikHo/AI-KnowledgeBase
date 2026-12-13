@@ -1,7 +1,7 @@
 ---
 title: "Apple Knack: Kleine Modelle für Tagging und Reranking"
 kind: guide
-updated: 2026-12-11
+updated: 2026-12-13
 tags: [rag, reranking, tagging, distillation, small-language-model]
 ---
 
@@ -27,6 +27,10 @@ Quelle: [Preprint, Abschnitte 4–6 und Anhang A](https://arxiv.org/html/2612.14
 Im Reranking-Vergleich mit dem 8B-Modell nennt Abschnitt 5 rund **19× für den GPU-Teil** und **9,1× für den gesamten gemessenen Suchpfad**. Das sind Durchsatzvergleiche. Abschnitt 6.3 nennt zusätzlich eine andere Messgröße: Für die BM25-Variante auf H100 bei Batchgröße 1 lag der Median bei 377 ms für den gemessenen Pfad und bei 64 ms im Modell. Keiner dieser Werte ist die Wartezeit einer Chat-Anfrage auf einem gemeinsam genutzten Rechner.
 
 Für ein größeres Korpus fällt außerdem Speicher außerhalb der GPU an. Beim Reranking auf MS MARCO berichtet die Arbeit gut 2 TB Host-Speicher für die Passage-Bank und 45 GB für deren Suchschlüssel. Das ist ein Befund zu diesem Korpus und Aufbau, keine generelle Mindestanforderung. Die Kostenschätzung mit Teacher und Nachtraining vergleicht andere Baselines und darf nicht aus dem Durchsatzfaktor extrapoliert werden. [Preprint, Abschnitte 5 und 6.3, Anhang A](https://arxiv.org/html/2612.14239v1)
+
+### Beim Tagging: Vorauswahl und Bewertung getrennt vergleichen
+
+Die Werte 0,675 und 0,664 aus Tabelle 1 vergleichen komplette Systeme. Knack bewertet seine gelernten 50 Kandidaten, der separat ausgeführte 27B-Vergleich dagegen eine lexikalisch-dichte Vorauswahl. Daraus geht nicht hervor, welcher Ranker bei derselben Liste besser ist. Der Preprint prüft diese andere Frage separat: In Anhang C bewerten die verglichenen Modelle dieselbe von Knack gelieferte Kandidatenliste. Für eine eigene Auswertung heißt das: einmal mit eingefrorener Kandidatenliste vergleichen und einmal den gesamten Suchpfad messen. [Preprint v1, § 2, § 4.1 und Anhang C](https://arxiv.org/html/2612.14239v1); Quellenprüfung 13.12.2026.
 
 ## Empfehlung für lokale Systeme
 
