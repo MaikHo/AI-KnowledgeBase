@@ -69,6 +69,12 @@ Mit `System.Diagnostics.ActivitySource` im .NET-Host je Versuch einen Root-Span 
 | Trace-/Run-ID zur Korrelation im Trace und Testbericht. | Trace-/Run-ID als Metriklabel: Jede Ausführung würde die Kardinalität erhöhen. |
 | Nachweis „autorisiert“, „abgelehnt“ oder „Commit bestätigt“ aus dem Host. | Ein vom Modell formulierter Erfolg als beweiskräftiges Betriebsereignis. |
 
+### Tool-Traces ohne fachliche Rohdaten
+
+**Quellenstand 13.12.2026:** [OpenTelemetry GenAI: Execute tool, Revision `7211a3e`](https://github.com/open-telemetry/semantic-conventions-genai/blob/7211a3e9dd12dfcb5dbc9b60665f32dd61eb4397/docs/gen-ai/execute-tool.md) markiert die Konvention als in Entwicklung und führt sowohl Tool-Argumente als auch Tool-Ergebnisse als **Opt-In**. Das ist keine Garantie für jede Implementierung. Für [`OpenTelemetryChatClient.EnableSensitiveData`](https://learn.microsoft.com/de-de/dotnet/api/microsoft.extensions.ai.opentelemetrychatclient.enablesensitivedata?view=net-10.0-pp) dokumentiert Microsoft außerdem, dass die Umgebungsvariable `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true` die Voreinstellung verändert. Diese Einstellung gehört zur jeweiligen Instrumentierung, nicht zu einem allgemeinen Datenschutzschalter für alle Logs und Traces.
+
+**Praxisvorschlag, nicht ausgeführt:** Eine synthetische eindeutige Markierung separat in Prompt, Tool-Argument und Tool-Resultat setzen. Im Testexport sollen Werkzeugname, Aufruf-ID und Ergebnisstatus für die Diagnose vorhanden sein, die Rohmarkierungen aber weder in Attributen noch in fehlerbezogenen Texten. Den Lauf mit gesetzter Umgebungsvariable wiederholen; die Anwendung muss ihre gewollte Einstellung ausdrücklich prüfen. Eine blockierte Aktion bleibt ein fachlicher Befund im Host bzw. im Audit, nicht ein Schluss aus dem Vorhandensein oder Fehlen eines exportierten Spans. Ein erfolgreicher Span belegt weder eine Freigabe noch einen dauerhaften Schreibvorgang.
+
 ## Ausgeführter Host-Vorabtest: ein Werkzeugvorschlag ist kein Auftrag
 
 Das [C#-Labor](../../beispiele/tool-vertrag-net/Program.cs) ersetzt das Modell durch einen deterministischen Adapter. Der Host akzeptiert in der Recherchephase nur `notiz_lesen`, in der Commit-Phase nur `marker_setzen`. Die Tests prüfen gegen die **serverseitige** Positivliste, auch wenn der Fake einen dort nicht angebotenen Vorschlag erzeugt. Isolation durch eines dieser beiden Modellprofile wurde noch nicht gemessen.
