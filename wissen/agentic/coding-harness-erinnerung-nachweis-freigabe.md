@@ -1,7 +1,7 @@
 ---
 title: "Coding-Harness: Erinnerung, Nachweis und Freigabe trennen"
 kind: guide
-updated: 2026-12-11
+updated: 2026-12-13
 tags: [agentic, coding-agenten, opencode, evaluation, architektur]
 ---
 
@@ -188,6 +188,12 @@ SleepyToken startet vorhandene Coding-CLIs, trennt Spezifikation und Umsetzung u
 **Kleiner Entwurf:** Ein Handoff enthält Task-ID, erwartete Ledger-Revision, Worker-Generation, Commit oder Artefakt-Digest, offene Prüfungen und den nächsten bereits erlaubten Schritt. Eine frühere Generation darf nach der Übernahme keinen weiteren Zustand festschreiben. Dateien ohne publizierte Referenz sind keine Freigabe. Der Morgenbericht wird aus Ledger und Prüfnachweisen erzeugt, nicht als zweite Zustandsquelle geführt.
 
 **Synthetische Abnahmeprobe (entworfen, nicht ausgeführt):** Einen Fake-Worker am Speichern anhalten. Bis Artefakt und Referenz verifiziert publiziert sind, darf der zweite Worker nicht übernehmen. Je einen Schreibfehler sowie einen Absturz vor und nach Ledger-Publikation simulieren; bei einer nicht auflösbaren Referenz bleibt der Auftrag zur Prüfung stehen. Einen verspäteten Abschluss der alten Generation und eine bloße `DONE.md` ohne Prüfnachweis muss der Host ablehnen. Externe Wirkungen bleiben eine andere Grenze: offener Intent, stabiler Operationsschlüssel und Prüfung des Zielzustands vor erneutem Versand, wie im [Handbuch Kap. 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md#L17-L31) beschrieben. Das [zugehörige SQLite-Beispiel](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Beispiele/checkpoints.py) prüft persistente Reservierung und Eigentümerschaft, nicht die Übergabe nach Lease-Ablauf.
+
+### Nachtfenster und Morgenreserve sind verschiedene Grenzen
+
+Im [erneut geprüften Stand `0693888`](https://github.com/erkamyaman/sleepytoken/tree/069388870cdc2872d92fd074b396fa1f3529e5a7) endet ein Einzelrun spätestens zum früheren Zeitpunkt aus Run-Limit und geplanter Weckzeit. Davon getrennt prüft der Runner bei ausgewählten Anbietern die verbleibende Nutzung, frühestens im Abstand von 60 Sekunden. Er kann bei erreichter Morgenreserve einen Arbeitsstand sichern und den Run stoppen. Eine periodische Prüfung ist aber weder eine Vorabreservierung noch eine exakte Zusage, wie viel Budget am Morgen übrig ist. Der alte Stand im Abschnitt oben bleibt der Beleg zum Übergabepfad. [Zeitgrenze](https://github.com/erkamyaman/sleepytoken/blob/069388870cdc2872d92fd074b396fa1f3529e5a7/src/schedule.rs#L85-L97) · [Abfrage und Stopp](https://github.com/erkamyaman/sleepytoken/blob/069388870cdc2872d92fd074b396fa1f3529e5a7/src/night.rs#L706-L766), geprüft 13.12.2026.
+
+**Übertragbare Idee:** Nur vorher freigegebene Hintergrundaufträge starten. Bei lokaler Inferenz statt eines Anbieter-Restkontingents einen eigenen Zeitrahmen pro Run und Nachtfenster vorsehen. Der Host hält den Arbeitsstand dauerhaft fest und kann Hintergrundarbeit bei neuer interaktiver Nachfrage zurückstellen; er lässt sie nicht ungeprüft veröffentlichen. Das ist ein Entwurf, keine Messung und keine Empfehlung, SleepyToken zu installieren.
 
 ## OpenCode: Lesen ist noch kein Medienzugriff des Modells
 
