@@ -1,7 +1,7 @@
 ---
 title: "Software Factory: Zugangsrechte, Kapazität und Kosten je abgenommenem Ticket"
 kind: guide
-updated: 2026-12-12
+updated: 2026-12-13
 tags: [agentic, factory, automation, kosten]
 description: "Warum ein Abo, ein API-Key und ein planbarer Betrieb drei verschiedene Dinge sind."
 ---
@@ -33,3 +33,9 @@ Siehe [FLK-Fallstudie](claude-software-factory-flk.md) und [Kontext- und Run-Bud
 Für Stückkosten daher je Versuch Nutzungsdaten und Herkunft erfassen: vom Anbieter gemeldet, geschätzt, unbekannt oder nachträglich abgerechnet. Der Auftragsstatus wird getrennt davon am Ergebnis geprüft. **Beispiel:** Der erste Versuch bricht ohne Usage-Antwort ab, der zweite liefert einen abgenommenen Bericht. Das sind zwei Versuche, ein abgenommener Auftrag und ein offener Kostenbeleg. Einen vorläufigen Stückpreis als solchen ausweisen; eine beobachtete 0 nicht ungeprüft als Abrechnungswert übernehmen. Kein Telemetrie- oder Abrechnungstest.
 
 Für die praktische Zuordnung von Modellaufrufen und Subagenten siehe [Tokenverbrauch pro Projekt](claude-codex-tokenverbrauch-pro-projekt.md).
+
+### Wer trägt den gemeinsam genutzten GPU-Server?
+
+[Patrik Landolts Praxisbeitrag](https://lnkd.in/p/ezrJR5Ky) ist eine Checkliste, kein Kostenbeleg. Die [FinOps Foundation, Total Cost of AI](https://www.finops.org/wg/total-cost-of-ai-tca/) (Stand 18.11.2026; geprüft 13.12.2026) trennt gemeinsame Bereitstellungskosten, projektspezifische Aufwände und Leerkapazität. Für einen lokalen Agenten ist eine fehlende API-Rechnung kein Nachweis für null Betriebskosten. Umgekehrt ist eine interne Umlage keine neue Rechnung. Eine Entscheidung über eine zusätzliche Anwendung braucht **beide** Sichten: die zugeordneten Vollkosten zum Vergleich und die tatsächlich zusätzlich veranlassten Kosten gegenüber dem Weiterbetrieb.
+
+**Synthetische Kontrollrechnung:** Ein gemeinsamer Kostenblock von 120 RE wird im Beispiel auf 60 Kapazitätsstunden verteilt: 30 für Agentenarbeit, 20 für andere Anwendungen, 10 ungenutzt. Bei 2 RE je Stunde sind das 60, 40 und 20 RE; zusammen weiterhin 120 RE. Die 20 RE ungenutzter Kapazität bleiben zunächst separat sichtbar, statt zugleich im Agentensatz und als Leerlauf zu erscheinen. Entstehen durch den Agenten 12 RE zusätzlicher Betriebsaufwand, ist dieser zusätzliche Posten getrennt von der 60-RE-Umlage auszuweisen. Das ist eine mögliche Zuordnungsregel, kein Marktpreis und keine Messung. Verdrängt der Agent bestehende Arbeit, zusätzlich Wartezeit und verdrängte Kapazität ausweisen, nicht ohne Beleg in eine Euro-Einsparung umdeuten.
