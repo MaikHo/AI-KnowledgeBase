@@ -1,7 +1,7 @@
 ---
 title: "MCP-Protokollverhandlung über STDIO und HTTP"
 kind: guide
-updated: 2026-12-12
+updated: 2026-12-13
 tags: [mcp, transport, dotnet, testing]
 description: "Zwei reproduzierte Matrizen prüfen MCP-Revisionspins über STDIO sowie HTTP-Session-Modi."
 ---
@@ -119,6 +119,8 @@ diff -u erwartet.txt beobachtet.txt
 ### HTTP 404: Die Transportsitzung neu aufbauen, nicht die Fachaktion wiederholen
 
 **Quellenprüfung, 11.12.2026:** Erhält ein Client unter [MCP 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#session-management) HTTP 404 auf eine Anfrage **mit** `Mcp-Session-Id`, verlangt der Standard ein neues `InitializeRequest` **ohne** die alte ID. Das baut die Transportsitzung neu auf. Es sagt nicht, ob eine vorher angestoßene Fachaktion wirksam war, und rechtfertigt keinen automatischen erneuten Schreibaufruf. [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http#earlier-streamable-http-revisions) sieht diesen Sitzungspfad nicht vor: Ein Server, der nur diese Revision unterstützt, soll den Legacy-Header ignorieren. Ein HTTP 404 ohne alte Sitzungs-ID ist deshalb nicht über diese Wiederanlaufregel zu erklären.
+
+**Gegenprobe: fehlende ID ist nicht abgelaufene ID.** Unter [MCP 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#session-management) soll ein Server, der eine Session-ID verlangt, Anfragen ohne diese ID außerhalb der Initialisierung mit HTTP 400 beantworten. Eine bereits beendete Session mit mitgesendeter alter ID muss dagegen HTTP 404 liefern. In der Integration beide Fälle getrennt erfassen: einmal fehlt der Header, einmal ist die Sitzung abgelaufen. Das ist eine Quellenprüfung vom 13.12.2026, kein Beleg für das HTTP-Verhalten eines konkreten SDKs; das Soll gilt nicht als Sitzungsvertrag der Revision 2026-07-28.
 
 **Abnahmevorschlag, nicht ausgeführt:** Eine synthetische Legacy-Sitzung beenden, auf den nächsten Request mit alter ID 404 liefern und prüfen, dass der Client erneut initialisiert, ohne die alte ID oder den offenen Schreibauftrag ungeprüft erneut zu senden. Die vorhandene HTTP-Matrix prüft die Anwesenheit der Session-ID und die Toolausgabe, nicht den Ablauf einer Sitzung.
 
