@@ -1,7 +1,7 @@
 ---
 title: "OpenCode-Langlauf: Wie ein Agent mit einem Startauftrag weiterarbeitet"
 kind: guide
-updated: 2026-12-10
+updated: 2026-12-13
 tags: [opencode, context-engineering, budgets, agentic-ai, evaluation]
 description: "Was der SQLite-Versuch zeigt, wie OpenCode lange Sessions organisiert und welche Messwerte für einen Kontextnachweis fehlen."
 ---
@@ -58,6 +58,8 @@ Die 665 Mio. Tokens aus dem SQLite-Bericht sind eine **Summe über den Lauf**, n
 
 Für einen übertragbaren Versuch würde ich zuerst einen kleinen Auftrag mit eindeutiger Abnahme und künstlichen Daten wählen. Danach dieselbe Modellvariante und Quantisierung, Provider, Hardware und OpenCode-Version für alle Wiederholungen dokumentieren. Eine zweite Variantenreihe kann eine einzige zulässige Einstellung ändern. Erst dann lohnt sich eine Aussage darüber, was Code Mode oder Compaction im eigenen Workflow wirklich gebracht haben. Es wurde für diesen Artikel kein Modelllauf durchgeführt.
 
+**Quellencheck vom 13.12.2026:** Die [Qwen-Modellkarte](https://huggingface.co/Qwen/Qwen4-35B-A3B#model-overview) nennt für das Modell 1.048.576 Kontexttokens. Das ist weder das Eingabelimit des Hosters noch die belegte Belegung eines Requests im Versuch. In der [aktuellen OpenCode-Dokumentation][compaction] zählt bei zwei gesetzten Limits für die Compaction das kleinere aus `limit.input` und `limit.context`. Bei einem manuell angestoßenen Compaction-Aufruf belegt die API-Antwort nur die Annahme. Für die Zählung tatsächlich abgeschlossener Zusammenfassungen sind die zugehörigen Ereignisse maßgeblich; die dokumentierten `session.compaction.*`-Ereignisse sind dafür ein möglicher Nachweis. Das beschreibt die aktuell öffentlich dokumentierte Schnittstelle, nicht nachträglich die Ereignisse aus dem SQLite-Lauf oder den Funktionsumfang von 2.4.3.
+
 ## Ein fortsetzbares Skript ist kein unbegrenzter Modellkontext
 
 **Versionierter Quellencheck: OpenCode v2.4.6, 10.12.2026.** [OpenCodes Werkzeugdokumentation](https://opencode.ai/docs/tools/#execute) beschreibt, dass `execute` mehrere Werkzeugaufrufe und die Aufbereitung ihrer Zwischenwerte zusammenfassen kann. Nur benötigte Ergebnisse an das Modell zurückzugeben spart potenziell Kontext; welche Menge ein konkreter Langlauf tatsächlich sparte, ist damit nicht gemessen. Die [Context Compaction im Handbuch](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/03_Prompt_und_Context_Engineering/04_Context_Compaction.md) betrifft dagegen den Gesprächsinhalt, nicht den Zustand des Skripts.
@@ -66,7 +68,7 @@ Die [Code-Mode-Bibliothek am selben Tag](https://github.com/anomalyco/opencode/b
 
 ## Nutzen für OpenCode-Projekte
 
-Ins Handbuch gehört die Trennung von **Ziel, Kontext pro Anfrage, Run-Budget und Abnahme**. Ein Team kann `/goal` auf einer isolierten Aufgabe erproben und die Sessiondaten gegen den tatsächlichen Arbeitsstand im Repository prüfen. Experimentelle Einstellungen sollten weder ein Default noch eine stillschweigende Erweiterung der Werkzeugrechte sein. Eine erfolgreich erzeugte Demo ist keine Produktionsfreigabe. Ergänzend: [Kontext- und Run-Budgets](kontext-und-run-budgets.md), [Checkpoints und Wiederanlauf](workflow-checkpoints.md) und [Kontextverwaltung im technischen Handbuch](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/03_Prompt_und_Context_Engineering/03_Kontextverwaltung.md).
+Für das **OpenCodeBuch** eignet sich daraus eine Mess-Checkliste zur Compaction: modellseitiges Fenster, konkrete Provider-/Konfigurationsgrenze, abgeschlossene Zusammenfassung und höchste Anfragebelegung getrennt protokollieren. Die beiden Selbstberichte eignen sich als Beispiele für offene Messfragen, nicht als reproduzierbare Anleitung. Ins technische Handbuch gehört die Trennung von **Ziel, Kontext pro Anfrage, Run-Budget und Abnahme**. Ein Team kann `/goal` auf einer isolierten Aufgabe erproben und die Sessiondaten gegen den tatsächlichen Arbeitsstand im Repository prüfen. Experimentelle Einstellungen sollten weder ein Default noch eine stillschweigende Erweiterung der Werkzeugrechte sein. Eine erfolgreich erzeugte Demo ist keine Produktionsfreigabe. Ergänzend: [Kontext- und Run-Budgets](kontext-und-run-budgets.md), [Checkpoints und Wiederanlauf](workflow-checkpoints.md) und [Kontextverwaltung im technischen Handbuch](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/03_Prompt_und_Context_Engineering/03_Kontextverwaltung.md).
 
 ## Quellen
 
