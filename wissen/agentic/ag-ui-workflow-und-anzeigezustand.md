@@ -12,6 +12,8 @@ Ein Browser kann nach einem Verbindungsabbruch wieder „Wartet auf Freigabe“ 
 
 [AG-UI 1.0: Laufereignisse](https://docs.ag-ui.com/spec/1.0/events/lifecycle) unterscheidet bei `RUN_FINISHED` die Resultate `success`, `interrupt` und `cancelled`; fehlt das Outcome, gilt es auf **Protokollebene** als Erfolg. Ein erfolgreich abgeschlossener Lauf kann zudem unbeantwortete Frontend-Tool-Aufrufe melden. Darum nicht allein anhand des Event-Namens einen Auftrag im Dashboard als erledigt markieren. [Versionierter Schema-Stand](https://github.com/ag-ui-protocol/ag-ui/blob/74560babde4db3e801065688e92d1469ce5a8ea1/docs/spec/1.0/schema.json).
 
+**Kompatibilitätsgrenze:** Ein älterer AG-UI-1.0-Verbraucher kann einen unbekannten späteren Outcome-Typ verwerfen. Weil ein fehlendes Outcome als Protokollerfolg gilt, kann sein Endstatus dann erfolgreicher aussehen, als der Sender es gemeint hat. Das ist laut [gepinntem Lebenszyklusvertrag](https://github.com/ag-ui-protocol/ag-ui/blob/74560babde4db3e801065688e92d1469ce5a8ea1/docs/spec/1.0/events/lifecycle.mdx#run_finished) eine Grenze der Erweiterbarkeit, kein Nachweis eines bestimmten Clients. Der fachliche Abschluss muss im Host separat bestätigt werden. Quellenprüfung, kein Interoperabilitätstest.
+
 ## Microsoft Agent Framework: Python und .NET getrennt prüfen
 
 Microsoft dokumentiert für **Python** den `AgentFrameworkWorkflow`-Adapter mit getrennten Checkpoints und Thread-Snapshots. Bei einer offenen Unterbrechung gehören laut Dokumentation der passende Checkpoint und die Antwort auf den Interrupt in denselben Resume-Aufruf. `InMemoryCheckpointStorage` reicht nicht über einen Prozessneustart. Die Zuordnung von Checkpoint zu Scope und Thread ersetzt keine Autorisierung des Endpunkts.
