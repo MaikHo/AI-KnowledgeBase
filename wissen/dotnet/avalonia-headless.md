@@ -1,7 +1,7 @@
 ---
 title: "AvaloniaUI: Headless-Tests als Feedback für Coding-Agenten"
 kind: guide
-updated: 2026-12-08
+updated: 2026-12-13
 tags: [avalonia, dotnet, xunit, testing]
 ---
 
@@ -79,6 +79,12 @@ DROP_STATUS_NOTIFICATION=1 dotnet test new/Probe.csproj -c Release --no-build
 
 
 [Dispatcher-Abbruch und veraltete Ergebnisse](dispatcher-abbruch-und-veraltete-ergebnisse.md) zeigt den getrennten Schutz der Veröffentlichungsgrenze in Avalonia und Python.
+
+## Quellennotiz: Popup-Host und Screenshot gemeinsam prüfen
+
+**Avalonia 12.2.1, Quellprüfung am 13.12.2026.** [Headless-Optionen](https://github.com/AvaloniaUI/Avalonia/blob/12.2.1/src/Headless/Avalonia.Headless/AvaloniaHeadlessPlatform.cs#L115-L129) setzen `OverlayPopups` standardmäßig auf `true`. [`CreatePopup()`](https://github.com/AvaloniaUI/Avalonia/blob/12.2.1/src/Headless/Avalonia.Headless/HeadlessWindowImpl.cs#L407-L416) liefert dafür kein eigenes Plattform-Popup; mit `false` wird eine separate Headless-Window-Implementierung erzeugt. [`CaptureRenderedFrame()`](https://github.com/AvaloniaUI/Avalonia/blob/12.2.1/src/Headless/Avalonia.Headless/HeadlessWindowExtensions.cs#L19-L44) liest den Frame des übergebenen Top-Level. Der Screenshot des Hauptfensters ist also kein Beleg dafür, dass ein getrennt gehostetes Popup fehlt oder leer ist.
+
+**Vorgeschlagene C#-Abnahme, nicht ausgeführt:** Eine ComboBox mit eindeutig gefärbtem Popup-Inhalt öffnen. Zuerst fachlich prüfen, dass das Popup offen und der Inhalt an einem Top-Level angehängt ist. Im Test mit `OverlayPopups = false` für die Pixelprüfung den Top-Level des tatsächlichen Popup-Inhalts bestimmen, nicht blind das Hauptfenster erfassen. Im Overlay-Test kann der Ausschnitt im Hauptfenster genügen. Als Gegenprobe die erwartete Farbe nur im Popup ändern: Der Test muss unabhängig von unveränderten Pixeln im Hauptfenster anschlagen. Den Renderer wie im [Headless-Leitfaden](https://docs.avaloniaui.net/docs/testing/setting-up-the-headless-platform#visual-regression-testing) auf Skia einstellen. Das prüft nicht die native Fensterposition oder plattformspezifische Darstellung.
 
 ## Quellennotiz: Texteingabe ist kein Tastendruck
 
