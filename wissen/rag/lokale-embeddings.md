@@ -193,3 +193,9 @@ var documentInput = passage;
 ```
 
 **Für die Ablage:** Modellrevision, Dokumentaufbereitung und Anfrageprompt getrennt versionieren. Eine reine Änderung der Suchanweisung lässt vorhandene Dokumentvektoren technisch unverändert; ihre Trefferqualität trotzdem erneut vergleichen. Ändert sich die Dokumentaufbereitung oder der Embedding-Raum, den Index getrennt neu aufbauen. Kein SDK-, Ollama- oder Qualitätslauf in dieser Quellenprüfung.
+
+### Partieller Index: Den tatsächlichen Plan der parametrisierten Suche prüfen
+
+**Quellenprüfung: PostgreSQL 18, 13.12.2026.** Einen [partiellen Index](https://www.postgresql.org/docs/18/indexes-partial.html) kann der Planner nur berücksichtigen, wenn er aus der Abfragebedingung auf das Indexprädikat schließen kann. Beispiel: Ein Index erfasst nur aktive Dokumente. Ein generischer Plan kann aus `is_active = $2` nicht ableiten, dass immer aktive Dokumente gemeint sind. Wenn ein Endpunkt ausschließlich aktive Dokumente sucht, kann die feste fachliche Bedingung im SQL selbst stehen; Vektor und andere variable Eingaben bleiben Parameter. Ein [Custom Plan](https://www.postgresql.org/docs/18/sql-prepare.html) kann Parameterwerte beim Planen berücksichtigen. Keine der Varianten garantiert, dass der Index nach Kostenabwägung gewählt wird. Ein partieller Index ist keine Zugriffskontrolle.
+
+**Synthetische Abnahmeidee, nicht ausgeführt:** Generischen und wertgebundenen Plan mit gleicher Abfrage und Datenverteilung vergleichen. [`EXPLAIN (GENERIC_PLAN)`](https://www.postgresql.org/docs/18/sql-explain.html) zeigt nur den generischen Plan ohne Messung; es lässt sich nicht mit `ANALYZE` kombinieren. Separat den tatsächlich verwendeten Plan und die Trefferqualität messen. Kein eigener Datenbanklauf.
