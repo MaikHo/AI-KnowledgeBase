@@ -1,7 +1,7 @@
 ---
 title: "Kuratierte Skill-Sammlungen für lokale Coding-Agenten"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-13
 tags: [skills, codex, qwen-code, opencode, dotnet]
 ---
 
@@ -33,6 +33,20 @@ Für einen Einstieg drei voneinander getrennte Fähigkeiten: **.NET-Builddiagnos
 2. Lizenz, Revision, Skripte und transitive Abhängigkeiten vor dem Lauf prüfen. Aufgaben zunächst in einem abgegrenzten Arbeitsverzeichnis ohne echte Zugangsdaten, Netzwerk oder externe Schreibrechte ausprobieren. Ein Scanner ist nur eine zusätzliche Vorprüfung.
 3. Verhalten mit und ohne Skill vergleichen: korrekter Auslöser, fachlicher Nachweis, zusätzliche Modellaufrufe bzw. Kontext, unerwünschte Tool-Aufrufe. Bei einem zweiten Client den Skill erneut prüfen; gleiche `SKILL.md` bedeutet weder gleiche Discovery noch gleiche Berechtigungen.
 4. Erst dann eine konkrete Fassung ins Projekt aufnehmen. Bei Update dieselben Fälle erneut prüfen. Keine ganze Sammlung automatisch aktivieren und nicht blind auf neue Revisionen aktualisieren.
+
+## Was ein Dokumentenskill tatsächlich verlässlich macht
+
+**Quellenstand: 13.12.2026.** [Anthropics PR #2146](https://github.com/anthropics/skills/pull/2146) dokumentiert den Lizenzwechsel der vier Office-/PDF-Skills am 06.11.2026. Die Apache-2.0-Lizenz dieses Quellstands sagt nichts über Zugang, Kontingent oder Kosten der Claude-Produkte. Für Claude-Produkte gelten die separat dokumentierten [Voraussetzungen und Einstellungen](https://support.claude.com/de/articles/12512180-verwenden-sie-skills-in-claude). Für eine lokale Übernahme gelten dagegen die Lizenzen und das tatsächliche Verhalten der konkret verwendeten Skripte und Werkzeuge. Offen lizenziert ist weder automatisch MIT noch ein Nachweis, dass keine Daten das System verlassen.
+
+**Beispiel: PDF auslesen, nicht blind konvertieren.** Die Person stellt nur die fachliche Frage. Der Skill beschreibt, wann Textauszug genügt und wann eine Seite Bildanalyse oder OCR braucht. Der Host wählt und begrenzt das lokale Werkzeug; das Dateiartefakt und dessen Diagnose sind getrennt von der Modellantwort. Bei gemischten PDFs kann Seite 1 eine Textschicht liefern und Seite 2 OCR erfordern. In der Ausgabe Seitenherkunft und unlesbare Beträge ausdrücklich kennzeichnen, statt Zahlen zu raten. Ein fester Ablauf bedeutet nicht, dass die Interpretation jedes Mal stimmt.
+
+| Synthetischer Prüffall | Erwartung |
+| --- | --- |
+| Lesbare Textseite mit `127,40 EUR` | `127,40 EUR` mit Seitenbeleg, keine unnötige OCR. |
+| Zwei Seiten; zweite Seite nur als Scan | Nur bei Bedarf OCR; jede ausgewiesene Zahl bleibt ihrer Seite zugeordnet. |
+| Unlesbarer Betrag oder zwei widersprüchliche Summen | Unsicherheit oder beide Fundstellen ausweisen, keine erfundene Auflösung und keine externe Ausführung. |
+
+Die [Agent-Skills-Spezifikation](https://agentskills.io/specification#progressive-disclosure) trennt Metadaten, geladene Anweisung und nur bei Bedarf geladene Referenzen. Das spart potenziell Kontext, garantiert aber weder korrekte Auswahl noch Ergebnisqualität. Deshalb die zweckgebundene Aktivierung, den tatsächlichen Werkzeugpfad und das Endergebnis separat prüfen. **Nicht ausgeführt:** Die Tabelle beschreibt eine Abnahme, keine Testergebnisse.
 
 ## Grundlagen und vorhandene Praxis
 
