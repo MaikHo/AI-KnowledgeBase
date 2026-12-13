@@ -104,3 +104,5 @@ console.table(results);
 [Localhost garantiert weder lokale Inferenz noch einen flüchtigen Chat](localhost-ist-keine-inferenzgrenze.md) trennt den Verbindungstest von Ausführungsort und serverseitiger Chat-Speicherung.
 
 Für Ollamas **native API** siehe [NDJSON: Streaming-Abschluss und Abbruch](ollama-streaming-abschluss-und-abbruch.md). Dort haben Fehler nach HTTP 200 und EOF eine eigene Bedeutung.
+
+Ein konkretes Praxisbeispiel für diese Trennung ist [3DNS LLM: Inferenzproxy, Metriken und Werkzeugzuständigkeit](3dns-gufo-inferenzproxy.md). Der Quellstand zeigt einen separaten Sammler und eine getrennte Proxy-Tool-Schleife, nicht aber garantierten Wiederanlauf oder eine allgemeine Kapazitätsmessung.
