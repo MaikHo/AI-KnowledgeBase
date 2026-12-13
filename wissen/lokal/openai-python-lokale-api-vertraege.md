@@ -1,7 +1,7 @@
 ---
 title: "OpenAI Python SDK: Was bei Ollama und LM Studio wirklich kompatibel ist"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-13
 tags: [openai, python, ollama, lm-studio, streaming, dotnet]
 ---
 
@@ -45,6 +45,12 @@ Geprüfter Stand am 09.12.2026: [openai-python v3.66.0](https://github.com/opena
 | [LM Studio: Responses](https://lmstudio.ai/docs/developer/openai-compat/responses#stateful-followup) | Die Herstellerdoku zeigt einen Follow-up mit `previous_response_id` und Streaming. Kein Nachweis aus einem eigenen Lauf für eine konkrete installierte Version. | Server-ID als Komfortfunktion verwenden, nicht als alleinige Arbeitsakte. Neustart, Lebensdauer, unbekannte IDs und Mandantengrenze im eigenen Client prüfen. |
 
 Weder der Serverzustand noch der SDK-Client ersetzen Task-Status, Tool-Freigaben, Protokolle oder Wiederanlauf. Das gilt auch, wenn der Modellserver einen Gesprächsverlauf speichern kann.
+
+### LM Studio: `store` und Response-ID gehören zum konkreten Endpunkt
+
+Für den **nativen** `POST /api/v1/chat` dokumentiert LM Studio [`store` mit Standardwert `true`](https://lmstudio.ai/docs/developer/rest/chat). Die Antwort liefert dann laut [Stateful Chats](https://lmstudio.ai/docs/developer/rest/stateful-chats) eine `response_id`, die der Client beim nächsten Aufruf als `previous_response_id` übergibt. Mit `store: false` dokumentiert der Hersteller keine `response_id` für diese Antwort. Dieses Feld nicht mit `id` aus der OpenAI-kompatiblen Responses-API vermischen. Der [Herstellerleitfaden für die kompatible Route](https://lmstudio.ai/docs/developer/openai-compat/responses#stateful-followup) ist separat zu lesen.
+
+**Praxischeck für Python und C#:** Adapter separat nach Server und Route konfigurieren. Mit synthetischem Marker einmal Speicherung aus- und einmal eingeschaltet prüfen: Fehlt die ID im ersten Fall, und kann der zweite Fall mit eigener ID tatsächlich anknüpfen? Für Wiederanlauf und Mandantengrenze getrennte Prüfungen vorsehen. `store: false` nicht als Beleg für fehlende Logs, Cache-Dateien oder sichere Löschung verwenden. Quellenprüfung am 13.12.2026; kein Lauf mit installiertem LM Studio, keine Versions- oder Neustartgarantie.
 
 ## Ollama: Eine Ausgabegrenze ersetzt kein Kontextfenster
 
