@@ -1,7 +1,7 @@
 ---
 title: "Lokale Inferenz: KV-Budget, Prefill und Decode getrennt planen"
 kind: guide
-updated: 2026-12-11
+updated: 2026-12-13
 tags: [lokale-llms, ollama, prefill, kv-cache, benchmark, orchestrierung]
 ---
 
@@ -100,6 +100,10 @@ Das [Handbuchkapitel zur Context Compaction](https://github.com/MaikHo/Agentic-A
 
 **Kleinste Abnahme, geplant:** Auf einer leeren Testinstanz ohne externen Cache mit einem künstlichen Text über mehrere volle Blöcke prüfen: erst Referenzlauf, dann Wiederholung in derselben Testgruppe und schließlich ein Lauf in einer zweiten, bis dahin kalten Testgruppe. Modell, Prompt und Einstellungen konstant halten. Die erste Wiederholung soll wiederverwendete Tokens zeigen, die kalte Gruppe keine. Die [v0.31.0-Metriken](https://docs.vllm.ai/en/v0.31.0/usage/metrics/) liefern dafür Zähler für abgefragte und wiederverwendete Prefix-Tokens. Zählerdifferenzen sind nur in der isolierten Testinstanz eindeutig diesem Request zuzuordnen. Zeit bis zur ersten sichtbaren Antwort separat erfassen; kein Cache-Nachweis allein aus Laufzeit. Kein GPU-Lauf ausgeführt und keine Aussage über Ollama oder LM Studio.
 
+
+### Prompt-Logprobs ändern den Messpfad
+
+In vLLM v0.31.0 setzen `SamplingParams` standardmäßig den lokalen Prefix-Cache-Lesezugriff für diese Anfrage aus, wenn `prompt_logprobs` oder `prompt_logprob_token_ids` gesetzt ist. Die vorhandenen K/V-Tensoren sind nicht die angeforderten Wahrscheinlichkeiten der Eingabetokens. Der Cache-Manager behandelt die Anfrage deshalb auf diesem Pfad ohne bereits berechnete Präfixblöcke. Das ist keine globale Löschung und keine Aussage über externe Cache-Connectoren. Wer einen Wiederholungsbenchmark mit Prompt-Logprobs instrumentiert, muss diesen Diagnosefall getrennt von normalen Chat-Anfragen ausweisen. Quellenprüfung 13.12.2026: [SamplingParams v0.31.0](https://github.com/vllm-project/vllm/blob/v0.31.0/vllm/sampling_params.py), [KVCacheManager v0.31.0](https://github.com/vllm-project/vllm/blob/v0.31.0/vllm/v1/core/kv_cache_manager.py). Kein eigener GPU-Test.
 
 ### Cache-Treffer, neu berechnete Tokens und Wartezeit getrennt messen
 
