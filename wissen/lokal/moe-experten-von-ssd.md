@@ -1,7 +1,7 @@
 ---
 title: "MoE-Experten von SSD laden: Was der M5-Versuch tatsächlich zeigt"
 kind: guide
-updated: 2026-12-10
+updated: 2026-12-13
 tags: [lokal, inference, moe, transformers, performance]
 ---
 
@@ -50,3 +50,9 @@ Die Details-Seite führt daneben Zwischenstände mit rund **13,7 / 219 / 11,4 To
 **Quellenprüfung 11.12.2026; Bezug [#74](https://github.com/MaikHo/AI-KnowledgeBase/issues/74).** [LocalAI beschreibt Strata als experimentelles Backend](https://localai.io/docs/models/engines/strata/). LocalAI startet die Engine als Kindprozess und spricht deren Zeilenprotokoll; die API-Fassade ist nicht die Engine selbst. Die Dokumentation weist für diese Integration einen Request gleichzeitig aus. Das beschreibt den Backend-Pfad, nicht die Parallelleistung aller Strata-Builds. LocalAI hält Version und Prüfsumme je Plattformpaket separat fest; Modellformat, verwendeter CUDA-Build, Treiber und Lizenzen müssen zum konkreten Profil passen. Die dort aufgeführten Leistungszahlen sind teilweise Herstellerangaben und keine LocalAI-eigenen Messungen. Der geteilte [LinkedIn-Beitrag von Jens Brandes](https://www.linkedin.com/posts/jens-brandes-b4b07823b_localai-cuda-strata-share-7536232238414389248-8-PU/) ließ sich nicht verifizieren; ihm werden hier keine Messwerte zugeschrieben.
 
 **Folge:** Erst Schnittstellenverträglichkeit und den tatsächlich geladenen Modellpfad prüfen; für Eignung unter paralleler Last gelten eigener Agentenlauf und Wartezeit eines zweiten Nutzers. Kein Vorschlag, eine bestehende Runtime zu ersetzen. Kein Download, keine Installation und keine eigene GPU-Messung.
+
+## llama.cpp: GPU-Experten-Cache und SSD-Zugriff sind zwei verschiedene Dinge
+
+**Quellstand 13.12.2026:** Die [versionsgebundene Upstream-Dokumentation](https://github.com/ggml-org/llama.cpp/blob/ade310008647ae40fd48287d0eab6563c061fc31/docs/moe-cache.md) beschreibt mit `--moe-cache-mib` ein GPU-Cache-Budget für Expertengewichte; die dokumentierte Voreinstellung 0 schaltet den Cache aus. Cache-Treffer laufen auf dem Gerät. Bei Fehlzugriffen können Gewichte aus dem Hostspeicher zur GPU übertragen werden; je nach Konfiguration kann ein Anteil der Fehlzugriffe auch auf der CPU berechnet werden. Das ist zunächst **RAM ↔ GPU**. Der zusätzliche Pfad **SSD → RAM → GPU** wird erst relevant, wenn benötigte Gewichte nicht im RAM bzw. OS-Page-Cache liegen. Der beschriebene Direct-I/O-Pfad gilt unter besonderen Bedingungen für nicht gepinnte, per mmap eingebundene Host-Experten. Der Schwellenwert in der Doku bezieht sich auf den Umfang dieser Experten im Verhältnis zum verfügbaren RAM bzw. cgroup-Limit, nicht auf den GPU-Speicher.
+
+**Prüfvorschlag, nicht ausgeführt:** Eine gepinnte Runtime und eine GGUF-Datei auf derselben Maschine vergleichen. Erst ohne Cache, dann mit festem Budget und identischem Kontext; kalten Dateicache und warmen Lauf getrennt ausweisen. Neben fachlich vollständigen Ausgaben, RAM/VRAM und SSD-Lesevolumen die Wartezeit einer zweiten Anfrage bis zur ersten sichtbaren Ausgabe erfassen. Ein warmer Cache kann einen kalten Lauf nicht ersetzen. Der dokumentierte llama.cpp-Stand belegt weder die Option in Ollama noch einen Geschwindigkeitsgewinn auf einer anderen Maschine.
