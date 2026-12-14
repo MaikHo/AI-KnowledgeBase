@@ -1,7 +1,7 @@
 ---
 title: "SQLite-Queue: Ein Claim gilt erst nach dem Commit"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-14
 tags: [sqlite, queue, worker, python, orchestration]
 description: "Vier lokale Tests zeigen, wann ein reservierter Auftrag sichtbar wird und warum ein belegter Schreibslot keine leere Queue bedeutet."
 ---
@@ -32,6 +32,12 @@ Der [Test](../../beispiele/wiederanlauf/test_queue_claim.py) legt eine temporär
 **Gegenprobe:** Entferne in einer Kopie des Skripts nur `WHERE owner IS NULL` aus der Unterabfrage in `claim_next`. Jetzt wählt B nach dem Commit von A erneut Auftrag 1. Zwei Tests sollen fehlschlagen. So siehst du, dass sie nicht bloß ein erfolgreiches SQL-Statement prüfen, sondern wem welcher Auftrag gehört.
 
 **Erneut ausgeführt am 09.12.2026:** Linux, Python 3.12.16, SQLite 3.53.1, WAL. Vier Tests bestanden; die Gegenprobe erzeugte die erwarteten zwei Fehler. `timeout=0` macht die Sperre im Labor sofort sichtbar und ist keine Empfehlung für den Betrieb.
+
+## Ein noch offenes Schreibstatement kann den Commit verhindern
+
+Der vorhandene Python-Test liest die `RETURNING`-Zeilen in `claim_next` vollständig mit `fetchall()`. Wer den Claim für einen anderen Treiber nachbaut, muss auch dort das Schreibstatement vor dem Commit beenden. SQLite unterscheidet in seiner Transaktionsdokumentation zwei Fälle: Ein noch offenes `SELECT` verhindert einen expliziten Commit nicht allein. Bei einem noch laufenden Schreibstatement kann der eigene Commit dagegen mit `SQLITE_BUSY` scheitern, auch ohne einen zweiten Worker. Deshalb bei einem fehlgeschlagenen Commit weder Arbeit starten noch automatisch eine andere Verbindung als Ursache annehmen.
+
+[SQLite: explizite Transaktionen und aktive Statements](https://www.sqlite.org/lang_transaction.html#implicit_versus_explicit_transactions) · [SQLite: RETURNING und Änderungen](https://www.sqlite.org/lang_returning.html#acid_changes), Quellenprüfung 14.12.2026. Abgrenzender Testentwurf: ein mehrzeiliges `UPDATE … RETURNING` in einer einzelnen Verbindung starten, nur eine Zeile lesen und den Cursor offen halten. Dann Commit versuchen, das Schreibstatement beenden und den Commit erneut prüfen. Dieser Zusatzfall wurde nicht ausgeführt; die vier bestehenden Versuche betreffen andere Abläufe.
 
 ## Was das für deine Queue bedeutet
 
