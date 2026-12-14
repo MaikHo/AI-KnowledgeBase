@@ -139,3 +139,9 @@ Die [Upstream-Fälle](https://github.com/AvaloniaUI/Avalonia/blob/12.2.1/tests/A
 
 - [Avalonia: Headless Testing with xUnit](https://docs.avaloniaui.net/docs/testing/headless-xunit)
 - [Avalonia-Lizenz](https://github.com/AvaloniaUI/Avalonia/blob/master/licence.md)
+
+## Dispatcher leer heißt nicht: Hintergrundarbeit beendet
+
+[`Dispatcher.RunJobs` in Avalonia 12.2.1](https://github.com/AvaloniaUI/Avalonia/blob/f82550b9cd828c89a362de308cf57e433b6f147f/src/Avalonia.Base/Threading/Dispatcher.Queue.cs#L45-L73) verarbeitet verfügbare Dispatcher-Operationen bis zur gewählten Prioritätsgrenze. Wenn keine passende Operation ansteht, kehrt die Methode zurück. Ein Datei-Watcher oder dessen Hintergrundtask kann zu diesem Zeitpunkt noch arbeiten. Den Dispatcher zu leeren, das Fenster zu schließen und einen Ressourcen-Owner vollständig abzubauen sind also drei verschiedene Nachweise.
+
+Konkreter Fall: In [B-Studio PR #164](https://github.com/MaikHo/MaiksB-Studio/pull/164#issuecomment-7682354812) wartete der betroffene Headless-Test nach dem Schließen des Fensters zusätzlich auf den Watcher-Abbau, bevor die temporären Testverzeichnisse entsorgt wurden. Das verändert nur die Bereinigung im Test. Am exakten neuen Commit war die PR-CI grün; die Ursache des ursprünglichen sporadischen Fehlers ist damit nicht abschließend bewiesen. B-Studio nutzt in diesem Fall eine andere Avalonia-Version als das oben verlinkte 12.2.1-Quellbeispiel. Die Empfehlung ist versionsunabhängig formuliert: Auf den dokumentierten Abschluss des Ressourcen-Owners warten, nicht auf eine feste Pause oder einen weiteren Dispatcher-Aufruf. Quellenprüfung 14.12.2026, kein neuer Lauf in diesem Artikelreview.
