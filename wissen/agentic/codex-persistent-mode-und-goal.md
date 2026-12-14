@@ -1,7 +1,7 @@
 ---
 title: "Codex: Persistent Mode, Goal Mode und Wiederanlauf"
 kind: guide
-updated: 2026-12-12
+updated: 2026-12-14
 tags: [codex, automation, workflow, checkpoint]
 ---
 
@@ -15,6 +15,14 @@ Nach der [OpenAI-Dokumentation](https://learn.chatgpt.com/docs/long-running-work
 | Was macht `/goal` ohne Persistent Mode? | Es startet Goal Mode in der Desktop-App, CLI oder IDE-Erweiterung. Gleicher Befehl, anderer Laufmodus. Die tatsächliche Anzeige prüfen, nicht vom Befehl auf den Modus schließen. |
 | Was bedeutet **Resting**? | Zwischen Prüfungen fallen laut OpenAI keine Modell-Tokens an. Beim Aufwachen, Prüfen und Handeln wieder schon. Das ist keine Aussage über Strom, Rechnerlast, Kosten externer Tools oder darüber, dass ein Arbeitsprozess einen Neustart überlebt. |
 | Bekommt Codex dadurch mehr Rechte? | Nein. Die üblichen Berechtigungen und Freigaben bleiben bestehen. Manche Aufgaben verbrauchen im Modus mehr Tokens und erreichen die Nutzungslimits früher. |
+
+## Rechner, Chat und gemeinsames Schreibziel trennen
+
+Die [OpenAI-Dokumentation zu längeren Läufen](https://learn.chatgpt.com/docs/long-running-work?surface=app) trennt gehostete Arbeit im Web von lokalen Läufen in Desktop-App, CLI und IDE. Für lokale Mac-Läufe empfiehlt sie, den Ruhezustand während der Ausführung zu verhindern. Für Goal Mode rät sie bei erwartetem Verbindungsverlust zum Pausieren und späteren Fortsetzen. Das ist keine Garantie für einen automatischen Neustart oder für das Fortsetzen einer unterbrochenen Tool-Aktion.
+
+Für unabhängige parallele Arbeiten empfiehlt OpenAI getrennte Chats und lokale Git-Worktrees. Damit sind die lokalen Checkouts getrennt, aber nicht automatisch ein gemeinsam beschriebenes Ziel. **Praxisregel:** Wenn zwei Runs dieselbe Tabelle lesen, kann das parallel sinnvoll sein. Sollen beide dieselbe Zeile ändern, leg fest, welcher Run sie schreiben darf, oder führe die Änderungen nacheinander aus. Der Nachweis für eine gespeicherte Änderung ist der zurückgelesene Zielstand, nicht die bloße Anzeige, dass ein Run weiterläuft.
+
+Quellenprüfung am 14.12.2026 (Abschnitte zu Web-Arbeit, Goal Mode und parallelen Goals); kein Rechnerneustart oder paralleler Produktlauf getestet.
 
 ## Ein Auftrag, den man später abnehmen kann
 
