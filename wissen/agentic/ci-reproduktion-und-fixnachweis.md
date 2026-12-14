@@ -1,7 +1,7 @@
 ---
 title: "CI-Fixnachweis: erst reproduzieren, dann rot gegen grün prüfen"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-14
 tags: [ci, testing, agentic, observability, dotnet]
 description: "Was Transformers CI aus Testreports ableitet und wie .NET-Projekte einen belastbaren Fixnachweis aufbauen können."
 ---
@@ -49,3 +49,13 @@ Laut [GitHub-Dokumentation zu erforderlichen Checks](https://docs.github.com/en/
 ### Wer den Re-Run startet, ist nicht zwingend der Berechtigungskontext
 
 [GitHub dokumentiert](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs), dass ein Re-Run mit den Berechtigungen des ursprünglichen Auslösers läuft, nicht mit denen der Person, die ihn erneut startet. In der [Kontextreferenz](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#github-context) stehen dafür `github.actor` und `github.triggering_actor`. Bei einem Berechtigungsfehler daher beide Rollen auseinanderhalten. Dass ein Maintainer die Wiederholung gestartet hat, beweist keine geänderten Job-Rechte. Für die Diagnose nur notwendige Rollen oder Einzelwerte protokollieren, nicht den gesamten GitHub-Kontext. Quellenprüfung 13.12.2026; kein Workflow gestartet.
+
+## Derselbe Nachweis für Release-Dokumentation
+
+Ein Agent sollte nicht bei jedem Release das ganze Handbuch neu schreiben. Sinnvoller ist ein kleiner Vorschlag für die Seiten, auf denen sich für Nutzer tatsächlich etwas ändert: zum Beispiel Bedienung, Standardwerte, Berechtigungen oder Fehlermeldungen. Interne Änderungen können als Ergebnis auch **keine Doku-Änderung** haben. Diese Auswahl ist ein redaktioneller Vorschlag, kein Beweis, dass alle Auswirkungen erfasst sind.
+
+1. **Änderung und Beleg koppeln.** Verglichen werden die vorige veröffentlichte Version und der konkrete Release-Kandidat. Pro betroffener Seite nennt der Vorschlag die sichtbare Änderung, den belegenden Commit oder Test und ein Längenbudget. Nicht belegte Funktionen gehören nicht ins Handbuch.
+2. **Ausgaben prüfen, Menschen entscheiden lassen.** Markdown bleibt die bearbeitbare Quelle. Die CI baut die vorgesehenen Ausgaben und prüft etwa Links und Darstellung. Ein Pull Request zeigt den kleinen Diff samt Nachweisen; ein Mensch prüft, ob die Anleitung stimmt. [GitHub-Rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-a-pull-request-before-merging) können Reviews und erfolgreiche Statuschecks verlangen. Das ist keine Aussage darüber, dass ein bestimmtes Repo diese Regeln bereits aktiviert hat.
+3. **Build und Barrierefreiheit nicht gleichsetzen.** Ein erzeugtes PDF ist noch kein barrierefreies PDF. Die [W3C-Technik PDF3](https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF3.html) zeigt eine konkrete gesonderte Prüfung, etwa der Lese- und Tab-Reihenfolge. Ein bestandener Einzeltest belegt keine vollständige Barrierefreiheit.
+
+**Einordnung, 14.12.2026:** Die [Vorschau zu Björn Schottes Erfahrungsbericht](https://lnkd.in/p/e6_ffqsh) war der Anstoß. Die interne mAIstack-Pipeline und ihre Ergebnisse wurden nicht unabhängig geprüft. Der Ablauf oben ist eine Empfehlung, keine nachgebaute oder getestete Pipeline.
