@@ -1,3 +1,10 @@
+---
+title: "AG-UI: Eine wiederhergestellte Anzeige ist kein fortgesetzter Workflow"
+kind: guide
+updated: 2026-12-13
+tags: [ag-ui, agentic-ai, workflow, checkpoint]
+---
+
 # AG-UI: Eine wiederhergestellte Anzeige ist kein fortgesetzter Workflow
 
 _Quellenstand: 13.12.2026. Dokumentations- und Schemaabgleich, kein eigener Lauf._
