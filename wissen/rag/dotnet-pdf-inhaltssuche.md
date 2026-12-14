@@ -1,7 +1,7 @@
 ---
 title: ".NET-Dokumentenpipeline: PDF-Suche mit prüfbarer Seitenherkunft"
 kind: guide
-updated: 2026-12-13
+updated: 2026-12-14
 tags: [dotnet, rag, pdf, embeddings, retrieval, provenienz]
 ---
 
@@ -22,6 +22,14 @@ tags: [dotnet, rag, pdf, embeddings, retrieval, provenienz]
 Auf Seite 3 stimmt also die **Seitennummer**, aber der ausgelesene Text belegt kein sichtbares Zitat. Wenn du Poppler installiert hast, kannst du das getrennt prüfen: `pdftotext -f 3 -l 3 ocr-seitenbeleg.pdf -` zeigt den unsichtbaren Text, während du im Viewer `WILLOW` siehst. Die Suche im Viewer kann je nach eingebauter Texterkennung anders ausfallen.
 
 **Für die eigene Dokumentensuche:** Gib neben dem Ausschnitt die Dokumentversion, die PDF-Seite und die Extraktionsmethode aus. Prüfe mindestens einen sichtbaren Solltreffer und einen falschen Treffer aus einer versteckten Textebene. Die [vollständige Laboranleitung mit Python und optionaler .NET-Folgeprobe](../../beispiele/pdf-ocr-routing/README.md) prüft zusätzlich, welche Seiten tatsächlich an OCR gehen.
+
+### PDF-Seite, Parserindex und Seitenlabel sind verschiedene Angaben
+
+[PdfPig 0.1.16](https://github.com/UglyToad/PdfPig/blob/a7bb35662bbbf405efddad50aedc9bcdcf515afc/src/UglyToad.PdfPig/PdfDocument.cs#L161-L165) zählt bei `GetPage` ab **1**. [pypdf 7.3.1](https://pypdf.readthedocs.io/en/stable/modules/PdfReader.html#pypdf.PdfReader.get_page) zählt bei `get_page` ab **0** und stellt [die Seitenlabels](https://pypdf.readthedocs.io/en/stable/modules/PdfReader.html#pypdf.PdfReader.page_labels) separat in Dokumentreihenfolge bereit. Damit können C# und Python denselben Treffer liefern, obwohl ihre API-Argumente verschieden sind.
+
+**Vertrag für den Quellenlink:** Dokumentrevision und physische PDF-Position ab 1 speichern. Den Parserindex an der Adaptergrenze umrechnen. Das Label separat für die Anzeige speichern, falls verfügbar, und nicht mit einer aufgedruckten Fußzeile gleichsetzen. Beispiel: Ein Dokument beginnt mit den Labels `i`, `ii`, `1`. Wer das Kapitel auf der dritten PDF-Seite zitiert, gibt „PDF-Seite 3 (Label 1)“ an. Der C#-Parser erhält 3, der Python-Parser 2. Den Ausschnitt anschließend auf genau dieser Seite im Viewer gegenprüfen; die Positionsübereinstimmung allein bestätigt kein sichtbares Zitat.
+
+Quellenprüfung am 14.12.2026. Das Beispiel mit neu begonnenen Seitenlabels ist eine geplante Fixture, kein ausgeführter Parserlauf.
 
 ## Fakten am geprüften Quellstand
 
