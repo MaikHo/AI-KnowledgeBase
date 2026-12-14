@@ -1,7 +1,7 @@
 ---
 title: "ONNX Runtime in .NET: Ausgeführten Execution Provider nachweisen"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-14
 tags: [dotnet, onnx, inference, testing]
 description: "Warum eine erfolgreich gestartete GPU-Session noch keine GPU-Ausführung belegt und welche Abnahmen das unterscheiden."
 ---
@@ -28,6 +28,12 @@ options.AddSessionConfigEntry("session.disable_cpu_ep_fallback", "1");
 options.ProfileOutputPathPrefix = diagnosticPrefix;
 options.EnableProfiling = true;
 ```
+
+## Offline optimierte Modellartefakte separat abnehmen
+
+**Quellenprüfung vom 14.12.2026:** Die ONNX-Runtime-Dokumentation unterscheidet Optimierung beim Start der Session vom Speichern eines bereits optimierten Graphen. Beim Offline-Export können die gewählten Execution Provider und das Ziellayout den gespeicherten Graphen beeinflussen. Bei v1.32.0 warnt der Code beim Speichern oberhalb von `ORT_ENABLE_EXTENDED` mit aktiviertem `NchwcTransformer` ausdrücklich vor hardwarespezifischen Optimierungen. Das Ausbleiben dieser einzelnen Warnung ist kein Portabilitätsnachweis. [Optimierungsdokumentation](https://onnxruntime.ai/docs/performance/model-optimizations/graph-optimizations.html#onlineoffline-mode), [versionierter Quellcode](https://github.com/microsoft/onnxruntime/blob/fab30a46491a40f5e4c968b80e8a59acbbb91b53/onnxruntime/core/session/inference_session.cc#L3357-L3374).
+
+**Folge für die Abnahme:** Den Hash des ursprünglichen Exports und den Hash des offline optimierten Artefakts getrennt protokollieren. Für jedes Zielprofil denselben synthetischen Input zuerst mit dem ursprünglichen Export, dann mit dem dort vorgesehenen optimierten Artefakt ausführen. Session-Start, beobachtete Provider im Profil und fachliche Ergebnisparität getrennt prüfen. Ein früherer Erfolgsnachweis auf einem anderen Zielprofil ersetzt diesen Test nicht. Hier wurde weder ein optimiertes Modell erzeugt noch ein Zielgerät getestet.
 
 ## Kleinster geplanter Nachweis pro Zielkonfiguration
 
