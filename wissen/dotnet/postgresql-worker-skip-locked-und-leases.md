@@ -1,7 +1,7 @@
 ---
 title: "PostgreSQL-Worker: Zeilensperre, Lease und Generation auseinanderhalten"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-14
 tags: [postgresql, workers, queue, lease, agentic]
 description: "Zwei PostgreSQL-Sitzungen testen SKIP LOCKED, die Übernahme eines abgelaufenen Auftrags und die Abschlussprüfung."
 ---
@@ -71,3 +71,11 @@ Die Generation schützt den Abschluss **im Auftrags-Store**. Sie verhindert kein
 [PostgreSQL 18: Sperrklausel in SELECT](https://www.postgresql.org/docs/18/sql-select.html#SQL-FOR-UPDATE-SHARE) unterscheidet zwei Arten des Überspringens: `SKIP LOCKED` wartet nicht auf fremde Zeilensperren. Zeilen, die dieselbe sperrende Abfrage mit `OFFSET` aus ihrer Ausgabe auslässt, werden dagegen laut Referenz trotzdem gesperrt. `LIMIT` begrenzt, wie viele Zeilen die Abfrage zurückliefert; es hebt diese zusätzlichen Sperren durch `OFFSET` nicht auf.
 
 Darum die Reservierung nicht wie die Seitennavigation eines Dashboards behandeln. Der Worker fragt pro kurzer Transaktion erneut nach geeigneten, sortierten Kandidaten mit einer begrenzten Stapelgröße und **ohne** `OFFSET`. Ein gelesener Dashboard-Eintrag ist keine Reservierungsquittung. Quellenprüfung: 13.12.2026. Die bestehende Zwei-Sitzungs-Probe enthält keinen Offset-Test; dieser Sonderfall wurde nicht ausgeführt.
+
+### Nach Verbindungsabbruch: Erst wieder zuhören, dann offene Aufträge lesen
+
+`LISTEN` ist in PostgreSQL 18 an die Datenbanksitzung gebunden und wird erst mit dem Commit wirksam. Wenn die Sitzung endet, endet die Registrierung. Beim Start und nach einer unterbrochenen Verbindung daher erst `LISTEN` ausführen und committen, danach in einer neuen Transaktion die offenen Aufträge aus der Tabelle lesen. Früh eintreffende Hinweise können sich auf Aufträge beziehen, die der Abgleich bereits gesehen hat.
+
+`NOTIFY` wartet auf den Commit der sendenden Transaktion. Gleicher Kanal und identischer Inhalt können innerhalb derselben Transaktion zusammenfallen. Verwende den Hinweis deshalb nur als Signal zum Nachsehen, nicht als Zustellquittung, Auftragszähler oder Datenträger für vertrauliche Inhalte. Die Auftragszeile und der transaktionale Claim bleiben maßgeblich; ein begrenzter regelmäßiger Abgleich hilft, falls eine Verbindung ausfällt.
+
+[PostgreSQL 18: LISTEN und Startreihenfolge](https://www.postgresql.org/docs/18/sql-listen.html#SQL-LISTEN-NOTES) · [PostgreSQL 18: NOTIFY, Transaktionen und identische Hinweise](https://www.postgresql.org/docs/18/sql-notify.html), geprüft 14.12.2026. **Testentwurf, nicht ausgeführt:** Eine Listener-Verbindung beenden, in der Pause zwei synthetische Jobs speichern, Listener erneut registrieren und beide offenen IDs aus der Tabelle finden. Danach bei bestehender Anmeldung zwei Jobs mit identischem Hinweis in einer Transaktion speichern und genau zwei Claims, aber nur einen Hinweis erwarten. Keine Aussage zu Failover oder produktiver Latenz.
