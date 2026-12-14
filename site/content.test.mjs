@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { parseArticle, collectArticles, renderArticle } from './content.mjs';
+import { parseArticle, collectArticles, renderArticle, makeNav } from './content.mjs';
 
 const fixture = (body, extra='') => '---\ntitle: "Ein Test"\nkind: guide\nupdated: 2026-12-06\ntags: [test]\n'+extra+'---\n# Ein Test\n\n'+body+'\n';
 async function tree(fn) {
@@ -80,4 +80,17 @@ test('Symlinks im HTTP-Werkzeugordner werden abgewiesen',()=>tree(async(d,save)=
   await save('beispiele/extern.md',fixture('Nicht Teil der Site'));
   await fs.symlink(path.join(d,'beispiele','extern.md'),path.join(d,'wissen','http','bruno','README.md'));
   await assert.rejects(collectArticles(d),/Symbolischer Link/);
+}));
+
+
+test('OpenCode erscheint als eigene Rubrik, alte Artikelpfade bleiben erhalten',()=>tree(async(d,save)=>{
+  await fs.mkdir(path.join(d,'wissen','opencode'));
+  await save('wissen/agentic/opencode-alt.md',fixture('Bestehender Artikel.'));
+  await save('wissen/opencode/einstieg.md',fixture('[Bestehender Artikel](../agentic/opencode-alt.md).'));
+  const docs=await collectArticles(d);
+  const topic=makeNav(docs).find(x=>x.id==='opencode');
+  assert.equal(topic.title,'OpenCode');
+  assert.equal(topic.url,'/AI-KnowledgeBase/wissen/opencode/');
+  assert.deepEqual(topic.articles.map(x=>x.source),['wissen/opencode/einstieg.md']);
+  assert.equal(docs.get('wissen/agentic/opencode-alt.md').url,'/AI-KnowledgeBase/wissen/agentic/opencode-alt/');
 }));

@@ -16,6 +16,7 @@ const categories = new Map([
   ['agentic', ['Agentic Engineering', 'Agenten, Tool-Verträge, Orchestrierung und überprüfbare Workflows.']],
   ['dotnet', ['C# & .NET', 'Lokale Inferenz, Machine Learning und Architektur in .NET.']],
   ['lokal', ['Lokale Modelle', 'Ollama, LM Studio, Open WebUI und Modellprofile.']],
+  ['opencode', ['OpenCode', 'Einrichtung, Projektregeln, Code Mode und belegte Arbeitsabläufe aus dem OpenCodeBuch.']],
   ['mcp', ['Model Context Protocol', 'Protokoll, Tool-Verträge und Integration.']],
   ['skills', ['Agent Skills', 'Wiederverwendbare Anleitungen, Auswahl, Sicherheitsprüfung und kontrollierte Freigabe.']],
   ['rag', ['RAG & Gedächtnis', 'Retrieval, Berechtigungen und persistenter Arbeitskontext.']],
