@@ -36,6 +36,8 @@ Der [Praxisbeitrag von Dr. Tristan Behrens](https://de.linkedin.com/posts/dr-tri
 
 Ein zusätzlicher Unterschied zum Praxisleitfaden auf S. 28: Im [Quellstand vom 10.12.2026](https://github.com/anomalyco/opencode/blob/25f1b53ee6847e4d5c107e721c9502fb557dd4a3/packages/core/src/flag/resolve.ts#L22-L30) aktiviert ein globaler Schalter nicht automatisch Opt-in-only-Flags. Einzelne Features und ihre [Abhängigkeiten](https://github.com/anomalyco/opencode/blob/25f1b53ee6847e4d5c107e721c9502fb557dd4a3/packages/schema/src/config/flag.ts#L20-L24) im konkreten Build prüfen, statt `all` als Nachweis zu behandeln.
 
+**Budgetgrenze der VM:** Beim Fortsetzen bleiben laut [Code-Mode-Vertrag v2.5.1](https://github.com/anomalyco/opencode/blob/v2.5.1/packages/codemode/README.md#L211-L225) aktive Laufzeit und zugelassene Tool-Aufrufe über die Teilstücke hinweg angerechnet. Host-Erweiterungen sind dort ausdrücklich nicht Teil von `maxToolCalls`. Wer eine eigene Ausführungsumgebung betreibt, zählt Werkzeuge und Host-Erweiterungen daher getrennt und prüft das gemeinsame Eingabe-, Ausgabe- und Zeitbudget außerhalb dieses Zählers. Das belegt keine unbegrenzte Ausführung: Hosts können zusätzliche Grenzen setzen. Reine Quellenprüfung, kein Laufzeittest.
+
 Für den ersten Vergleich reichen zwei unabhängige Leseaufträge gegen synthetische Dateien, einmal direkt und einmal über Code Mode. Den erwarteten Inhalt, die tatsächlich benötigten Modellaufrufe und die zurückgegebenen Antworten in beiden Wegen getrennt protokollieren. Ob ein längerer Run zuverlässig und effizient wird, ist damit noch nicht beantwortet.
 
 ## Primärquellen und Pflege
