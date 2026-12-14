@@ -40,6 +40,12 @@ Ein zusätzlicher Unterschied zum Praxisleitfaden auf S. 28: Im [Quellstand vom 
 
 Für den ersten Vergleich reichen zwei unabhängige Leseaufträge gegen synthetische Dateien, einmal direkt und einmal über Code Mode. Den erwarteten Inhalt, die tatsächlich benötigten Modellaufrufe und die zurückgegebenen Antworten in beiden Wegen getrennt protokollieren. Ob ein längerer Run zuverlässig und effizient wird, ist damit noch nicht beantwortet.
 
+## ACP: Eine gespeicherte Sitzung ist keine neue Freigabe
+
+Für einen OpenCode-Client sind Projektbindung, angezeigter Verlauf und Ordnerfreigaben getrennte Dinge. In OpenCode **2.5.1** spielt `session/load` die gespeicherten Nachrichten erneut aus; `session/resume` und `session/fork` tun das nicht. Alle drei verlangen ein absolutes `cwd` aus demselben Projekt. Ein anderer Pfad wird nicht durch die Sitzungs-ID zulässig.
+
+Die zusätzliche Ordnerliste `additionalDirectories` ist an die Sitzung gebunden. Eine neu übermittelte Liste ersetzt die vorherige; neue Child-Sessions übernehmen die Freigaben bei ihrer Erstellung. Die Regeln für Lesen, Bearbeiten und Shell gelten weiterhin. **Praxischeck:** Beim Wechsel des Clients die gespeicherte Liste und den erwarteten Zugriff separat prüfen, statt aus einem sichtbaren Verlauf Zugriff abzuleiten. Das belegt keine nachträgliche Übertragung oder Entziehung von Freigaben in bereits gestarteten Child-Sessions. [Versionierte ACP-Dokumentation](https://github.com/anomalyco/opencode/blob/v2.5.1/services/site/src/docs/content/cli/acp.mdx#L123-L162), geprüft am 14.12.2026; kein Laufzeittest.
+
 ## Primärquellen und Pflege
 
 - [OpenCodeBuch: Tools, MCP und Plugins, Kap. 23](https://github.com/MaikHo/OpenCodeBuch/blob/107c062873a797f6aa952b38936c2689cba27e66/Buch/23-tools-mcp-plugins.md) und [OpenCode-Release v2.5.1](https://github.com/anomalyco/opencode/releases/tag/v2.5.1). Versionsgebundene Belege vor die Behauptung setzen, dass ein Flag in einem bestimmten Build verfügbar ist.
