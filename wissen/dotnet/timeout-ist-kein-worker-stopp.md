@@ -74,4 +74,12 @@ Das ergänzt die [Publikationsgrenze bei verspäteten UI-Ergebnissen](dispatcher
 
 Bei einer `asyncio.Queue` in Python 3.14 schließt `shutdown()` den Eingang; bereits gepufferte Aufträge können normal abgeholt werden. `shutdown(immediate=True)` leert den Puffer dagegen sofort und zieht die verworfenen Einträge vom internen Zähler ab. Bereits abgeholte, noch nicht quittierte Einträge bleiben im Zähler. `join()` kann also zurückkehren, obwohl gepufferte Aufträge nie ausgeführt wurden. Es bestätigt weder fachlichen Erfolg noch beendet der Shutdown eine Worker-Task. [Python-3.14-Referenz](https://docs.python.org/3.14/library/asyncio-queue.html#asyncio.Queue.shutdown) · [CPython 3.14.0, Implementierung](https://github.com/python/cpython/blob/v3.14.0/Lib/asyncio/queues.py#L1174-L1202).
 
-**Prüfplan (nicht ausgeführt):** Consumer hat A abgeholt, B liegt noch im Puffer. Nach sofortigem Shutdown darf B keinen Verarbeitungseffekt erzeugen; `join()` wartet weiterhin auf die Quittung für A. Gegenprobe: Nur B einreihen und vor dem ersten `get()` sofort herunterfahren. `join()` kehrt zurück, das Ergebnisprotokoll bleibt leer. Für einen Agent Host heißt das: Die fachliche Erledigung eines dauerhaft angenommenen Auftrags separat speichern; weder den Queue-Zähler noch das Ende des Wartens dafür verwenden. Quellenprüfung am 14.12.2026, kein eigener Python-3.14-Lauf.
+**Praxisprobe (CPython 3.14.0 unter Linux, 14.12.2026):** Drei synthetische Fälle bestanden. Der Ablauf nutzte eine lokale Queue, ein separates Ergebnisprotokoll und keine Datenbank.
+
+| Fall | Beobachtet |
+| --- | --- |
+| A vom Consumer abgeholt, B noch im Puffer, sofortiger Shutdown | B wird verworfen; ein weiterer Abruf liefert `QueueShutDown`. `join()` bleibt offen, bis der Consumer A mit `task_done()` quittiert. |
+| Nur B im Puffer, kein Consumer, sofortiger Shutdown | `join()` kehrt zurück, obwohl B keinen Verarbeitungseffekt erzeugt hat. |
+| B im Puffer, regulärer Shutdown | Der Consumer konnte B weiterhin abholen und quittieren. Danach kehrte `join()` zurück. |
+
+Für einen Agent Host heißt das: Die fachliche Erledigung eines dauerhaft angenommenen Auftrags separat speichern. Weder der Queue-Zähler noch das Ende des Wartens bestätigen, dass der Auftrag erfolgreich ausgeführt wurde. Die Probe belegt keine Persistenz, Prozesswiederaufnahme oder Produktionsleistung.
