@@ -1,7 +1,7 @@
 ---
 title: "Timeout ist kein Worker-Stopp: C# und asyncio im Vergleich"
 kind: guide
-updated: 2026-12-10
+updated: 2026-12-14
 tags: [dotnet, python, timeout, cancellation, agent-host]
 ---
 
@@ -57,3 +57,9 @@ Das ergänzt die [Publikationsgrenze bei verspäteten UI-Ergebnissen](dispatcher
 
 - Microsoft: [Task.WaitAsync](https://learn.microsoft.com/dotnet/api/system.threading.tasks.task.waitasync?view=net-10.0).
 - Python 3.12: [Timeouts](https://docs.python.org/3.12/library/asyncio-task.html#timeouts), [Shielding](https://docs.python.org/3.12/library/asyncio-task.html#shielding-from-cancellation) und [Task Cancellation](https://docs.python.org/3.12/library/asyncio-task.html#task-cancellation).
+
+## Python: Eine abgelaufene Wartefrist über `asyncio.wait` erkennen
+
+**Quellenprüfung vom 14.12.2026:** [`asyncio.wait` in Python 3.12](https://docs.python.org/3.12/library/asyncio-task.html#asyncio.wait) liefert zwei Mengen: `done` und `pending`. Beim Ablauf von `timeout` gibt es keine `TimeoutError`-Ausnahme und die wartenden Arbeiten werden nicht abgebrochen. Zum Aufruf `asyncio.wait({worker}, timeout=…)` eine bereits angelegte Task übergeben, keine nackte Coroutine. Die [Implementierung in CPython 3.12.12](https://github.com/python/cpython/blob/v3.12.12/Lib/asyncio/tasks.py#L435-L463) prüft diese Eingabe; [die Wartefunktion](https://github.com/python/cpython/blob/v3.12.12/Lib/asyncio/tasks.py#L522-L565) teilt danach die Tasks anhand ihres Zustands auf.
+
+**Folge für den Host:** Ein Worker in `pending` bleibt unter Beobachtung. Auch `done` ist noch kein Erfolg: erst das Ergebnis, einen Fehler oder eine Cancellation auswerten. Als getrennte Gegenprobe einen Worker an einem Event blockieren und beim ersten kurzen Wait in `pending` erwarten; nach Freigabe den Ergebniswert lesen. Zweiter Fall: absichtlicher Workerfehler, der in `done` erscheint, aber als Fehler verbucht wird. Diese Ergänzung ist eine Quellenprüfung, kein zusätzlicher Lauf des obigen Labors.
