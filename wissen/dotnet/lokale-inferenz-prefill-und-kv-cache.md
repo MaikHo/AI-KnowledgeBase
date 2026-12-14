@@ -1,7 +1,7 @@
 ---
 title: "Lokale Inferenz: KV-Budget, Prefill und Decode getrennt planen"
 kind: guide
-updated: 2026-12-13
+updated: 2026-12-14
 tags: [lokale-llms, ollama, prefill, kv-cache, benchmark, orchestrierung]
 ---
 
@@ -275,3 +275,9 @@ Für einen wiederholbaren Vergleich in C# und Python denselben Modellstand, Gesp
 **Quellenstand 13.12.2026:** [vLLM 0.31.0](https://docs.vllm.ai/en/v0.31.0/features/automatic_prefix_caching/) verwendet bereits berechnete Zustände für passende Eingabeblöcke wieder. Die Antwort entsteht weiterhin für die aktuelle Anfrage. [RedisVL 0.32.0](https://redis.io/docs/latest/develop/ai/redisvl/0.32.0/user_guide/how_to_guides/llmcache/) beschreibt einen anderen Vertrag: Bei ausreichender Ähnlichkeit kann eine vorhandene **Antwort** zurückgegeben werden; Metadatenfilter können die Suche nach Cache-Einträgen einschränken. Keiner der beiden Mechanismen entscheidet, ob ein aktueller Nutzer eine Quelle lesen darf oder ob eine alte Antwort fachlich noch gilt.
 
 **Gegenprobe, nicht ausgeführt:** Zwei berechtigte Projekte fragen wortgleich: „Wann läuft der Export?“. In A gilt Montag, in B Freitag. Im selben Projekt kann eine spätere Revision den Wochentag ändern; ein Rechteentzug kann die Quelle und auch ihren Beleg nachträglich unzulässig machen. Erwartet: kein fremder oder veralteter Antworttreffer und bei entzogener Berechtigung kein Beleg aus dem Cache, selbst bei identischem Prompt. Ähnlichkeit und TTL ersetzen keinen Rechte- und Revisionscheck. Für den Einstieg lieber stabile, freigegebene FAQ-Antworten gezielt wiederverwenden als allgemeine Agentenantworten teilen. Ohne tatsächlichen Nachweis nicht behaupten, dass das Modell-Backend des eigenen Systems dieselben Cache-Schalter anbietet.
+
+## Ollama: Geladener Kontext ist kein Nachweis für erhaltene Chat-Historie
+
+[Ollama v0.40.21: native Chat-Route](https://github.com/ollama/ollama/blob/v0.40.21/server/routes.go#L3353-L3358) schaltet die Kürzung für diesen Pfad standardmäßig ein, sofern sie nicht ausdrücklich deaktiviert wurde. Der [geprüfte Promptaufbau](https://github.com/ollama/ollama/blob/v0.40.21/server/prompt.go#L20-L85) rendert und tokenisiert Kandidaten. Passt der Verlauf nicht, probiert er kürzere Endstücke, übernimmt dabei ausgelassene Systemnachrichten und behält mindestens die neueste Nachricht. Die jüngste Nachricht kann allein trotzdem zu groß sein; der Code an dieser Stelle bescheinigt nicht, dass der Runner sie unverändert verarbeitet. Für Bildnachrichten ist die Größenrechnung ausdrücklich heuristisch. Das belegt weder dasselbe Verhalten bei jeder kompatiblen Route noch einen auf dem Server beobachteten Lauf.
+
+Für einen Agent Host heißt das: Wichtige Bedingungen gehören nicht **nur** in eine ältere Chatnachricht. Beispiel für eine synthetische Probe: Eine frühe Nutzernachricht enthält einen einmaligen Testwert, die aktuelle fragt danach. Für zwei freigegebene Kontextprofile prüfen, ob der relevante Teil des Verlaufs im tatsächlich zusammengestellten Prompt verbleibt; Antwortqualität separat bewerten. Eine korrekte Antwort allein beweist keine vollständige Historie, und `GET /api/ps` zeigt keinen individuell verarbeiteten Prompt. Primärquellen geprüft am 14.12.2026, kein Modell- oder Lastlauf.
