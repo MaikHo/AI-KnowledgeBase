@@ -1,7 +1,7 @@
 ---
 title: "RAG: Chunking und Hybrid Search mit überprüfbaren Fundstellen"
 kind: guide
-updated: 2026-12-12
+updated: 2026-12-14
 tags: [rag, chunking, hybrid-search, postgresql, pgvector, evaluation]
 description: "Textabschnitte so indexieren und Stichwort- und Vektorsuche so zusammenführen, dass Fundstellen überprüfbar bleiben."
 ---
@@ -60,6 +60,12 @@ Für beide Clients dasselbe Testmanifest nutzen: Frage, berechtigte Dokument-IDs
 **Quellenprüfung 12.12.2026.** [EXPLAIN in PostgreSQL 18](https://www.postgresql.org/docs/18/sql-explain.html) beschreibt zwei wichtige Grenzen: `EXPLAIN ANALYZE` führt die Abfrage wirklich aus, verschickt aber selbst mit der Option zur Serialisierung keine Ergebniszeilen an den Client. `TIMING OFF` schaltet die Zeitmessung pro Knoten ab, nicht die Gesamtlaufzeit des Statements. Bei wiederholten Knoten sind Zeilen und Zeiten laut [Using EXPLAIN](https://www.postgresql.org/docs/18/using-explain.html#USING-EXPLAIN-ANALYZE) durchschnittlich je Ausführung angegeben. Ein PostgreSQL-Block-Read ist laut [Statistikdokumentation](https://www.postgresql.org/docs/18/monitoring-stats.html) nicht automatisch ein physischer Plattenzugriff; der Betriebssystem-Cache kann ihn bedienen.
 
 **Prüfvorschlag, nicht ausgeführt:** Exakte und approximative Suche lesend mit denselben berechtigten Zeilen, Parametern und Datenständen vergleichen. Im Plan tatsächlich berücksichtigte Zeilen, Pufferzugriffe und den gewählten Indexpfad festhalten. `Rows Removed by Filter` zeigt laut [PostgreSQL 18](https://www.postgresql.org/docs/18/using-explain.html#USING-EXPLAIN-ANALYZE) an einem konkreten Knoten verworfene Zeilen bzw. bei Joins verworfene Paare. Die Zahl erfasst weder alle intern betrachteten ANN-Kandidaten noch verpasste Treffer. Ein oberes `LIMIT` kann einen darunterliegenden Scan beenden, bevor dieser ausgeschöpft ist. Recall deshalb separat gegen die exakte Suche prüfen. Die vom Aufrufer gesehene Latenz separat mit der normalen Abfrage ohne Planinstrumentierung messen. Für C# und Python denselben synthetischen Datensatz verwenden und die Treiberläufe getrennt ausweisen. Das [Handbuchbeispiel zur exakten Suche](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Beispiele/vector_search.py) ist eine Orientierung für den Ergebnisvergleich, keine PostgreSQL- oder Latenzmessung.
+
+### pgvector: Distanzgrenze und Berechtigungsfilter gehören nicht an dieselbe Stelle
+
+[pgvector 0.8.2](https://github.com/pgvector/pgvector/blob/cab9da72c04353f143bb06b42ab70a403daac64a/README.md#iterative-index-scans) empfiehlt für den beschriebenen Plan, eine Distanzgrenze außerhalb einer `MATERIALIZED`-CTE anzuwenden und die übrigen Filter innerhalb zu lassen. Für RAG ist diese Trennung wichtig: Berechtigungs- und Revisionsfilter entscheiden bereits vor dem `LIMIT`, welche Zeilen überhaupt zur erlaubten Suche gehören. Stehen sie erst draußen, können die fünf nächstliegenden, aber nicht zulässigen Treffer das innere Limit belegen. Die äußere Abfrage liefert dann nichts, obwohl weiter hinten erlaubte Treffer vorhanden sind. Das ist bei korrekt angewandtem äußerem Filter ein Recall-Problem, nicht automatisch ein nachgewiesener Datenabfluss.
+
+Der gleiche Primärbeleg zeigt für `relaxed_order` eine äußere Sortierung mit `ORDER BY distance + 0` für PostgreSQL ab Version 17. Sie sortiert die bereits gefundenen Kandidaten, holt aber keine fehlenden nach. Datenbankseitige Autorisierung, Anzahl korrekter Fundstellen und Reihenfolge separat prüfen. Quellenprüfung am 14.12.2026, kein neuer Lauf auf PostgreSQL ausgeführt.
 
 ## Direkter Kontext, RAG und Live-Tool in derselben Antwort
 
