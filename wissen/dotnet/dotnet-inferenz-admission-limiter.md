@@ -1,7 +1,7 @@
 ---
 title: ".NET-Inferenz: Nebenläufigkeit begrenzen, ohne Aufträge zu verlieren"
 kind: guide
-updated: 2026-12-11
+updated: 2026-12-14
 tags: [dotnet, scheduling, rate-limiting, local-llm, resource-budgets]
 ---
 
@@ -32,6 +32,12 @@ Der [reproduzierbare .NET-Test](../../beispiele/dotnet-inferenz-admission/Progra
 | Gewicht und Abbruch | 2 aktive, 2 wartende Permits; genau ein Wartender benötigt beide Queue-Permits. | Weiterer Aufruf wird zuerst abgewiesen. Abbruch gibt Kapazität zum Warten zurück; ein Ersatz läuft erst nach Freigabe des aktiven Lease an. |
 
 **Ausgeführt:** Linux x64, SDK 10.0.404, NuGet-Paket `System.Threading.RateLimiting` 10.0.0 und nachgeschlagener Quellcode desselben Tags. 3/3 deterministische Fälle, ohne Sleeps und ohne Modell-/GPU-Aufrufe; ein großzügiges Zeitlimit verhindert den hängenden Prüfprozess. Die Bibliothek im [dotnet/runtime-Quellbaum](https://github.com/dotnet/runtime/blob/v10.0.0/LICENSE.TXT) ist MIT-lizenziert. Die Aussage gilt für die getestete Implementierung und nicht für verschiedene Provider-Queues.
+
+### Verfügbarkeitsprobe mit null Permits
+
+**Quellenprüfung 14.12.2026, .NET 10.0.0:** `AttemptAcquire(0)` prüft, ob gerade ein Permit verfügbar ist, reserviert aber keines. `AcquireAsync(0)` kann bei voller Auslastung auf Verfügbarkeit warten; der wartende Eintrag erhöht dann `CurrentQueuedCount` nicht, weil der Zähler Permits und keine Anfragen erfasst. Eine erfolgreiche Null-Permit-Probe zählt zu `TotalSuccessfulLeases`, ohne freie Kapazität zu verbrauchen. Das zeigen die [Implementierung](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Threading.RateLimiting/src/System/Threading/RateLimiting/ConcurrencyLimiter.cs#L76-L215) und die Upstream-Tests für [Warten auf Verfügbarkeit](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Threading.RateLimiting/tests/ConcurrencyLimiterTests.cs#L403-L433) und [Statistik](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Threading.RateLimiting/tests/ConcurrencyLimiterTests.cs#L969-L997).
+
+Für die Inferenz deshalb den Slot mit einem positiven Permit-Bedarf anfragen und erst nach erfolgreicher Lease starten. Im Dashboard tatsächliche Modellstarts aus dem Adapter zählen, nicht aus allen erfolgreichen Leases ableiten. Die Upstream-Tests für Null-Permit-Aufrufe wurden gelesen, hier aber nicht ausgeführt.
 
 ## Einbauentscheidung für einen Agent Host
 
