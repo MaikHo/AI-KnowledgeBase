@@ -1,7 +1,7 @@
 ---
 title: "C# Channels: TryWrite bestätigt keine Auftragsannahme"
 kind: guide
-updated: 2026-12-10
+updated: 2026-12-14
 tags: [dotnet, channel, queue, backpressure, orchestration]
 description: "Eine C#-Übung zu bounded Channels, verworfenen Nachrichten und verlässlicher Auftragsannahme."
 ---
@@ -32,6 +32,10 @@ Der [C#-Versuch](../../beispiele/channel-auftragsvertrag/ChannelContract.cs) bef
 **Wenn der Drop-Callback wirft:** In .NET 10.0.0 ruft `TryWrite` den Callback synchron nach Freigabe der internen Sperre, aber vor der Rückgabe auf. Bei `DropOldest` und `DropNewest` kann der Callback eine Exception auslösen, obwohl der Channel den Puffereintrag bereits ersetzt hat. Ein Fehler im Callback macht den Schreibvorgang also nicht rückgängig. Verwende den Callback für kurze, nicht werfende Telemetrie, nicht als Bestätigung oder als Anlass für einen blinden Wiederholungsversuch. [Quellcode in .NET 10.0.0](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Threading.Channels/src/System/Threading/Channels/BoundedChannel.cs#L412-L446), geprüft am 10.12.2026; der bestehende C#-Versuch testet keine werfenden Callbacks.
 
 **Callback und asynchrone Fortsetzung nicht verwechseln:** `AllowSynchronousContinuations` ist standardmäßig `false` und steuert Fortsetzungen wartender asynchroner Channel-Operationen. Es macht den Drop-Callback nicht asynchron: Der Konstruktor erhält die Option und den Callback getrennt. Bei `true` kann ein Produzent zusätzlich Arbeit aus der Fortsetzung eines wartenden Lesers übernehmen. Für einen kurzen Anfragepfad den Standard beibehalten, bis eine Messung einen guten Grund zur Änderung zeigt. [Microsoft-Dokumentation](https://learn.microsoft.com/en-us/dotnet/api/system.threading.channels.channeloptions.allowsynchronouscontinuations?view=net-10.0) · [Channel-Factory in .NET 10.0.0](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Threading.Channels/src/System/Threading/Channels/Channel.cs#L49-L66). Quellenprüfung am 10.12.2026, keine Durchsatzmessung.
+
+**`WaitToWriteAsync` ist keine Platzreservierung.** Im Modus `Wait` können zwei wartende Produzenten nach dem Freigeben eines einzigen Platzes beide `true` erhalten. Der erste `TryWrite` füllt den Slot, der zweite liefert dann `false`. Für das Muster aus Warten und Schreiben muss der zweite Produzent erneut warten; alternativ übernimmt `WriteAsync` das Warten. In einem Drop-Modus kann `WaitToWriteAsync` sogar bei vollem Puffer `true` liefern. Keines dieser Signale ersetzt eine dauerhafte Auftragsquittung.
+
+Quellenprüfung am 14.12.2026: [.NET 10.0.0, Benachrichtigung wartender Produzenten](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Threading.Channels/src/System/Threading/Channels/BoundedChannel.cs#L255-L279), [Platz-/Modusprüfung](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Threading.Channels/src/System/Threading/Channels/BoundedChannel.cs#L467-L496) und [Microsofts Erklärung des Mehrproduzentenfalls](https://devblogs.microsoft.com/dotnet/an-introduction-to-system-threading-channels/). Reproduktionsidee: Einen `Wait`-Channel mit Kapazität eins vorbefüllen, zwei Schreibbereitschaften abwarten lassen, einen Eintrag lesen, die beiden `TryWrite`-Aufrufe anschließend nacheinander durchführen. Erwartung: beide Bereitschaftssignale `true`, Schreibresultate `true` und `false`. Diese Mehrproduzentenprobe wurde nicht ausgeführt; die sechs vorhandenen Sollfälle bleiben unverändert.
 
 Zwei weitere Fälle zeigen: `WriteAsync` wartet im Modus `Wait` auf freien Platz. Ein neu erstellter Channel enthält keinen alten Weckhinweis; der Test stellt ihn aus einer getrennten **In-Memory-Liste** offener Aufträge wieder her.
 
