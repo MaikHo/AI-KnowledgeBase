@@ -1,7 +1,7 @@
 ---
 title: "MCP-Protokollverhandlung über STDIO und HTTP"
 kind: guide
-updated: 2026-12-13
+updated: 2026-12-14
 tags: [mcp, transport, dotnet, testing]
 description: "Zwei reproduzierte Matrizen prüfen MCP-Revisionspins über STDIO sowie HTTP-Session-Modi."
 ---
@@ -84,6 +84,17 @@ Der [TypeScript-v2-Client](https://ts.sdk.modelcontextprotocol.io/v2/get-started
 **Hinweis aus der Spezifikation (geprüft 13.12.2026):** `readOnlyHint` ist eine Werkzeugannotation, keine Zugriffsbeschränkung. Die [Schema-Referenz der Revision 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/schema#toolannotations) beschreibt ihn als Hinweis auf lesendes Verhalten; die [Werkzeug-Spezifikation 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#tool) verlangt, Annotationen nicht vertrauenswürdiger Server als unvertrauenswürdig zu behandeln. Für den Wetter-Lesezugriff sind daher der erlaubte Aufruf, der externe API-Zugriff und die Weitergabe des Ergebnisses getrennt zu prüfen. Aus dem Hinweis allein folgt keine Freigabe.
 
 **Ein Werkzeug in der Liste ist keine Freigabe für einen konkreten Datensatz.** [Anand Singhs Vergleich mit USB-C](https://www.linkedin.com/posts/anandsinghciso_everyone-is-talking-about-mcp-very-few-people-share-7537465463979622400-xtVG/) erklärt den gemeinsamen Anschluss. Die [MCP-Tool-Spezifikation vom 28.07.2026](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) trennt dabei Erkundung (`tools/list`) und Ausführung (`tools/call`); die Liste darf bereits nach den Berechtigungen der Anfrage eingeschränkt sein. Trotzdem muss beim Aufruf die konkrete Datenfreigabe geprüft werden. Beispiel: Ein Host sieht das Werkzeug „Projektnotiz lesen“. Bei einem erlaubten Projekt liefert es die Notiz, bei einem fremden Projekt muss der Zugriff auf die Daten scheitern, auch wenn Werkzeugname und Eingabeschema unverändert sind. Dieselbe Gegenprobe gilt für den direkten API-Aufruf. Die Schnittstelle beschreibt, wie der Aufruf aussieht, nicht wer welche Notiz lesen darf. Quellenprüfung und Prüfvorschlag, kein Laufzeittest.
+
+## Sampling: Ein lokaler MCP-Transport sagt nichts über den Modellort
+
+Beim optionalen **MCP-Sampling** bittet ein Server den Client um eine Modellantwort. Im Wetterbeispiel oben ist das anders: Dort verwendet der Host das Wetterergebnis für seine eigene Modellantwort. Für beide Varianten gilt: Ein `stdio`-Server kann lokal laufen, während die Modellverarbeitung woanders stattfindet. Für den Datenschutz zählt der tatsächlich konfigurierte Datenweg, nicht der Ort des MCP-Prozesses.
+
+- [Revision 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/client/sampling): Der Client meldet Sampling bei der Initialisierung an; Werkzeugnutzung im Sampling benötigt die separate Fähigkeit `sampling.tools`. Der Server stellt die Anfrage `sampling/createMessage`, die Modellauswahl bleibt auf Clientseite.
+- [Revision 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/client/sampling): Die Fähigkeit wird pro Anfrage in den Client-Metadaten angegeben. Benötigt der Server Sampling, liefert er dazu ein `InputRequiredResult`; der Client kann das Ergebnis bei der Wiederholung der ursprünglichen Anfrage mitsenden. Sampling ist in dieser Revision **deprecated**, nicht entfernt. Die Spezifikation rät neuen Implementierungen davon ab.
+
+**Entwurfsregel:** Wenn der Host nur Wetterdaten braucht, reicht ein lesendes Tool ohne Sampling. Braucht eine ältere Integration Sampling, dokumentiere separat, welche Daten zum Modell gelangen dürfen und wer das entscheidet. Wird stattdessen eine Modell-API direkt eingebunden, muss dieselbe Datenfreigabe am neuen Aufrufort geregelt werden. Ein möglicher Abnahmetest: Ein lokaler Fake-Server liefert einen synthetischen Wetterwert. Einmal erlaubt der Host nur lokale Verarbeitung, einmal auch einen ausdrücklich freigegebenen Modellweg. Der Test zählt die Modellaufrufe und prüft das übergebene Feldset, nicht bloß den MCP-Transport.
+
+Quellenprüfung am 14.12.2026 für [#95](https://github.com/MaikHo/AI-KnowledgeBase/issues/95); kein SDK- oder Laufzeittest.
 
 ## HTTP-Praxisprobe: Automatische Verbindung kann die Revision wechseln
 
