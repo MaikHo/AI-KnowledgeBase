@@ -1,7 +1,7 @@
 ---
 title: "Ollama-Streaming: Teilantwort, Fehler und Abschluss sicher trennen"
 kind: guide
-updated: 2026-12-11
+updated: 2026-12-15
 tags: [ollama, streaming, ndjson, sse, dotnet, python]
 description: "Native Ollama-Streams von OpenAI-kompatiblen SSE-Streams unterscheiden und Abbruchfälle in beiden Clients prüfen."
 ---
@@ -33,11 +33,11 @@ Ein sichtbarer Textanfang ist kein Nachweis, dass der Auftrag beendet ist. Eine 
 
 ## Quellengestützter Prüfplan
 
-**C#:** Antwort per `HttpCompletionOption.ResponseHeadersRead` öffnen und nativen Body zeilenweise lesen. Das CancellationToken für das tatsächliche Lesen und eine separate Gesamtlaufzeit verwenden; unter diesem Abschlussmodus endet die Wirkung von `HttpClient.Timeout` mit dem Empfang der Header. [Microsoft: HttpCompletionOption](https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httpcompletionoption)
+**C#:** Antwort per `HttpCompletionOption.ResponseHeadersRead` öffnen und nativen Body zeilenweise lesen. Das CancellationToken für das tatsächliche Lesen und eine separate Gesamtlaufzeit verwenden; bei diesem Abschlussmodus gilt `HttpClient.Timeout` nur bis zur Rückkehr nach den Headern. Auch `HttpClient.MaxResponseContentBufferSize` begrenzt den anschließend gestreamten Body nicht automatisch. Begrenze deshalb die insgesamt gelesenen Bytes und die Größe eines einzelnen NDJSON-Datensatzes beim Lesen, bevor du den ganzen Datensatz als String anlegst oder deserialisierst. Bei Überschreitung den Stream schließen und den Teiltext als unvollständig markieren. [Microsoft: HttpCompletionOption (.NET 10)](https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httpcompletionoption?view=net-10.0)
 
 **Python:** Den HTTP-Client als Stream öffnen, `iter_lines()` auf der Antwort verwenden und den Response bei Fehler/Abbruch zuverlässig schließen. Ein Read-Timeout begrenzt Warten auf Daten und ist nicht die Gesamtdauer eines Agentenlaufs. [HTTPX Streaming](https://www.python-httpx.org/quickstart/#streaming-responses) · [HTTPX Timeouts](https://www.python-httpx.org/advanced/timeouts/)
 
-Für beide Clients dieselben synthetischen NDJSON-Fixtures einsetzen: normaler Abschluss, fehlendes Ende, Fehlerobjekt nach Teiltext und Abbruch. Zusätzlich ein UTF-8-Zeichen und eine JSON-Zeile über zwei Netzwerkblöcke splitten, damit der Test verhindert, dass TCP-/HTTP-Blöcke als vollständige Nachrichten geparst werden. First Text, Transportende und fachlichen Abschluss separat beobachten. **Stand 11.12.2026:** Primärdokumentation abgeglichen; kein eigener Modell-, Netzwerk- oder Laufzeittest für diesen Artikel.
+Für beide Clients dieselben synthetischen NDJSON-Fixtures einsetzen: normaler Abschluss, fehlendes Ende, Fehlerobjekt nach Teiltext und Abbruch. Zusätzlich ein UTF-8-Zeichen und eine JSON-Zeile über zwei Netzwerkblöcke splitten, damit der Test verhindert, dass TCP-/HTTP-Blöcke als vollständige Nachrichten geparst werden. Zusätzlich eine Antwort mit sofort eintreffenden Headern und verzögertem Body sowie einen synthetischen NDJSON-Datensatz oberhalb des Byte-Limits vorsehen. Der Body muss an der eigenen Frist beziehungsweise am eigenen Limit scheitern, nicht als abgeschlossen gelten. First Text, Transportende und fachlichen Abschluss separat beobachten. **Stand 15.12.2026:** Primärdokumentation abgeglichen; kein eigener Modell-, Netzwerk- oder Laufzeittest für diesen Artikel.
 
 ### Go SDK in v0.40.22: Teiltext vor dem Abbruch bleibt Teiltext
 
