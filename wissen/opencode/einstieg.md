@@ -27,6 +27,10 @@ Das [vollständige Inhaltsverzeichnis des OpenCodeBuchs](https://github.com/Maik
 
 Die [offizielle CLI-Referenz](https://opencode.ai/docs/cli/commands/#session) trennt `session list`, `session export` und `session delete`. Das Löschen einer Sitzung umfasst laut Dokumentation auch ihre Kind-Sitzungen. Deshalb vor einer Löschung die genaue ID und ihre Zuordnung prüfen und aufbewahrenswerte Arbeit zuerst unabhängig von der Sitzung sichern.
 
+**Automatisierte Läufe archivieren statt löschen:** `opencode run --archived` legt eine neue Sitzung von Anfang an archiviert an. Sie bleibt laut [CLI-Dokumentation zu v2.5.1](https://github.com/anomalyco/opencode/blob/v2.5.1/services/site/src/docs/content/cli/commands.mdx#L73-L81) über ihre ID und in `opencode session list` erreichbar, hält aber die Sitzungsansichten und den Posteingang frei. Das ist keine nachträgliche Archivierung bestehender Sitzungen und keine Löschung.
+
+Die CLI dokumentiert [den Import aus einer JSON-Datei oder URL](https://github.com/anomalyco/opencode/blob/v2.5.1/services/site/src/docs/content/cli/commands.mdx#L153-L163), wahlweise mit Zielverzeichnis. Wer einen Export als Sicherung verwenden will, sollte im separaten Testprojekt prüfen, welche Sitzungsdaten und Projektdateien nach dem Import tatsächlich verfügbar sind. Der Importbefehl allein belegt das nicht.
+
 Ein normaler JSON-Export kann Transkript- und Dateidaten enthalten. `--sanitize` ist die dokumentierte Option zum Entfernen sensibler Exportinhalte, kein Nachweis vollständiger Anonymisierung oder eines vollständig wiederherstellbaren Arbeitsstands. Ein Sitzungs-Export ersetzt weder Repository-Änderungen noch eine versionierte Aufgabenakte. Vor der Anwendung die Hilfe der installierten CLI prüfen. **Quellenprüfung 15.12.2026:** [Dokumentationsstand v2.5.1](https://github.com/anomalyco/opencode/blob/v2.5.1/services/site/src/docs/content/cli/commands.mdx#session); kein Lösch-, Import- oder Restore-Test.
 
 ## Code Mode: Was sich aus dem Leitfaden tatsächlich übernehmen lässt
