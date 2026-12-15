@@ -1,7 +1,7 @@
 ---
 title: "Context Engineering: Kontext und Ressourcenverbrauch pro Agentenauftrag begrenzen"
 kind: guide
-updated: 2026-12-12
+updated: 2026-12-15
 tags: [context-engineering, budgets, opencode, local-inference, tools]
 description: "Warum ein Tokenlimit pro Request nicht genügt und wie ein Host Modell-, Werkzeug- und Auftragsbudgets getrennt durchsetzt."
 ---
@@ -135,6 +135,8 @@ Für einen dedizierten Werkzeug-Client automatische Wiederholungen für nicht si
 **Quellenstand: 12.12.2026, Microsoft.Extensions.AI 11.0.1.** `MaximumIterationsPerRequest` begrenzt die Iterationen, in denen der Wrapper weitere Funktionsaufrufe verarbeitet. Das ist keine Obergrenze für die Zahl ausgeführter Funktionen: [Der Wrapper verarbeitet eine Liste von Funktionsaufrufen pro Modellantwort](https://github.com/dotnet/extensions/blob/v11.0.1/src/Libraries/Microsoft.Extensions.AI/ChatCompletion/FunctionInvokingChatClient.cs#L1162-L1192); `AllowConcurrentInvocation` beeinflusst deren Parallelität, nicht die Gesamtzahl. Außerdem zeigt [der nicht streamende Ablauf](https://github.com/dotnet/extensions/blob/v11.0.1/src/Libraries/Microsoft.Extensions.AI/ChatCompletion/FunctionInvokingChatClient.cs#L329-L371), dass nach Erreichen des Limits ein letzter Modellaufruf stattfinden kann. Für diesen werden Funktionsdeklarationen aus den Optionen entfernt, aber [andere Tool-Typen bleiben erhalten](https://github.com/dotnet/extensions/blob/v11.0.1/src/Libraries/Microsoft.Extensions.AI/ChatCompletion/FunctionInvokingChatClient.cs#L1055-L1082).
 
 **Prüfidee, nicht ausgeführt:** Bei Limit 1 liefert ein Fake-Provider im ersten Turn zwei harmlose Funktionsaufrufe. Beide können ohne separates Host-Limit ausgeführt werden, bevor der Wrapper einen abschließenden Modellturn startet. Modellaufrufe, tatsächlich gestartete Funktionen und externe Seiteneffekte getrennt zählen. Das Testorakel für C# und Python ist unabhängig von der Bibliothek: Das Budget muss die tatsächliche Weitergabe an Provider oder Werkzeug verhindern, nicht nur den Chattext ändern. Kein Lauf mit einem echten Modell.
+
+**Parallelität innerhalb und zwischen Anfragen.** `AllowConcurrentInvocation = false` ordnet Funktionsaufrufe innerhalb einer Anfrage nacheinander an. Zwei gleichzeitige Anfragen an dieselbe Wrapperinstanz können dasselbe Werkzeug trotzdem parallel verwenden. Braucht ein gemeinsam genutztes Werkzeug exklusiven Zugriff, etwa auf eine nicht threadsichere Ressource, muss der Host oder der Werkzeugadapter das separat sicherstellen. [Versionsquelle v11.0.1](https://github.com/dotnet/extensions/blob/v11.0.1/src/Libraries/Microsoft.Extensions.AI/ChatCompletion/FunctionInvokingChatClient.cs#L56-L64). Eine Gegenprobe mit zwei gleichzeitigen Anfragen und einem gemeinsamen Fake-Tool wäre ein separater Laufzeittest; hier wurde der Quelltext geprüft.
 
 ### OpenCode: Begrenzte Werkzeugausgabe ist kein begrenzter Lauf
 
