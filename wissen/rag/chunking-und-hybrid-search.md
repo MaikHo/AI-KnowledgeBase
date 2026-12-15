@@ -1,7 +1,7 @@
 ---
 title: "RAG: Chunking und Hybrid Search mit überprüfbaren Fundstellen"
 kind: guide
-updated: 2026-12-14
+updated: 2026-12-15
 tags: [rag, chunking, hybrid-search, postgresql, pgvector, evaluation]
 description: "Textabschnitte so indexieren und Stichwort- und Vektorsuche so zusammenführen, dass Fundstellen überprüfbar bleiben."
 ---
@@ -46,6 +46,8 @@ Für beide Clients dasselbe Testmanifest nutzen: Frage, berechtigte Dokument-IDs
 **Quellenprüfung 11.12.2026:** Die [SQLite-FTS5-Dokumentation](https://www.sqlite.org/fts5.html#the_integrity_check_command) unterscheidet bei `content='…'` den internen Indexcheck vom Vergleich mit der externen Inhaltstabelle. Der Vergleich mit der Inhaltstabelle wird ausdrücklich mit `INSERT INTO ft(ft, rank) VALUES('integrity-check', 1);` angefordert. Das reservierte Feld `rank` bedeutet hier nicht Suchrelevanz. Ein erfolgreicher interner Check allein belegt daher nicht, dass die Suchdaten nach einer Migration mit ihrer Tabelle übereinstimmen. Ein Ergebnisvergleich verwendet zusätzlich eine konkrete Suche mit erwarteter Revision und Berechtigung. Keine Änderung an einer Datenbank und kein Laufzeittest.
 
 **Migrationsgrenze:** Laut [SQLite-Dokumentation zu External-Content-Tabellen](https://www.sqlite.org/fts5.html#external_content_table_pitfalls) füllen neu angelegte Trigger den Index nicht rückwirkend mit bestehenden Zeilen. Eine Abfrage ohne `MATCH` kann dennoch Zeilen aus der externen Tabelle liefern und lässt so einen leeren Index unauffällig aussehen. Für einen bestehenden Bestand die initiale Indexbefüllung (etwa den dokumentierten `rebuild`) als eigenen Migrationsschritt planen und anschließend einen bekannten Altbestand mit `MATCH` sowie den Quellenabgleich prüfen. Das ist ein Abnahmevorschlag aus der Dokumentation, keine ausgeführte Migration.
+
+**Synthetische Gegenprobe am 15.12.2026 (Python `sqlite3`, SQLite 3.55.0):** Eine Inhaltstabelle enthielt bereits die Testzeile `orchid`, als der FTS5-Index angelegt wurde. Normales `SELECT` sah die Zeile, `MATCH` fand sie nicht und `integrity-check` mit `rank=1` meldete `SQLITE_CORRUPT_VTAB`. Nach `rebuild` fand `MATCH` dieselbe Zeilen-ID und der Quellenabgleich bestand. Geprüft wurde nur eine In-Memory-Datenbank ohne Trigger und ohne Bestandsdaten.
 
 **Änderung eines bestehenden Texts:** Der [FTS5-Trigger im SQLite-Handbuch](https://www.sqlite.org/fts5.html#external_content_tables) entfernt beim UPDATE die Token der alten Zeile mit dem `delete`-Kommando und fügt dann die neue Fassung ein. Dabei verwendet der erste Schritt `old`, der zweite `new`. Der `delete`-Befehl erwartet die ursprünglich indexierten Inhalte, nicht den Ersatztext. Bei einer Suchabnahme deshalb dieselbe Zeile vor und nach einem Update prüfen: altes eindeutiges Wort nicht mehr auffindbar, neues Wort mit derselben Zeilen-ID auffindbar. Ein Test nur auf neue Treffer kann stehengebliebene alte Treffer übersehen. Quellenprüfung, kein Datenbanklauf.
 
