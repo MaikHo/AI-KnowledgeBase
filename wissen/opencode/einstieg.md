@@ -1,7 +1,7 @@
 ---
 title: "OpenCode: Einrichtung, Projektregeln und überprüfbare Agentenläufe"
 kind: guide
-updated: 2026-12-14
+updated: 2026-12-15
 tags: [opencode, coding-agents, context-engineering, mcp, code-mode]
 ---
 
@@ -22,6 +22,12 @@ Diese Rubrik bündelt das Wissen aus dem OpenCodeBuch und den OpenCode-Notizen d
 | Langläufe und Kosten nachvollziehen | Pro Lauf Modellaufrufe, Fehler, manuelle Eingriffe, tatsächliche Tokenwerte und Ergebnis prüfen. Erreichter Endzustand, Kontextverbrauch und Geschwindigkeit einer parallelen Anfrage sind getrennte Größen. | [Kap. 24: Abnahmelabor](https://github.com/MaikHo/OpenCodeBuch/blob/107c062873a797f6aa952b38936c2689cba27e66/Buch/24-labor-und-technische-abnahme.md) · [Kontext- und Run-Budgets](../agentic/kontext-und-run-budgets.md) · [Reproduzierbarer CLI-Vergleich](../../beispiele/coding-cli-vergleich/README.md) |
 
 Das [vollständige Inhaltsverzeichnis des OpenCodeBuchs](https://github.com/MaikHo/OpenCodeBuch/blob/107c062873a797f6aa952b38936c2689cba27e66/Buch/INHALT.md) erschließt alle Kapitel. Die Fassung oben ist auf einen überprüften Buchstand verlinkt; dessen Praxisbasis ist OpenCode **2.4.4**. Die folgenden Code-Mode-Befunde betreffen den separat geprüften Upstream-Stand **2.5.1** und sind keine Empfehlung, die laufende Praxisphase umzustellen.
+
+## Sitzungen: Inventar, Export und Löschumfang
+
+Die [offizielle CLI-Referenz](https://opencode.ai/docs/cli/commands/#session) trennt `session list`, `session export` und `session delete`. Das Löschen einer Sitzung umfasst laut Dokumentation auch ihre Kind-Sitzungen. Deshalb vor einer Löschung die genaue ID und ihre Zuordnung prüfen und aufbewahrenswerte Arbeit zuerst unabhängig von der Sitzung sichern.
+
+Ein normaler JSON-Export kann Transkript- und Dateidaten enthalten. `--sanitize` ist die dokumentierte Option zum Entfernen sensibler Exportinhalte, kein Nachweis vollständiger Anonymisierung oder eines vollständig wiederherstellbaren Arbeitsstands. Ein Sitzungs-Export ersetzt weder Repository-Änderungen noch eine versionierte Aufgabenakte. Vor der Anwendung die Hilfe der installierten CLI prüfen. **Quellenprüfung 15.12.2026:** [Dokumentationsstand v2.5.1](https://github.com/anomalyco/opencode/blob/v2.5.1/services/site/src/docs/content/cli/commands.mdx#session); kein Lösch-, Import- oder Restore-Test.
 
 ## Code Mode: Was sich aus dem Leitfaden tatsächlich übernehmen lässt
 
