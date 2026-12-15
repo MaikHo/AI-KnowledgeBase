@@ -72,7 +72,7 @@ Das ergänzt die [Publikationsgrenze bei verspäteten UI-Ergebnissen](dispatcher
 
 ## Python: Ein Queue-Shutdown bestätigt keine erledigte Arbeit
 
-Bei einer `asyncio.Queue` in Python 3.14 schließt `shutdown()` den Eingang; bereits gepufferte Aufträge können normal abgeholt werden. `shutdown(immediate=True)` leert den Puffer dagegen sofort und zieht die verworfenen Einträge vom internen Zähler ab. Bereits abgeholte, noch nicht quittierte Einträge bleiben im Zähler. `join()` kann also zurückkehren, obwohl gepufferte Aufträge nie ausgeführt wurden. Es bestätigt weder fachlichen Erfolg noch beendet der Shutdown eine Worker-Task. [Python-3.14-Referenz](https://docs.python.org/3.14/library/asyncio-queue.html#asyncio.Queue.shutdown) · [CPython 3.14.0, Implementierung](https://github.com/python/cpython/blob/v3.14.0/Lib/asyncio/queues.py#L1174-L1202).
+Bei einer `asyncio.Queue` in Python 3.14 schließt `shutdown()` den Eingang; bereits gepufferte Aufträge können normal abgeholt werden. `shutdown(immediate=True)` leert den Puffer dagegen sofort und zieht die verworfenen Einträge vom internen Zähler ab. Bereits abgeholte, noch nicht quittierte Einträge bleiben im Zähler. `join()` kann also zurückkehren, obwohl gepufferte Aufträge nie ausgeführt wurden. Es bestätigt weder fachlichen Erfolg noch beendet der Shutdown eine Worker-Task. [Python-3.14-Referenz](https://docs.python.org/3.14/library/asyncio-queue.html#asyncio.Queue.shutdown) · [CPython 3.14.0, Implementierung](https://github.com/python/cpython/blob/v3.14.0/Lib/asyncio/queues.py#L253-L281).
 
 **Praxisprobe (CPython 3.14.0 unter Linux, 14.12.2026):** Drei synthetische Fälle bestanden. Der Ablauf nutzte eine lokale Queue, ein separates Ergebnisprotokoll und keine Datenbank.
 
