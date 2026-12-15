@@ -1,7 +1,7 @@
 ---
 title: "Vibe Coding oder Agentic Software Engineering? Der Unterschied liegt im Entwicklungsprozess"
 kind: guide
-updated: 2026-12-11
+updated: 2026-12-15
 tags: [agentic-ai, coding-agents, vibe-coding, software-engineering, tests]
 ---
 
@@ -18,6 +18,10 @@ Ein Agent baut einen CSV-Import. Du ziehst deine Beispieldatei hinein, die Vorsc
 Beim Import legst du **vorher** fest: Feldinhalte mit Kommas, Anführungszeichen und Zeilenumbrüchen erhalten; keine Kundendaten in der Fixture. **Währenddessen** kann der Agent selbst Lösungen vergleichen und testen. **Danach** prüfst du den Diff und den Testnachweis des konkreten Commits. Für einen kleinen Auftrag reicht ein Agent; ein Orchestrator ist nicht Pflicht.
 
 **Das Fundament entsteht vor dem ersten Commit.** Die KI braucht den fachlichen Zweck, repräsentative Beispiele, klare Grenzen und einen Maßstab, an dem das Ergebnis scheitern kann. Fehlt Fachwissen, soll sie den konkreten offenen Punkt sichtbar machen, nicht still eine Geschäftsregel erfinden. Das muss nicht alles im Prompt stehen: Eine gepflegte Spezifikation, belegte Projektdokumentation oder eine Auskunft vom Fachteam ist oft die bessere Quelle. Ein plausibles Ergebnis und ein grüner Build ersetzen weder diese Grundlage noch die Abnahme.
+
+**Review vor Commit, Freigabe vor Merge und Freigabe vor Release sind verschiedene Regeln.** Im [KI-Reglement von Langmeier Software](https://github.com/lsswiss/ai-assisted-software-development-policy/blob/70b06c9841d94e32b934fc9a3da09761f5989a17/policy/german.md#21-allgemeines-%C3%BCberpr%C3%BCfungsgebot-human-review-mandate) verlangt § 2.1 die menschliche Prüfung auch vor dem Einchecken, einschließlich KI-generierter Tests, Konfigurationen und Dokumentation. Ein Review erst am Pull Request erfüllt diese konkrete Vorgabe nicht. Das ist eine Entscheidung dieses Unternehmensreglements, keine allgemeine Branchenpflicht. Das [zugehörige Leitbild](https://github.com/lsswiss/responsible-coding-2026/blob/2b8a756b1112b6e02c4b8e13099a7cea7627f4cb/german.md) liefert dazu das Prinzip: Der verantwortliche Mensch muss die Änderung verstehen und begründen können. Beide Quellen stammen vom selben Anbieter.
+
+Für ein eigenes Projekt zuerst festlegen, **was der Agent im Arbeitsbranch darf**, **wer die Integration freigibt** und **wer die Veröffentlichung abnimmt**. Beispiel: Ein Agent testet mit einer synthetischen Datei; eine Entwicklerin prüft Diff und Testnachweis; die verantwortliche Person prüft die Importvorschau und den Fehlerfall vor Freigabe. Ein automatisches Review unterstützt diesen Ablauf, ersetzt aber weder den fachlichen Nachweis noch die zuständige Freigabe. [Handbuch: Review und Refactoring](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/09_Professionelle_Softwareentwicklung/06_Review_und_Refactoring.md). Quellen geprüft am 15.12.2026.
 
 ## Das eine Komma, das die grüne Demo nicht geprüft hat
 
