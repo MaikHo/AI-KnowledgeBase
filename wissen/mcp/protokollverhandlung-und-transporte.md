@@ -1,7 +1,7 @@
 ---
 title: "MCP-Protokollverhandlung über STDIO und HTTP"
 kind: guide
-updated: 2026-12-14
+updated: 2026-12-17
 tags: [mcp, transport, dotnet, testing]
 description: "Zwei reproduzierte Matrizen prüfen MCP-Revisionspins über STDIO sowie HTTP-Session-Modi."
 ---
@@ -50,32 +50,74 @@ Python wählt im Servertutorial den Transport mit `mcp.run(transport="stdio")`; 
 
 Das vereinfachte Beispiel zeigt einen Wetterabruf. Der Host prüft, ob der Aufruf und der Datenweg zulässig sind. Der MCP-Client führt den zugelassenen Werkzeugaufruf aus. Der Server liest die Wetter-API über HTTPS; die Ergebnisse gehen über den MCP-Client an den Host zurück. Nur wenn die Anwendung das Ergebnis für eine Modellantwort verwenden soll und die Weitergabe erlaubt ist, sendet der Host es ans Modell. Die Ablehnung am Host verhindert in diesem Pfad den Toolaufruf.
 
+### MCP-Aufruf
+
 ```mermaid
+---
+config:
+  sequence:
+    mirrorActors: false
+    diagramMarginX: 8
+    actorMargin: 12
+    width: 58
+---
 sequenceDiagram
-    actor Person
     participant H as Host
-    participant C as MCP-Client
-    participant S as MCP-Server
-    participant A as Wetter-API
-    participant M as Modellanbieter
-    Person->>H: Wetterwarnungen anfragen
-    H->>H: Aufruf und Freigabe prüfen
-    alt Aufruf zulässig
-        H->>C: Lesendes Werkzeug aufrufen
-        C->>S: MCP-Aufruf über STDIO
-        S->>A: Wetterdaten über HTTPS lesen
-        A-->>S: Wetterdaten
-        S-->>C: Werkzeugergebnis
-        C-->>H: Werkzeugergebnis
-        opt Modellantwort vorgesehen und Weitergabe erlaubt
-            H->>M: Erlaubte Daten zur Antwort senden
-            M-->>H: Modellantwort
-        end
-        H-->>Person: Ergebnis anzeigen
-    else Aufruf nicht zulässig
-        H-->>Person: Kein Werkzeugaufruf
+    participant C as Client
+    participant S as Server
+    alt Erlaubt
+        H->>C: Auftrag
+        C->>S: Toolaufruf
+    else Abgelehnt
+        H->>H: Stopp
     end
 ```
+
+Der MCP-Client gehört zum Host. Er ruft das Werkzeug beim MCP-Server über STDIO auf. Ohne Freigabe endet der Ablauf hier.
+
+### Fach-API und Rückweg
+
+```mermaid
+---
+config:
+  sequence:
+    mirrorActors: false
+    diagramMarginX: 8
+    actorMargin: 12
+    width: 58
+---
+sequenceDiagram
+    participant S as Server
+    participant A as Fach-API
+    S->>A: HTTPS
+    A-->>S: Wetterdaten
+```
+
+Der Server gibt die Wetterdaten als Werkzeugergebnis an den MCP-Client zurück, der sie an den Host übergibt.
+
+### Anzeige und optionales Modell
+
+```mermaid
+---
+config:
+  sequence:
+    mirrorActors: false
+    diagramMarginX: 8
+    actorMargin: 12
+    width: 58
+---
+sequenceDiagram
+    participant H as Host
+    participant M as Modell
+    participant P as Person
+    opt Freigabe
+        H->>M: Wetterdaten
+        M-->>H: Antwort
+    end
+    H-->>P: Ergebnis
+```
+
+Der Host ruft das Modell nur auf, wenn eine Modellantwort gewünscht und die Weitergabe erlaubt ist. Andernfalls kann er das Werkzeugergebnis ohne Modell anzeigen.
 
 Der [TypeScript-v2-Client](https://ts.sdk.modelcontextprotocol.io/v2/get-started/first-client.html#call-a-tool) demonstriert einen direkten Toolaufruf ohne Modell. Der eingezeichnete Modellpfad ist eine zusätzliche Hostfunktion, wie im oben verlinkten Clienttutorial. Der Ablauf lässt Protokollaufbau und optionale Modellauswahl vor dem Toolaufruf weg. Die [Tool-Spezifikation](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#user-interaction-model) empfiehlt menschliche Eingriffsmöglichkeiten, legt aber kein bestimmtes UI-Muster fest. Unser Beispiel platziert die Freigabe deshalb als Host-Entscheidung, nicht als MCP-Nachricht.
 
