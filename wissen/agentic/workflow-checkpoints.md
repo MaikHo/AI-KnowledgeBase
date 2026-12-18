@@ -218,6 +218,22 @@ Das ergänzt [Handbuch 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Tec
 
 **Abnahmevorschlag, noch nicht ausgeführt:** Eine Test-Fixture liefert aus zwei erreichbaren Quellen drei geeignete Schlüssel. Zwei sind bereits bekannt, einer wird neu gespeichert. Eine dritte Quelle ist nicht erreichbar. Erwartet: zwei geprüfte Quellen, drei erkannte Schlüssel, zwei vorhandene, eine bestätigte Übernahme und ein Quellfehler. Ein separater Fehlerfall verliert die Antwort nach dem Speichern; bis zum bestätigten Readback bleibt der Ausgang ungeklärt, kein zweiter Schreibversuch auf Verdacht. Die tabellarische Ansicht ist nur eine Projektion. Ein Log oder ein Summenzähler darf weder eine fehlende Autorisierung ersetzen noch allein einen Wiederanlauf auslösen.
 
+## Asynchrone Tools: „Läuft“ ist kein fertiges Ergebnis
+
+**Anbieterprotokoll, Quellenprüfung am 18.12.2026:** In der [Claude Messages API](https://platform.claude.com/docs/de/agents-and-tools/tool-use/async-tools#wie-asynchrone-tools-funktionieren) meldet die Anwendung mit `tool_result` und `status: "running"`, dass ein Ergebnis noch aussteht. Unabhängige Schritte können weitergehen; das endgültige Ergebnis wird später dem ursprünglichen Tool-Aufruf zugeordnet. Die Messages API startet oder überwacht den Job nicht, setzt keine eigene Frist dafür und hält während des Wartens keine Verbindung offen. Das beschreibt die Messages API, nicht Ollama oder andere Provider.
+
+**Eigener Entwurf für einen lokalen Host:** Den Job mit einem stabilen, fachlichen Schlüssel in einer persistenten Auftragsakte speichern; den Provider-Aufruf separat zuordnen. `läuft`, `Wartezeit abgelaufen` und `abgeschlossen` unterscheiden. Die Frist für das Warten beendet nicht automatisch die Arbeit des Workers. Ein spätes Ergebnis darf nur dem passenden Job und der aktuellen Generation zugeordnet werden. Dieselbe bestätigte Meldung darf den Folgeschritt nicht zweimal freigeben. Wenn der Zielzustand nach einer unterbrochenen Verbindung unbekannt ist, zuerst nachlesen, nicht auf Verdacht erneut ausführen.
+
+**Synthetische Testskizze, nicht ausgeführt:** Eine lokale Auftragsakte, einen Fake-Worker und eine künstliche Uhr verwenden. Derselbe Prüfsatz lässt sich in Python und C# umsetzen; er benötigt weder einen Provider noch eine Cloud.
+
+| Fall | Eingabe | Erwarteter Nachweis |
+| --- | --- | --- |
+| Verbindung bricht ab | Fake-Worker übernimmt den Job, dann geht die Antwort verloren. Host neu starten. | Den bestehenden Job über denselben Schlüssel wiederfinden. Kein zweiter Start. Ein unabhängiger Schritt darf weiterlaufen, der abhängige wartet. |
+| Ergebnis kommt doppelt | Denselben Abschluss zweimal für denselben Job und dieselbe Generation liefern. | Genau ein gespeicherter Abschluss und genau eine fachliche Freigabe. Ein doppeltes Event ist keine zweite Zielwirkung. |
+| Ergebnis kommt zu spät | Erst die lokale Wartefrist verstreichen lassen, dann den Abschluss liefern. Varianten: Generation unverändert oder bereits ersetzt. | Bei unveränderter Generation Ergebnis nach Prüfung einmal übernehmen; bei ersetzter Generation den neueren Zustand nicht überschreiben. Die Frist allein ist kein Erfolg oder bestätigter Abbruch. |
+
+Das ist eine Abnahmeskizze für das Verhalten eines eigenen Hosts, keine getestete Integration der Messages API. Bei außenwirksamen Tools zusätzlich prüfen, ob der fachliche Schlüssel auch im Ziel eindeutig ist oder die Wirkung dort verlässlich abgeglichen werden kann.
+
 ## Quellenprüfung: UI-Verlauf und pausierte Ausführung sind zwei Speicher
 
 **Stand 10.12.2026; dokumentierter Python-Integrationspfad, kein eigener Laufzeittest.** Microsoft unterscheidet beim AG-UI-Adapter zwei Zustände: Der Thread-Snapshot hält den von der Oberfläche benötigten Gesprächs- und Anzeigezustand. Der Workflow-Checkpoint hält den Ausführungszustand der Executor und die wartenden Anforderungen. Ein aus der Historie wieder angezeigter Dialog reicht daher nicht aus, um auf eine frühere Freigabeanforderung zu antworten. [Microsoft Learn: AG-UI und Workflows](https://learn.microsoft.com/en-us/agent-framework/integrations/by-component/ui/ag-ui/workflows#persist-and-resume-workflow-checkpoints).
