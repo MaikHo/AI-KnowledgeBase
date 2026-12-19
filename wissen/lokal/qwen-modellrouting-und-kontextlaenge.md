@@ -1,7 +1,7 @@
 ---
 title: "Lokales Modellrouting: Warum ein langer Prompt kein großes Modell verlangt"
 kind: guide
-updated: 2026-12-13
+updated: 2026-12-19
 tags: [lokale-llms, qwen, modellrouting, benchmark, kv-cache]
 description: "Was ein Qwen-Homelab-Vergleich tatsächlich zeigt und wie man Modellwahl, Kontextkosten und Ergebnisqualität getrennt prüft."
 ---
@@ -17,6 +17,14 @@ Die Länge des Prompts hilft bei der **Ressourcenplanung**. Welches Modell die A
 **Fremdmessung; Quelle geprüft am 10.12.2026.** [Der öffentliche Homelab-Bericht](https://de.linkedin.com/posts/volker-grabbe_homelab-llm-localai-activity-7536709130380824576-VUjg) beschreibt ein Worträtsel mit demselben Prompttext und nach Angaben des Autors 40.532 Tokens. Qwen3.5-9B auf der RTX 4070 löste es korrekt, Qwen3.8-27B auf einer Radeon nicht. Gemeldet wurden 3.565 gegenüber 1.033 Tokens/s beim Prefill, also rund 3,45-mal so viel für das **gesamte erste Setup**, nicht für die Modellgröße allein. Bei vier Rechenaufgaben berichtet der Autor 4/4 für den 27B mit Thinking und 1/4 für den 9B. Daraus folgt weder eine Qualitätsrangliste noch eine belastbare Zuordnung „Worträtsel → klein, Rechnen → groß“.
 
 CPU/GPU-Aufteilung, Backend, Quantisierung, Prompt-Template, tatsächlicher Cache-Treffer und Thinking-Profil müssen für einen kausalen Vergleich kontrolliert oder erfasst sein. Derselbe sichtbare Text ist nicht automatisch dieselbe tokenisierte Eingabe inklusive Chat-Template. Der Bericht liefert keinen vollständigen Messaufbau, der die Ursache der Leistungsdifferenz isoliert; auch seine separate Beobachtung zum Host-RAM erlaubt keine Vorhersage für eine andere GPU.
+
+## Qwen4: Dokumentationsbeispiel, veröffentlichte Gewichte und Speicherbedarf
+
+**Öffentliche Quellen und Hub-API am 19.12.2026 geprüft.** In der [Transformers-Dokumentation am geprüften Quellstand](https://github.com/huggingface/transformers/blob/cf82933a315976907510084fbd937499f5341c7a/docs/source/en/model_doc/qwen4.md#L24-L49) kommt `Qwen/Qwen4-27B` in zwei Ladebeispielen vor. Das bestätigt den Namen im Beispiel, aber keine öffentlich herunterladbaren Gewichte. Die [offizielle Qwen4-Sammlung](https://huggingface.co/collections/Qwen/qwen4) und das anonyme Modellinventar des Herausgebers listeten nur Qwen4-35B-A3B und dessen FP8-Fassung. Der direkte anonyme API-Aufruf für die 27B-ID lieferte HTTP 401. Daraus geht nicht hervor, ob die ID privat ist oder nicht existiert. Eine öffentliche 27B-Freigabe ist damit nicht belegt.
+
+Das [Qwen4-35B-A3B-Modellprofil](https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/c93e56b88723044caa5fb44d752795e41f7a0cc8/README.md#model-overview) zählt ungefähr 35 Milliarden Parameter im Sprachmodell, davon je Schritt rund 3 Milliarden aktiviert, und nennt zusätzliche n-Gram-Embeddings sowie Multi-Token Prediction. Die öffentlich gelisteten Safetensors-Dateien summieren sich laut Hub-Metadaten auf **113,6 GB** beim [Standard-Checkpoint](https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8) und **60,2 GB** bei [FP8](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/tree/96ea0a8503cae69ab63ba4710bce595e50d2998e) (dezimale GB, keine Messung des GPU-Speichers). Weder die Zahl aktiver Parameter noch die Dateigröße sagt allein, was ein konkretes Backend mit Auslagerung, KV-Cache und mehreren Anfragen im VRAM hält.
+
+**Für einen Modellwechsel:** Erst die offizielle Modellkarte, herunterladbare Dateien und Lizenz für genau die gewünschte Variante prüfen. Danach den konkreten Modellstand samt Quantisierung, Backend, Kontext und Parallelität im selben Aufgaben- und Lasttest wie das bisherige Modell vergleichen. Qwen4-35B-A3B ist ein anderes Modell als ein Qwen4-27B und kein automatischer Ersatz dafür. Es wurden weder Modellgewichte heruntergeladen noch Laufzeit oder Qualität gemessen.
 
 ## Was die Modellkonfiguration zum KV-Cache sagt
 
