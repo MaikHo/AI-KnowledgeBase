@@ -9,6 +9,22 @@ tags: [vllm, aspire, dotnet, lokalinferenz, rag, dokumentextraktion]
 
 **Stand 09.12.2026 · Quellcode geprüft, nicht ausgeführt.** [Microsofts .NET-Blog zum Beispiel](https://devblogs.microsoft.com/dotnet/vllm-dotnet-aspire/) und der [versionierte Beispielcode](https://github.com/luisquintanilla/vllm-dotnet-aspire/tree/4bb98aea25439c0108d536643929b7969a9addb3) zeigen eine lokale Blazor-RAG-Anwendung. Azure Container Apps sind eine zusätzliche Veröffentlichungsvariante, keine Voraussetzung für die lokale Ausführung. Das Beispiel ist [MIT-lizenziert](https://github.com/luisquintanilla/vllm-dotnet-aspire/blob/4bb98aea25439c0108d536643929b7969a9addb3/LICENSE); Lizenzbedingungen für konkrete Modelle, Images und Abhängigkeiten separat prüfen.
 
+## Empfohlener PDF-Ablauf
+
+Der Ablauf unten ist eine Empfehlung für die eigene Anwendung, nicht der Ablauf des vLLM-Beispiels. Das Beispiel rendert alle PDF-Seiten. Hier analysiert der Host zuerst die Textebene, wählt je Seite einen Pfad und erhält die Herkunft bis zum Index.
+
+```mermaid
+flowchart TD
+    Start["PDF-Seite"] --> Check{"Textebene brauchbar?"}
+    Check -->|Ja| Text["Text direkt lesen"]
+    Check -->|Nein| Image["OCR oder Vision"]
+    Text --> Origin["Seite und Revision zuordnen"]
+    Image --> Origin
+    Origin --> Index["Chunk mit Herkunft indexieren"]
+```
+
+Ohne Diagramm: Textseiten direkt lesen. Bei schwacher oder fehlender Textebene OCR oder Vision einsetzen. Zu jedem indexierten Abschnitt Seite und Dokumentrevision speichern. Fehlschläge als solche ausweisen; unlesbare Inhalte nicht erfinden.
+
 ## Welche Komponente macht was?
 
 | Komponente | Aufgabe im geprüften Stand |

@@ -251,6 +251,8 @@ h1 {
 .prose pre > code { white-space: inherit; }
 .prose .mermaid { border: 1px solid var(--line); border-radius: .5rem; padding: .65rem; overflow: auto; }
 .prose .mermaid svg { display: block; margin-inline: auto; }
+/* Keep sequence labels legible; only the diagram frame may scroll. */
+.prose .mermaid svg[aria-roledescription="sequence"] { min-width: 32rem; }
 .code-block { margin-block: 1rem 1.25rem; }
 .code-block pre { margin-block: .35rem 0; }
 .code-copy { display: block; margin-inline-start: auto; font-size: .84rem; }
