@@ -70,3 +70,18 @@ Die drei HTTP-Anfragen erreichten den Testserver. Die Probe erfasste dafür zwei
 | Sauberer Git-Status, aber veralteter Quellenbeleg | Der reine Git-Vorabcheck hätte übersprungen; der echte Start erkannte den veralteten Claim und ging in die Planung. Das ADR blieb bytegleich. |
 
 **Prüfregel:** Auf leeren fachlichen Diff prüfen, nicht auf vollkommen leeres `git status`. Markdown, Claim-Belege, Manifest und Laufmetadaten getrennt vergleichen. Ein unveränderter Git-Stand beweist nicht, dass die referenzierten Belege noch stimmen. Die Probe belegt weder eine erfolgreiche Wiki-Generierung noch, dass das Modell nach einer Umbenennung veraltete Aussagen entfernt. Dafür bleibt [Issue #9](https://github.com/MaikHo/AI-KnowledgeBase/issues/9) offen.
+
+### Arbeitsbaumprobe: Ein gleichbleibender Commit kann trotzdem Modellarbeit anstoßen
+
+**Eigener Test am 19.12.2026:** Derselbe gepinnte OpenWiki-Stand 0.10.0, Node.js 24.24.0 und vier voneinander getrennte synthetische C#-Git-Repositories. In allen vier Fällen blieb der Git-Head unverändert. Geprüft wurde der tatsächliche Start der Aktualisierung, nicht nur der Git-Vorabcheck. Die Wiki-Seite und das manuelle ADR blieben in allen Fällen bytegleich.
+
+| Änderung ohne Commit | Ergebnis beim Start |
+| --- | --- |
+| Vorhandene C#-Datei geändert, noch nicht für einen Commit vorgemerkt | `active`, Vorabcheck: `worktree has changes`. |
+| Dieselbe Änderung mit `git add` vorgemerkt | `active`, derselbe Grund. |
+| Neue, nicht von Git erfasste C#-Datei unter `src/` | `active`, derselbe Grund. |
+| Bereits versionierte Testnotiz unter `scratch/` geändert und vorgemerkt; der Ordner steht in `.openwikiignore` | `noop`, obwohl Git weiterhin die vorgemerkte Änderung meldet. |
+
+Der [Git-Vorabcheck](https://github.com/langchain-ai/openwiki/blob/c25e4ad06bded72ab273fb2d9934e00472e5fe1d/src/agent/utils.ts#L149-L178) prüft sichtbare Änderungen im Arbeitsbaum und im Git-Index, bevor er den früheren Git-Head vergleicht. `active` bedeutet hier, dass der Start in die Planung ging; in der Probe wurden weder die CLI noch ein Modell gestartet. Die instrumentierten Node-Sockets zeichneten keinen Verbindungsversuch auf. Der ignorierte Testordner ist ein belegter Filterfall, keine Zusage, dass eine Ignore-Datei Vertraulichkeit durchsetzt oder alle Git-Fälle gleich behandelt werden.
+
+**Für die eigene Abnahme:** Wenn Dokumentation nur aus einem freigegebenen Commit entstehen soll, den Lauf in einem separaten, sauberen Checkout dieses Commits starten. Den Checkout und seinen Status prüfen, nicht nur die SHA notieren. Das ist eine Betriebsregel für den eigenen Aufruf, kein Beleg für eine bereits vorhandene Schutzschicht oder erfolgreiche Wiki-Generierung.
