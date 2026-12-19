@@ -1,7 +1,7 @@
 ---
 title: "OpenWiki lokal: Codebelege, Aktualisierung und Schreibfläche"
 kind: guide
-updated: 2026-12-06
+updated: 2026-12-19
 tags: [agentic, dokumentation, openwiki, eval, lokale-llms]
 ---
 
@@ -43,3 +43,18 @@ Synthetisches C#-Repo mit `QuoteRules.CalculateFee(int seats)`, definierter Able
 | Nur Laufmetadaten über die Paketfunktion von Init auf Update fortgeschrieben | Checkpoint-SHA gleich, Metadaten geändert, fachliches Markdown bytegleich. |
 
 **Ableitung:** Änderungsdetektion, Aktualisierung fachlicher Aussagen und Änderung von Betriebsmetadaten sind drei verschiedene Prüfpunkte. Wer „kein unnötiger Diff“ abnimmt, sollte Markdown und Claim-Sidecars gesondert vergleichen und erwartete Metadatenänderungen nicht als neuen Inhalt zählen. Die Probe erklärt die Vorentscheidung; sie ist weder ein CLI- oder Modellnachweis noch ein Nachweis, dass eine aktualisierte Fachseite den alten Symbolbezug entfernt. Genau dieser Ende-zu-Ende-Nachweis bleibt offen.
+
+## Adapterprobe 0.10.0: Welche lokale Adresse erhält die Anfrage?
+
+**Eigener Test am 19.12.2026, kein Modelllauf.** OpenWiki 0.10.0 am [gepinnten Quellcommit](https://github.com/langchain-ai/openwiki/tree/c25e4ad06bded72ab273fb2d9934e00472e5fe1d), Linux und Node.js 24.24.0. Der Test hat den tatsächlichen OpenAI-kompatiblen Modelladapter erzeugt und mit einem selbst gestarteten HTTP-Testserver auf `127.0.0.1` verbunden. Die Prozessumgebung enthielt nur Testwerte; es gab keine echten Zugangsdaten. Der Testserver lieferte eine vorher festgelegte Chat-Completions-Antwort, keine Inferenz.
+
+| Prüfpunkt | Beobachtung |
+| --- | --- |
+| Der Prozess setzt eine andere Basis-URL als die gespeicherte Konfiguration. | Eine POST-Anfrage erreichte `/process/v1/chat/completions`, nicht die gespeicherte Route. Der Adapter las die feste Antwort. |
+| Die Prozessvorgabe fehlt und die Datei wird erneut geladen. | Eine POST-Anfrage erreichte `/saved/v1/chat/completions` am selben lokalen Testserver. |
+| Der lokale Testserver lehnt eine Anfrage mit HTTP 400 ab. | Eine weitere Anfrage ging an denselben Pfad. Der Fehler kam zurück; in diesem Test mit null konfigurierten Wiederholungen wurde keine Ausweichroute beobachtet. |
+| Der Telemetrie-Schalter ist aus. | Der separat aufgerufene Telemetriepfad lieferte die lokale Datei `disabled: true, sent: false`. Die Probe erfasste dabei keinen zusätzlichen Node-Socket-Versuch. |
+
+Die drei HTTP-Anfragen erreichten den Testserver. Die Probe erfasste dafür zwei Node-Socket-Verbindungsversuche, beide zum erwarteten Loopback-Port. Eine Negativkontrolle mit einem Nicht-Loopback-Ziel wurde **vor** dem ursprünglichen Socket-Aufruf durch den Prüfcode abgewiesen. Das ist eine Kontrolle der instrumentierten Node-Sockets dieses Prozesses, keine Betriebssystem-Sperre und keine Garantie für andere Bibliotheken, Subprozesse oder einen vollständigen OpenWiki-Lauf. Die [Umgebungsauflösung](https://github.com/langchain-ai/openwiki/blob/c25e4ad06bded72ab273fb2d9934e00472e5fe1d/src/config/env.ts#L289-L308), [Modelladapter-Erzeugung](https://github.com/langchain-ai/openwiki/blob/c25e4ad06bded72ab273fb2d9934e00472e5fe1d/src/agent/index.ts#L1332-L1397) und der [Telemetriepfad](https://github.com/langchain-ai/openwiki/blob/c25e4ad06bded72ab273fb2d9934e00472e5fe1d/src/telemetry/senders.ts#L135-L161) erklären die beobachteten Grenzen.
+
+**Für die Abnahme:** Nicht nur die gespeicherte Adresse notieren, sondern die tatsächlich erreichte Route am Empfänger prüfen. Modellverkehr und Telemetrie getrennt beobachten; wenn nur Loopback zulässig ist, die Netzgrenze außerhalb des Tools durchsetzen. Der Test belegt weder Modellqualität noch einen vollständigen Init, ein Rename-Update oder einen No-op danach. [Issue #9](https://github.com/MaikHo/AI-KnowledgeBase/issues/9) bleibt für diese Kette offen.
