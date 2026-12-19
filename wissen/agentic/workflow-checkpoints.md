@@ -1,7 +1,7 @@
 ---
 title: "Agent Loop oder Workflow? Checkpoints in .NET"
 kind: guide
-updated: 2026-12-10
+updated: 2026-12-19
 tags: [agentic-ai, orchestration, dotnet, microsoft-agent-framework]
 ---
 
@@ -160,6 +160,16 @@ Ein Fencing Token ist eine fortlaufende Generation. Ein Ziel, das nur die höchs
 Ein Test, der nur den Endwert prüft, lässt in allen drei Fällen denselben Zustand durch. Die Probe wertet deshalb jeden Schreibstatus und den Zwischenwert aus. Zwei identische Ausführungen mit 3/3 Reihenfolgen; ohne den separaten Ziel-Fence scheitert der dritte Fall, obwohl sein Endwert unverändert korrekt aussieht. Ein zweites Objekt bleibt in allen Spuren unverändert. Kein verteiltes Timing, HTTP-Dienst, Stromausfall oder Duplikatverhalten geprüft.
 
 **Konsequenz:** Bei einem Ziel, das diese Semantik unterstützt, „Handover aktiv“ erst nach bestätigter Zielgeneration melden. Bei unklarer Bestätigung zunächst den Zustand des Ziels prüfen. Vor diesem Zeitpunkt kann die alte Generation dort noch wirken; die Aktivierung macht keinen bereits eingetretenen Effekt rückgängig. Ohne überprüfbare, atomare Schranke am Ziel darf der Host seine eigene Versionsprüfung nicht als Garantie für externe Schreibvorgänge ausgeben. Die [stabile Operations-ID aus Handbuch Kap. 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) beantwortet weiterhin eine andere Frage: ob derselbe fachliche Auftrag bei einer Wiederholung erneut wirkt.
+
+### Ein abgelaufener Claim gibt den Auftrag frei, nicht die Zielwirkung
+
+**Anbieterbefund, 09.12.2026:** [Anthropics Koordinationsversuch](https://www.anthropic.com/research/multi-agent-governance#coordination-failures) simuliert acht Assistenten und misst, ob eine Anfrage bis zur vierten Runde genau einmal erledigt wird. In der Variante mit einem stillen Inhaber wirkte ein exklusiver Claim ohne Timeout nicht: Keine Anfrage wurde erledigt. Mit Timeout erreichten Sonnet 5.5 und Opus 5.5 in genau dieser Variante je 320 von 320 einmalige Erledigungen. Haiku 5.5 erledigte 2 von 80 genau einmal und 78 mehrfach. [Anhang B, Tabelle B3](https://assets.claude.com/370ca1b8e459f5a9ad719f95eaca28eddcc0edfd.pdf#page=5) nennt die Rohzahlen und die unterschiedlichen Stichprobengrößen. Das ist keine garantierte Eigenschaft der Modelle. Ein stiller Inhaber im Versuchsaufbau prüft außerdem nicht, ob dessen früherer Request nach dem Wechsel noch am Ziel wirken kann.
+
+**Entwurfsregel für einen Workflow:** Die Lease im Task-Store regelt, welcher Worker übernehmen darf. Die Schranke am Ziel regelt, welche Generation noch schreiben darf. Eine stabile Operations-ID regelt getrennt, ob eine Wiederholung desselben Auftrags eine zweite Wirkung auslösen darf. Keines davon ersetzt die anderen Prüfungen.
+
+- **Stiller Worker:** Lease ablaufen lassen und nachweisen, dass genau ein anderer Worker übernehmen kann. Ein bloßer Statuswechsel ist noch kein Beleg dafür, dass der Auftrag erledigt wurde.
+- **Verspäteter alter Worker:** Den alten Effekt einmal vor und einmal nach Bestätigung der neuen Generation am Ziel prüfen. Nicht nur den Endwert kontrollieren, sondern auch, welche Anfragen angenommen wurden und welcher Zwischenwert sichtbar war. Genau diese Reihenfolge untersucht die [SQLite-Probe oben](#praxisprobe-ein-lease-wechsel-ist-am-ziel-nicht-sofort-wirksam); sie simuliert keine Assistenten und keinen Netzwerkdienst.
+- **Wiederholung nach unklarer Antwort:** Dieselbe Operations-ID beibehalten und am Ziel prüfen, ob der fachliche Effekt schon eingetreten ist. Auch ein gültiger Nachfolger darf eine bereits bestätigte Wirkung nicht blind wiederholen.
 
 ## Typidentität im Checkpoint ist kein Migrationsvertrag
 
