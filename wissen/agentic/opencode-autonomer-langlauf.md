@@ -1,7 +1,7 @@
 ---
 title: "OpenCode-Langlauf: Wie ein Agent mit einem Startauftrag weiterarbeitet"
 kind: guide
-updated: 2026-12-13
+updated: 2026-12-19
 tags: [opencode, context-engineering, budgets, agentic-ai, evaluation]
 description: "Was der SQLite-Versuch zeigt, wie OpenCode lange Sessions organisiert und welche Messwerte für einen Kontextnachweis fehlen."
 ---
@@ -65,6 +65,14 @@ Für einen übertragbaren Versuch würde ich zuerst einen kleinen Auftrag mit ei
 **Versionierter Quellencheck: OpenCode v2.4.6, 10.12.2026.** [OpenCodes Werkzeugdokumentation](https://opencode.ai/docs/tools/#execute) beschreibt, dass `execute` mehrere Werkzeugaufrufe und die Aufbereitung ihrer Zwischenwerte zusammenfassen kann. Nur benötigte Ergebnisse an das Modell zurückzugeben spart potenziell Kontext; welche Menge ein konkreter Langlauf tatsächlich sparte, ist damit nicht gemessen. Die [Context Compaction im Handbuch](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/03_Prompt_und_Context_Engineering/04_Context_Compaction.md) betrifft dagegen den Gesprächsinhalt, nicht den Zustand des Skripts.
 
 Die [Code-Mode-Bibliothek am selben Tag](https://github.com/anomalyco/opencode/blob/v2.4.6/packages/codemode/README.md#suspending-and-resuming-a-run) beschreibt einen dritten Mechanismus: Skriptzustand anhalten und auf demselben Versionsstand fortsetzen. Ein gewöhnlicher laufender Host-Aufruf kann das Anhalten verhindern. Für einen ausdrücklich wiederholbaren Aufruf dokumentiert die Bibliothek die erneute Ausführung mit demselben Schlüssel; bei einem dauerhaften Job wird nach abgeschlossenem Start anhand gespeicherter Job-Daten wieder angeknüpft. Ein gespeicherter Schlüssel beweist nicht, dass die Wirkung am Ziel nur einmal eintrat. In einem späteren Versuch getrennt erfassen: gefilterte Werkzeugergebnisse, Änderungen am Gesprächskontext, tatsächliche Skript-Wiederaufnahme und die am Ziel bestätigte Wirkung. Die Bibliotheksdokumentation belegt nicht, dass diese Mechanismen im SQLite- oder Platformer-Bericht genutzt wurden. Kein eigener Modell- oder Wiederaufnahmetest.
+
+## Wenn der Ziel-Reviewer selbst ans Kontextlimit stößt
+
+In OpenCode **2.6.3** kann nicht nur der Arbeitsschritt, sondern auch die Prüfung von `/goal` zu viel Kontext für ihren eigenen Modellrequest benötigen. Meldet dieser **Reviewer** einen Kontext-Overflow, fordert das [Harness einmal eine Compaction für dieselbe Zielrevision an](https://github.com/anomalyco/opencode/blob/af61279cc079a90a911258eea4d20790a4ad2ac7/packages/core/src/plugin/goal.ts#L222-L242). Kommt beim nächsten Review derselben Revision wieder ein Overflow, pausiert es das Ziel. Der Quellcode der [Upstream-Tests](https://github.com/anomalyco/opencode/blob/af61279cc079a90a911258eea4d20790a4ad2ac7/packages/core/test/plugin/goal.test.ts#L695-L718) zeigt mit simulierten Modellantworten den Gegenfall: Der zweite Review liefert nach der Komprimierung ein Urteil. Ein [separater Test](https://github.com/anomalyco/opencode/blob/af61279cc079a90a911258eea4d20790a4ad2ac7/packages/core/test/plugin/goal.test.ts#L811-L831) erwartet dagegen nach erneutem Overflow den Status `paused`.
+
+Das ist **nicht** der normale Kontextgrenzwert eines Arbeitsschritts. Für eine Messung deshalb Arbeitsrequest, Reviewer-Request und Compaction getrennt kennzeichnen. `paused` nach zweimaligem Overflow heißt weder „Auftrag endgültig fehlgeschlagen“ noch „automatisch wieder angelaufen“. Und `complete` nach dem Modellurteil heißt nicht, dass die vereinbarten Tests tatsächlich grün sind. Beides mit dem konkreten Anfrageergebnis, der Zielrevision und dem versionierten Arbeitsstand abgleichen.
+
+Zwei weitere Grenzen: [Nach einer Compaction](https://github.com/anomalyco/opencode/blob/af61279cc079a90a911258eea4d20790a4ad2ac7/packages/core/src/plugin/goal.ts#L278-L297) kann OpenCode das aktive Ziel erneut in den Verlauf einfügen, wenn der Zielblock im rekonstruierten Kontext fehlt. Im [geprüften Idle-Pfad nach einem Serverneustart](https://github.com/anomalyco/opencode/blob/af61279cc079a90a911258eea4d20790a4ad2ac7/packages/core/src/plugin/goal.ts#L191-L215) wird ein noch als aktiv gespeichertes Ziel dagegen pausiert. Das Ziel im Verlauf ist keine Ausführungsgarantie. Quellenprüfung des gepinnten Tags; die Upstream-Tests wurden hier gelesen, nicht ausgeführt. Keine Aussage über die tatsächlichen SQLite- oder Platformer-Läufe.
 
 ## Nutzen für OpenCode-Projekte
 
