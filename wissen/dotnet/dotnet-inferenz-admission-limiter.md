@@ -1,7 +1,7 @@
 ---
 title: ".NET-Inferenz: Nebenläufigkeit begrenzen, ohne Aufträge zu verlieren"
 kind: guide
-updated: 2026-12-14
+updated: 2026-12-19
 tags: [dotnet, scheduling, rate-limiting, local-llm, resource-budgets]
 ---
 
@@ -32,6 +32,12 @@ Der [reproduzierbare .NET-Test](../../beispiele/dotnet-inferenz-admission/Progra
 | Gewicht und Abbruch | 2 aktive, 2 wartende Permits; genau ein Wartender benötigt beide Queue-Permits. | Weiterer Aufruf wird zuerst abgewiesen. Abbruch gibt Kapazität zum Warten zurück; ein Ersatz läuft erst nach Freigabe des aktiven Lease an. |
 
 **Ausgeführt:** Linux x64, SDK 10.0.404, NuGet-Paket `System.Threading.RateLimiting` 10.0.0 und nachgeschlagener Quellcode desselben Tags. 3/3 deterministische Fälle, ohne Sleeps und ohne Modell-/GPU-Aufrufe; ein großzügiges Zeitlimit verhindert den hängenden Prüfprozess. Die Bibliothek im [dotnet/runtime-Quellbaum](https://github.com/dotnet/runtime/blob/v10.0.0/LICENSE.TXT) ist MIT-lizenziert. Die Aussage gilt für die getestete Implementierung und nicht für verschiedene Provider-Queues.
+
+### FIFO kann ein freies Permit absichtlich ungenutzt lassen
+
+**Quellenprüfung am 19.12.2026, .NET 10.0.0:** Stell dir zwei Permits vor. Eines ist belegt; ein Hintergrundauftrag wartet auf beide. Kommt nun ein Chat mit Bedarf eins hinzu, lässt ihn `OldestFirst` nicht am bereits Wartenden vorbei. Das freie Permit bleibt vorerst ungenutzt. `AcquireAsync(1)` wartet in diesem Beispiel; `AttemptAcquire(1)` wird abgewiesen. Die [Microsoft-Tests für beide Aufrufe](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Threading.RateLimiting/tests/ConcurrencyLimiterTests.cs#L488-L561) decken das ab. Beim [Freigeben](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Threading.RateLimiting/src/System/Threading/RateLimiting/ConcurrencyLimiter.cs#L246-L309) prüft der Limiter den nächsten Wartenden und sucht nicht nach einem kleineren Bedarf weiter hinten. Die Upstream-Tests wurden gelesen, hier aber nicht ausgeführt.
+
+`NewestFirst` kann dem kleineren Neuankömmling das freie Permit geben. Das erhöht in diesem Fall die Auslastung, bevorzugt aber nicht gezielt den Chat: Auch ein neuer Hintergrundjob könnte vorbeiziehen. Wenn einzelne PDF-Seiten und Chats denselben Endpunkt teilen, entscheide deshalb im Host, **welcher Auftrag als Nächstes zugelassen wird**, statt Chat-Vorrang aus dem Limiter-Modus abzuleiten. Bei gewichteten Aufträgen neben der Wartezeit auch freie Permits bei nichtleerer Queue beobachten. Die Quellenprüfung sagt nichts über gemessene GPU-Auslastung oder Wartezeiten aus.
 
 ### Verfügbarkeitsprobe mit null Permits
 
