@@ -1,7 +1,7 @@
 ---
 title: "ML.NET: Ein Gruppensplit schützt nicht vor Datenleckage in der Vorverarbeitung"
 kind: guide
-updated: 2026-12-11
+updated: 2026-12-20
 tags: [dotnet, mlnet, cross-validation, data-leakage, testing]
 description: "Ein ML.NET-Labor zeigt, wie ein vorab gefitteter Normalisierer einen zurückgehaltenen Testwert einfließen lässt."
 ---
@@ -47,6 +47,16 @@ Der Gruppenschlüssel steuert in der Übung nur die Aufteilung; er geht nicht al
 **Split-Schlüssel und Modellmerkmale trennen.** Der [ML.NET-Quellcode](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Data/DataLoadSave/DataOperationsCatalog.cs#L523-L585) behandelt einen Textschlüssel wie im Labor als Hash-Eingabe. Für einen numerischen `Single`- oder `Double`-Schlüssel passt er vor der Aufteilung hingegen einen Min-Max-Transform für die **Split-Spalte** an. Das ist nicht der Normalisierer für die Merkmale und kein Nachweis für eine Leckage in der Modellpipeline. Ein numerischer Schlüssel oder ein Seed ersetzt aber weder den Nachweis der Gruppenbelegung noch einen zeitlichen Stichtag. In Python erfüllen [`GroupKFold`](https://scikit-learn.org/1.9/modules/generated/sklearn.model_selection.GroupKFold.html) und [`Pipeline`](https://scikit-learn.org/1.9/common_pitfalls.html#data-leakage) die beiden Rollen getrennt; mit derselben Gruppenliste sind noch keine identischen Folds in beiden Bibliotheken garantiert.
 
 **Nicht geprüft:** Verschachtelte Hyperparametersuche, zeitliche Generalisierung und Modellgüte. Für einen fairen Vergleich zwischen C# und Python dieselbe feste Fold-Zuordnung verwenden und vor dem Fit prüfen. Das [Handbuch zur Evaluation](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md) ordnet ein, warum vergleichbare Prüfbedingungen entscheidend sind.
+
+## Gruppentrennung ist keine Garantie für genau einen Testfold
+
+Prüfe nicht nur, ob Training und Test **innerhalb** eines Folds getrennt sind. Zähle zusätzlich, wie oft jede Zeile über **alle** Testfolds ausgewertet wird. Für eine gewöhnliche Out-of-Fold-Auswertung soll jede erwartete Zeile genau einmal vorkommen. Sonst kann etwa eine Gruppe beim Zusammenführen der Vorhersagen doppelt zählen.
+
+In [ML.NET 6.0.0](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Data/DataLoadSave/DataOperationsCatalog.cs#L474-L503) sind beim Fold-Split beide Intervallgrenzen eingeschlossen. Die Prüfung mit drei synthetischen `float`-Gruppenschlüsseln `0`, `1` und `2` zeigt den Randfall: Die [Min-Max-Normalisierung der numerischen Split-Spalte](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Data/DataLoadSave/DataOperationsCatalog.cs#L576-L585) macht daraus `0`, `0.5` und `1`. Bei zwei Folds liegt `0.5` in beiden Testintervallen. Die Test-IDs sind `[0, 1]` und `[1, 2]`. Innerhalb beider Folds bleiben Training und Test getrennt. Bei fünf angeforderten Folds sind im selben Datensatz zwei Testfolds leer.
+
+Der [Quellstand von scikit-learn 1.9.0](https://github.com/scikit-learn/scikit-learn/blob/77def0ed6e3beab57244885d2a584470e96c103d/sklearn/model_selection/_split.py#L612-L658) ordnet bei `GroupKFold` jede Gruppe genau einem Testfold zu und weist mehr Folds als vorhandene Gruppen zurück. Das bedeutet nicht, dass die Folds gleich groß sind oder jede Klasse überall vertreten ist. Wenn C# und Python denselben Versuch vergleichen sollen, speichere eine gemeinsame Zuordnung von stabiler Gruppen-ID zu Fold. Prüfe getrennt: keine Gruppenüberschneidung pro Fold, genau eine Testzuordnung pro erwarteter Zeile, keine leeren Folds und bei Klassifikation die Klassenverteilung. Bei wiederholter Cross-Validation gilt die Prüfung auf Einmaligkeit innerhalb **einer** Wiederholung.
+
+**Prüfumfang 20.12.2026:** Öffentlicher API-Aufruf `MLContext.Data.CrossValidationSplit` mit ML.NET 6.0.0 unter Linux und .NET 10.0.404, drei künstliche Zeilen, zwei bzw. fünf Folds. Kein Training oder Metrikvergleich. Python-Verhalten nur anhand des Quellstands geprüft, nicht ausgeführt. Der Randfall betrifft hier numerische Split-Schlüssel; der Textschlüssel im obigen Normalisierungslabor und dessen Werte 99 und 1 bleiben davon getrennt.
 
 ## Quellen
 
