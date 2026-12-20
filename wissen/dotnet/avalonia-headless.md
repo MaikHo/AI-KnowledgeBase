@@ -1,7 +1,7 @@
 ---
 title: "AvaloniaUI: Headless-Tests als Feedback für Coding-Agenten"
 kind: guide
-updated: 2026-12-13
+updated: 2026-12-20
 tags: [avalonia, dotnet, xunit, testing]
 ---
 
@@ -145,3 +145,11 @@ Die [Upstream-Fälle](https://github.com/AvaloniaUI/Avalonia/blob/12.2.1/tests/A
 [`Dispatcher.RunJobs` in Avalonia 12.2.1](https://github.com/AvaloniaUI/Avalonia/blob/f82550b9cd828c89a362de308cf57e433b6f147f/src/Avalonia.Base/Threading/Dispatcher.Queue.cs#L45-L73) verarbeitet verfügbare Dispatcher-Operationen bis zur gewählten Prioritätsgrenze. Wenn keine passende Operation ansteht, kehrt die Methode zurück. Ein Datei-Watcher oder dessen Hintergrundtask kann zu diesem Zeitpunkt noch arbeiten. Den Dispatcher zu leeren, das Fenster zu schließen und einen Ressourcen-Owner vollständig abzubauen sind also drei verschiedene Nachweise.
 
 Konkreter Fall: In [B-Studio PR #164](https://github.com/MaikHo/MaiksB-Studio/pull/164#issuecomment-7682354812) wartete der betroffene Headless-Test nach dem Schließen des Fensters zusätzlich auf den Watcher-Abbau, bevor die temporären Testverzeichnisse entsorgt wurden. Das verändert nur die Bereinigung im Test. Am exakten neuen Commit war die PR-CI grün; die Ursache des ursprünglichen sporadischen Fehlers ist damit nicht abschließend bewiesen. B-Studio nutzt in diesem Fall eine andere Avalonia-Version als das oben verlinkte 12.2.1-Quellbeispiel. Die Empfehlung ist versionsunabhängig formuliert: Auf den dokumentierten Abschluss des Ressourcen-Owners warten, nicht auf eine feste Pause oder einen weiteren Dispatcher-Aufruf. Quellenprüfung 14.12.2026, kein neuer Lauf in diesem Artikelreview.
+
+### Wenn ein späterer Test in PushFrame scheitert
+
+**Quellenprüfung: Avalonia 11.3.9.** Die [Headless-Testsitzung](https://github.com/AvaloniaUI/Avalonia/blob/4e302560fc9f84de1fe64360e29165574cf2ea65/src/Headless/Avalonia.Headless/HeadlessUnitTestSession.cs#L98-L130) kann für einen noch nicht abgeschlossenen Test-Task einen Dispatcher-Frame starten. `PushFrame` prüft zuerst den Threadzugriff und wirft danach `PlatformNotSupportedException`, wenn kein steuerbares Dispatcher-Backend vorhanden ist. Das ist zunächst ein Befund zur Testumgebung, keine fehlgeschlagene fachliche Assertion im betroffenen Test. [Gepinnter Dispatcher-Code](https://github.com/AvaloniaUI/Avalonia/blob/4e302560fc9f84de1fe64360e29165574cf2ea65/src/Avalonia.Base/Threading/Dispatcher.MainLoop.cs#L35-L46).
+
+**Öffentlicher Praxisfall:** Im [roten B-Studio-Gruppenlauf](https://github.com/MaikHo/MaiksB-Studio/actions/runs/50655236153/job/156305576955) brach der Test zum Speichern und Wiederöffnen eines Experiments in `PushFrame` ab. Der isolierte Test war laut [PR #204](https://github.com/MaikHo/MaiksB-Studio/pull/204) grün. Korrigiert wurde ein anderer Test: Er wartete nun auf das Ende seines zuvor blockierten Refresh-Commands und prüfte den aktualisierten Text, bevor er sein Fenster schloss. Im [nachfolgenden Main-Lauf](https://github.com/MaikHo/MaiksB-Studio/actions/runs/50662672070) war Headless wieder grün. Der genaue frühere Threadablauf ist damit nicht bewiesen.
+
+**Für die eigene Fehlersuche:** Den roten Test erst einzeln und dann in derselben Gruppe ausführen. Im Gruppenlauf auch Tests prüfen, die Hintergrundarbeit freigeben, ohne deren Abschluss abzuwarten. Den Übergang mit einem kontrollierten Signal und begrenzter Wartezeit prüfen, statt Sleep, Testreihenfolge oder globale Isolation als Reparatur zu verwenden. Dieser Abschnitt wertet öffentliche Quellen und vorhandene Läufe aus; kein zusätzlich ausgeführter Test und keine native GUI-Abnahme.
