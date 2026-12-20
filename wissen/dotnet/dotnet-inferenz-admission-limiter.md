@@ -47,6 +47,20 @@ Der [reproduzierbare .NET-Test](../../beispiele/dotnet-inferenz-admission/Progra
 
 Für die Inferenz deshalb den Slot mit einem positiven Permit-Bedarf anfragen und erst nach erfolgreicher Lease starten. Im Dashboard tatsächliche Modellstarts aus dem Adapter zählen, nicht aus allen erfolgreichen Leases ableiten. Die Upstream-Tests für Null-Permit-Aufrufe wurden gelesen, hier aber nicht ausgeführt.
 
+### Verkettete Limiter geben nicht jedes verbrauchte Budget zurück
+
+[.NET 10.0.0: `CreateChained`](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Threading.RateLimiting/src/System/Threading/RateLimiting/ChainedRateLimiter.cs#L80-L194) fragt die Limiter in der angegebenen Reihenfolge ab. Scheitert ein späterer Schritt, ruft die Kette `Dispose()` auf den bereits erhaltenen Leases auf, in umgekehrter Reihenfolge. Das gibt ein [Nebenläufigkeits-Permit](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Threading.RateLimiting/src/System/Threading/RateLimiting/ConcurrencyLimiter.cs#L397-L407) zurück; ein bereits entnommener [Token-Bucket-Token](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Threading.RateLimiting/src/System/Threading/RateLimiting/TokenBucketRateLimiter.cs#L433-L460) wird dadurch nicht erstattet. Die Kette ist keine atomare Budgetbuchung.
+
+**Praxisprobe am 20.12.2026:** Auf Linux mit .NET SDK 10.0.405 und ASP.NET Core Runtime 10.0.16 wurden drei deterministische C#-Fälle ohne automatische Auffüllung, Provider oder Modell geprüft. Das Budget war ein Token und das Nebenläufigkeitslimit ein Platz.
+
+| Reihenfolge und Situation | Ergebnis |
+| --- | --- |
+| Token-Bucket zuerst, Platz bereits belegt | Aufruf abgewiesen, Token trotzdem verbraucht. Nach Freigabe des Platzes bleibt der nächste Versuch bis zur Auffüllung abgewiesen. |
+| Platz zuerst, Platz bereits belegt | Aufruf abgewiesen, Token nicht angerührt. Nach Freigabe startet der nächste Versuch. |
+| Platz zuerst, `AcquireAsync` wartet beim leeren Token-Bucket in dessen Queue | Der Platz bleibt während des Wartens belegt. Der Abbruch gibt ihn zurück. |
+
+Zähle also getrennt: vor der Ausführung abgewiesen, Gebühreneinheit beziehungsweise Token im eigenen Budget verbucht und tatsächlicher Worker-Start. Soll nur ein gestarteter Hintergrundauftrag Budget verbrauchen, darf der erste Fall nicht stillschweigend als „kostet nichts“ gelten. Die umgekehrte Reihenfolge ist ebenfalls keine allgemeine Lösung: Ein wartender zweiter Limiter kann einen Platz für Chats blockieren. Dafür im Host festlegen, ob die zweite Prüfung sofort ablehnt oder warten darf. Der Test misst weder tatsächliche Modell-Tokens noch GPU-Last.
+
 ## Einbauentscheidung für einen Agent Host
 
 1. **Nach dem Routing, vor der Inferenz:** Nur einen Host-Pfad für dieses Modellbudget zulassen oder Kapazität pro tatsächlich getrenntem Backend verwalten. Ein Modell darf die Permit-Gewichtung nicht selbst festlegen. Bei ungemessener GPU-Last mit einem Slot anfangen, nicht VRAM in theoretische Permits umrechnen.
