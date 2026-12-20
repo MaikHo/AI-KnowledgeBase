@@ -96,6 +96,21 @@ Mit [Python 3.12 und `sqlite3.connect(..., autocommit=False)`](https://docs.pyth
 
 Für einen reinen Berechtigungscheck also einen neuen, maßgeblichen Lesestand herstellen und ihn im Test kontrollieren. Kein pauschales `rollback()` auf fremden oder schreibenden Transaktionen: Die Anwendung muss die Prüfeinheit selbst besitzen. Die Probe belegt weder das Verhalten eines Replica-Caches noch eine atomare Sperre zwischen Prüfung und Datenausgabe.
 
+### SQLite data_version ist ein Cache-Hinweis, keine Freigabe
+
+[`PRAGMA data_version`](https://sqlite.org/pragma.html#pragma_data_version) ist für den Vergleich auf derselben SQLite-Verbindung gedacht. Eigene Commits ändern den Wert auf dieser Verbindung nicht. Werte aus zwei Verbindungen sind nicht als gemeinsame Versionsnummer vergleichbar. Auch eine Cache-Prüfung mit diesem Signal braucht den richtigen Lesestand.
+
+**Vier Gegenproben, 20.12.2026 (Python 3.12.16, SQLite 3.55.0, WAL):** Zwei Verbindungen betrachten eine synthetische Freigabe (`1` = erteilt, `0` = entzogen). Die Leseverbindung legt ihren Snapshot jeweils mit einem Tabellenzugriff fest; die Tests warten nicht auf Zeitabläufe.
+
+| Zwischen zwei Abfragen auf derselben Verbindung | Beobachtung |
+| --- | --- |
+| Diese Verbindung entzieht die Freigabe und committet | Wert der Freigabe ändert sich, `data_version` nicht. |
+| Andere Verbindung entzieht und committet; Leser hat keine offene Lesetransaktion | `data_version` ändert sich, die Abfrage sieht den Widerruf. |
+| Andere Verbindung entzieht und committet; Leser hat den älteren WAL-Snapshot bereits geöffnet | `data_version` und Freigabe bleiben zunächst alt. Erst nach Ende der Lesetransaktion werden beide Änderungen sichtbar. |
+| Andere Verbindung ändert die Freigabe und rollt zurück | Weder Signal noch Freigabe ändern sich. |
+
+Für einen UI- oder Retrieval-Cache ist das Signal ein möglicher Anlass zum Neuladen, kein Beweis, dass eine bestimmte Freigabe unverändert ist. Eigene Schreibvorgänge müssen den betroffenen Cache zudem separat aktualisieren oder verwerfen. Vor Übernahme von Text aus einem gespeicherten Treffer den aktuellen Zugriff und die konkrete Quellrevision aus einem maßgeblichen Lesestand prüfen. Der Versuch belegt keinen Schutz vor einem Widerruf zwischen Prüfung und Ausgabe. Kein .NET-Treiber-, Modell- oder Lasttest.
+
 Eine konkrete .NET-Referenz für OCR-Fallback, Indexgeneration und Seitenanker ist die [PDF-Inhaltssuche am Jellyfin-Beispiel](dotnet-pdf-inhaltssuche.md).
 
 ## Versuchsplan: Widerruf vor Antwort, Stream und Replay
