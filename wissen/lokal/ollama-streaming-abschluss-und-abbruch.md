@@ -1,7 +1,7 @@
 ---
 title: "Ollama-Streaming: Teilantwort, Fehler und Abschluss sicher trennen"
 kind: guide
-updated: 2026-12-19
+updated: 2026-12-20
 tags: [ollama, streaming, ndjson, sse, dotnet, python]
 description: "Native Ollama-Streams von OpenAI-kompatiblen SSE-Streams unterscheiden und Abbruchfälle in beiden Clients prüfen."
 ---
@@ -26,6 +26,14 @@ OpenAI-kompatible Streams verwenden dagegen Server-Sent Events. Dort ist eine JS
 | Nutzer bricht lokal ab | `Cancelled`; das wirkliche Ende serverseitiger Arbeit nicht aus dem Clientabbruch ableiten. |
 | Terminalobjekt mit Ausgabegrenze | Ende der Generierung erkannt, Ausgabe fachlich auf Vollständigkeit prüfen; abgeschnittene Toolargumente nie ausführen. |
 | Terminalobjekt mit normalem Ende | Antwort darf zur fachlichen Prüfung; ein Agentenauftrag braucht weiterhin seinen eigenen Nachweis. |
+
+## SSE: `[DONE]` ist keine Erfolgsquittung
+
+**Quellenvergleich, Ollama v0.40.22:** Der [OpenAI-kompatible SSE-Adapter](https://github.com/ollama/ollama/blob/e6d2dbc2842c67bbb5d5c3fa84139e7c226fe694/middleware/openai.go#L78-L92) kann nach einem Fehler mitten im Stream zuerst ein Fehlerereignis und danach `data: [DONE]` schreiben. Der [Upstream-Test](https://github.com/ollama/ollama/blob/e6d2dbc2842c67bbb5d5c3fa84139e7c226fe694/middleware/openai_test.go#L314-L339) erwartet ausdrücklich diese Abfolge nach einem bereits gesendeten Chunk. Ein Client darf einen gemeldeten Fehler also nicht durch das spätere Endsignal überschreiben.
+
+Auch ein syntaktisch abgeschlossenes Tool-Delta ist noch kein Ausführungsauftrag. Die [Ollama-Abbildung von `done_reason` auf `finish_reason`](https://github.com/ollama/ollama/blob/e6d2dbc2842c67bbb5d5c3fa84139e7c226fe694/openai/openai.go#L429-L457) macht aus `stop` mit bereits gesendetem Tool-Aufruf `tool_calls`, lässt aber `length` und unbekannte nichtleere Gründe unverändert. `length` kann also zusammen mit vorherigen Tool-Deltas auftreten. Den Abschlussgrund je Antwortvariante prüfen, die Argumente erst nach dem Abschluss zusammensetzen und validieren und erst dann eine separat autorisierte Tool-Aktion zulassen. Einen Fehler, eine Ausgabegrenze oder einen unbekannten Abschlussgrund nicht als Erfolg markieren.
+
+**Prüfumfang:** Gepinnter Adapter und dessen Tests gelesen; fünf kleine synthetische SSE-Ereignisfolgen in Python geprüft. Kein Ollama-, LM-Studio-, Netzwerk- oder Modelllauf. Die Zuordnung gilt für den geprüften Ollama-Adapter, nicht pauschal für kompatible Server.
 
 ## Neu verbinden oder neu ausführen?
 
