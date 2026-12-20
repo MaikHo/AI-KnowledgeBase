@@ -1,7 +1,7 @@
 ---
 title: "Timeout ist kein Worker-Stopp: C# und asyncio im Vergleich"
 kind: guide
-updated: 2026-12-14
+updated: 2026-12-20
 tags: [dotnet, python, timeout, cancellation, agent-host]
 ---
 
@@ -83,3 +83,16 @@ Bei einer `asyncio.Queue` in Python 3.14 schließt `shutdown()` den Eingang; ber
 | B im Puffer, regulärer Shutdown | Der Consumer konnte B weiterhin abholen und quittieren. Danach kehrte `join()` zurück. |
 
 Für einen Agent Host heißt das: Die fachliche Erledigung eines dauerhaft angenommenen Auftrags separat speichern. Weder der Queue-Zähler noch das Ende des Wartens bestätigen, dass der Auftrag erfolgreich ausgeführt wurde. Die Probe belegt keine Persistenz, Prozesswiederaufnahme oder Produktionsleistung.
+
+## Python: wait_for kann nach dem Timeout einen Wert liefern
+
+`asyncio.wait_for` und .NETs `Task.WaitAsync` haben unterschiedliche Aufgaben. Der .NET-Aufruf begrenzt das Warten, ohne dem Worker automatisch ein Abbruchsignal zu geben. `asyncio.wait_for` fordert beim Timeout ohne `shield` einen Abbruch des Workers an. Fängt dessen Coroutine `CancelledError` ab und liefert stattdessen einen Wert, kann `wait_for` diesen Wert zurückgeben. Eine abgelaufene Frist garantiert also weder die sofortige Rückkehr noch eine `TimeoutError`-Ausnahme. [Python-Referenz](https://docs.python.org/3.12/library/asyncio-task.html#asyncio.wait_for) · [CPython 3.12.16: Quellcode für wait_for](https://github.com/python/cpython/blob/2c2462afc5d978d31f3d073001fc202d269917ff/Lib/asyncio/tasks.py#L472-L520).
+
+**Praxisprobe (CPython 3.12.16, Linux x86_64, 20.12.2026):** Eine bereits gestartete Task wartet an einem Event. Der Aufrufer wartet mit `timeout=0`. Events steuern die Reihenfolge; keine Schlafzeiten und keine Messung der Laufzeit.
+
+| Verhalten des Workers beim Abbruch | Beobachtung |
+| --- | --- |
+| Gibt `CancelledError` weiter. | Der Aufrufer erhält `TimeoutError`; die Task ist abgebrochen. |
+| Fängt `CancelledError` ab, wartet auf eine Freigabe und liefert dann einen Wert. | Bis zur Freigabe sind Worker und Aufrufer noch nicht fertig. Danach erhält der Aufrufer den Wert `finished-after-cancel`, keine Ausnahme. |
+
+**Für den Agent Host:** Soll die Antwortfrist auch für einen nicht kooperativen Worker gelten, trenne den Wartepfad vom Ausführungspfad, zum Beispiel mit `asyncio.wait` und einer separat verwalteten Worker-Task. Halte den Ausführungsslot bis zum tatsächlichen Ende belegt. Prüfe bei einem späteren Wert, ob der Versuch für den Auftrag noch gültig ist. Dass ein Wert zurückkam, beweist weder, dass er rechtzeitig war, noch, ob ein externer Dienst etwas gespeichert hat. Nur Python wurde in dieser Ergänzung ausgeführt; das .NET-Verhalten ist der bereits oben belegte Vergleich.
