@@ -88,6 +88,14 @@ Doppelte Abschnittstitel im selben Markdown zeigen, warum eine Überschrift alle
 
 [Reproduktionscode](../../beispiele/rag-git-zitate/test_rag_grants.py): vom Repository-Stamm `python3 beispiele/rag-git-zitate/test_rag_grants.py -v`.
 
+### Beim erneuten Prüfen zählt der Lesestand, nicht die Verbindung
+
+Mit [Python 3.12 und `sqlite3.connect(..., autocommit=False)`](https://docs.python.org/3.12/library/sqlite3.html#transaction-control-via-the-autocommit-attribute) öffnet der Treiber auch nach `rollback()` wieder eine Transaktion. SQLite legt den WAL-Lesestand bei [`BEGIN DEFERRED`](https://www.sqlite.org/lang_transaction.html#deferred_immediate_and_exclusive_transactions) aber erst beim ersten Tabellenzugriff fest. Deshalb zeigt `in_transaction == True` allein nicht, ob die Prüfung einen alten Stand sieht.
+
+**Gegenprobe, 20.12.2026 (Python 3.12.16, SQLite 3.55.0):** In einer temporären WAL-Datenbank setzt eine zweite Verbindung die Testfreigabe von `1` auf `0` und bestätigt die Änderung. Wer vor diesem Commit gelesen hatte und in derselben Lesetransaktion bleibt, sieht weiter `1`. Wer die Transaktion früher geöffnet, aber erst nach dem Commit auf die Tabelle zugreift, sieht `0`. Auch derselbe Leser sieht nach `rollback()` beim ersten neuen Tabellenzugriff `0`. In SQLite-Autocommit sahen zwei vollständig gelesene Einzelabfragen die jeweils bestätigten Werte `0` und `1`.
+
+Für einen reinen Berechtigungscheck also einen neuen, maßgeblichen Lesestand herstellen und ihn im Test kontrollieren. Kein pauschales `rollback()` auf fremden oder schreibenden Transaktionen: Die Anwendung muss die Prüfeinheit selbst besitzen. Die Probe belegt weder das Verhalten eines Replica-Caches noch eine atomare Sperre zwischen Prüfung und Datenausgabe.
+
 Eine konkrete .NET-Referenz für OCR-Fallback, Indexgeneration und Seitenanker ist die [PDF-Inhaltssuche am Jellyfin-Beispiel](dotnet-pdf-inhaltssuche.md).
 
 ## Versuchsplan: Widerruf vor Antwort, Stream und Replay
