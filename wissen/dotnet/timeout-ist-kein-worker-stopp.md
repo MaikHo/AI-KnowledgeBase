@@ -95,4 +95,36 @@ Für einen Agent Host heißt das: Die fachliche Erledigung eines dauerhaft angen
 | Gibt `CancelledError` weiter. | Der Aufrufer erhält `TimeoutError`; die Task ist abgebrochen. |
 | Fängt `CancelledError` ab, wartet auf eine Freigabe und liefert dann einen Wert. | Bis zur Freigabe sind Worker und Aufrufer noch nicht fertig. Danach erhält der Aufrufer den Wert `finished-after-cancel`, keine Ausnahme. |
 
+**Selbst nachprüfen:** Speichere den folgenden Code als `wait_for_probe.py` und starte `python3 wait_for_probe.py`. Erwartete Ausgabe: `finished-after-cancel`.
+
+```python
+import asyncio
+
+async def main():
+    entered = asyncio.Event()
+    cancellation = asyncio.Event()
+    release = asyncio.Event()
+
+    async def work():
+        entered.set()
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            cancellation.set()
+            await release.wait()
+            return "finished-after-cancel"
+
+    worker = asyncio.create_task(work())
+    await entered.wait()
+    waiting = asyncio.create_task(asyncio.wait_for(worker, timeout=0))
+    await cancellation.wait()
+    assert not worker.done() and not waiting.done()
+    release.set()
+    result = await waiting
+    assert result == "finished-after-cancel"
+    print(result)
+
+asyncio.run(main())
+```
+
 **Für den Agent Host:** Soll die Antwortfrist auch für einen nicht kooperativen Worker gelten, trenne den Wartepfad vom Ausführungspfad, zum Beispiel mit `asyncio.wait` und einer separat verwalteten Worker-Task. Halte den Ausführungsslot bis zum tatsächlichen Ende belegt. Prüfe bei einem späteren Wert, ob der Versuch für den Auftrag noch gültig ist. Dass ein Wert zurückkam, beweist weder, dass er rechtzeitig war, noch, ob ein externer Dienst etwas gespeichert hat. Nur Python wurde in dieser Ergänzung ausgeführt; das .NET-Verhalten ist der bereits oben belegte Vergleich.
