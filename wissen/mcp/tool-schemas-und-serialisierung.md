@@ -1,7 +1,7 @@
 ---
 title: "MCP-Tool-Schemas und Serialisierung"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-20
 tags: [mcp, json-schema, dotnet, testing]
 description: "Zwei C#-Proben trennen Tool-Ankündigung, tatsächliches Wire-JSON und serverseitige Validierung."
 ---
@@ -62,5 +62,17 @@ dotnet build -c Release --no-restore -warnaserror
 python3 probe.py "$(command -v dotnet)" > beobachtet.json
 diff -u erwartet.json beobachtet.json
 ```
+
+## Versionsgrenze: `structuredContent` muss nicht mehr ein Objekt sein
+
+**Quellenvergleich (20.12.2026):** In [MCP 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#structured-content) ist `structuredContent` ein JSON-Objekt. [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#structured-content) erlaubt auch Arrays, Strings, Zahlen, Booleans und `null`, sofern der Wert zum veröffentlichten `outputSchema` passt. Das betrifft den ganzen Ergebniswert, nicht nur optionale Felder in einem Objekt wie im SDK-Versuch oben.
+
+Für einen Client sind drei Prüfungen getrennt:
+
+1. **Antworttyp und Ausführungszustand.** Laut [Schema 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/schema) ist `resultType: "complete"` ein vollständiges Toolresultat, kein fachlicher Erfolg. Auch solche Antworten können `isError: true` enthalten. Ein fehlender `resultType` wird bei älteren Servern als `complete` behandelt; das macht die Antwort nicht zu einer Antwort der neueren Protokollversion.
+2. **Anwesenheit und Wert.** Bei einem Schema `{"type":"boolean"}` darf `structuredContent: false` ein gültiger Nutzwert sein, wenn kein Toolfehler vorliegt. Bei einem Schema, das `null` zulässt, ist explizites `null` nicht dasselbe wie ein fehlender Schlüssel. Über der JSON-Antwort deshalb beispielsweise in C# `TryGetProperty` und in Python `"structuredContent" in result` verwenden, bevor der Wert validiert wird. Eine Wahrheitsprüfung oder `get` ohne eigenen Marker verwischt diese Unterschiede.
+3. **Kompatibilitätstext und Abnahmeregel.** Beide Revisionen empfehlen einen zusätzlichen Textblock für ältere Clients. Ein Host, der strukturiertes Output erwartet, sollte fehlende oder schemawidrige Werte als Vertragsabweichung melden, statt Text ungeprüft zum bestätigten Nutzwert zu machen. Das ist eine Host-Empfehlung, keine Behauptung über alle SDKs.
+
+**Prüfumfang:** Quellen und eine kleine synthetische JSON-Gegenprobe zur Feldanwesenheit; kein neuer SDK-, Server-, Netzwerk- oder Modelllauf.
 
 [Zur Übersicht über MCP 2026-07-28](protokoll-2026-07-28.md).
