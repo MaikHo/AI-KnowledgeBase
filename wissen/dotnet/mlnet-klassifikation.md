@@ -315,3 +315,57 @@ Im konstruierten Grenzfall liegen die Wahrscheinlichkeiten aus ML.NET und ONNX R
 
 Ein sauberer Gruppensplit verhindert nicht, dass die Vorverarbeitung einen Testwert schon kennt. In der [eigenständigen ML.NET-Übung](mlnet-gruppensplit-vorverarbeitung.md) wird derselbe Rohwert je nach Fit-Grenze zu 99 oder 1, obwohl die Testgruppen gleich bleiben. Der Artikel zeigt, wie sich beide Grenzen getrennt prüfen lassen.
 
+
+## Folgeprobe: Zusammengelegte Testfolds können die ROC-AUC verändern
+
+**Prüffrage (20.12.2026):** Ist die ROC-AUC über alle Out-of-Fold-Scores (OOF) dasselbe wie der Mittelwert der ROC-AUC je Fold? Bei OOF erhält jede Testzeile einen Score von einem Modell, das diese Zeile nicht zum Training verwendet hat. Das macht die Scores verschiedener Fold-Modelle noch nicht direkt vergleichbar.
+
+| Testfold | Score der negativen Zeile | Score der positiven Zeile | ROC-AUC je Fold |
+| --- | ---: | ---: | ---: |
+| A | 0,8 | 0,9 | 1,0 |
+| B | 0,3 | 0,4 | 1,0 |
+
+Beide Fold-Modelle ordnen ihre eigene positive Zeile korrekt vor der negativen ein. Nach dem Zusammenlegen werden auch **Scores verschiedener Modelle** miteinander verglichen. Von vier Positiv-negativ-Paaren sind drei korrekt geordnet; B-positiv (0,4) liegt unter A-negativ (0,8). Das ergibt **0,75 statt 1,0**. Verschiebst du nur die Score-Skala von B im Beispiel nach oben auf 0,8 und 0,9, bleiben beide Fold-Ergebnisse gleich, aber die gepoolte ROC-AUC steigt auf 1,0. Der Effekt tritt hier trotz gleich großer Folds auf. Die Verschiebung ist eine Gegenprobe, keine Empfehlung zur Kalibrierung anhand von Testlabels.
+
+**Reproduzierbare Probe:** Python 3.12 mit `scikit-learn==1.8.0`, beziehungsweise eine .NET-10-Konsolenanwendung mit `Microsoft.ML` 6.0.0. Beide bekommen dieselben vier synthetischen Scores. Kein Training, keine Betriebsdaten und keine Aussagen zur Modellgüte.
+
+```python
+from sklearn.metrics import roc_auc_score
+
+labels = [0, 1]
+a, b = [0.8, 0.9], [0.3, 0.4]
+aligned_b = [0.8, 0.9]
+
+folds = [roc_auc_score(labels, s) for s in (a, b)]
+pooled = roc_auc_score(labels * 2, a + b)
+aligned = roc_auc_score(labels * 2, a + aligned_b)
+assert folds == [1.0, 1.0] and pooled == 0.75 and aligned == 1.0
+print(f"folds={folds}, pooled={pooled}, aligned={aligned}")
+```
+
+```csharp
+using Microsoft.ML;
+
+var ml = new MLContext();
+Row[] a = [new(false, .8f), new(true, .9f)];
+Row[] b = [new(false, .3f), new(true, .4f)];
+double Auc(IEnumerable<Row> rows) =>
+    ml.BinaryClassification.EvaluateNonCalibrated(
+        ml.Data.LoadFromEnumerable(rows)).AreaUnderRocCurve;
+
+var (first, second, pooled, aligned) =
+    (Auc(a), Auc(b), Auc(a.Concat(b)), Auc(a.Concat(a)));
+if ((first, second, pooled, aligned) != (1.0, 1.0, .75, 1.0))
+    throw new InvalidOperationException("Unexpected AUC");
+Console.WriteLine(FormattableString.Invariant(
+    $"folds={first},{second}; pooled={pooled}; aligned={aligned}"));
+
+public sealed record Row(bool Label, float Score)
+{
+    public bool PredictedLabel => Score >= .5f;
+}
+```
+
+**Für den nächsten Evaluationslauf:** Speichere Fold-ID, Modellstand und Gruppenzuordnung mit jedem OOF-Score. Berichte ROC-AUC je Fold mit Anzahl positiver und negativer Fälle sowie die zuvor festgelegte Aggregation. Ein Fold ohne eine der beiden Klassen liefert keine interpretierbare ROC-AUC; nicht still durch null ersetzen. Wenn die Kennzahl die Rangfolge im Betrieb beschreiben soll, teste das finale Modell mit einer einheitlichen Score-Skala auf einem unberührten Holdout. Eine gepoolte OOF-ROC-AUC kann eine eigene Diagnose ergänzen, sollte aber nicht als Fold-Mittel oder als Abnahme des finalen Modells bezeichnet werden.
+
+**Primärquellen:** [scikit-learn 1.8.0: `cross_val_predict` und Grenzen der Auswertung zusammengelegter Vorhersagen](https://scikit-learn.org/1.8/modules/generated/sklearn.model_selection.cross_val_predict.html), [`roc_auc_score`](https://scikit-learn.org/1.8/modules/generated/sklearn.metrics.roc_auc_score.html), [ML.NET: `EvaluateNonCalibrated`](https://learn.microsoft.com/en-us/dotnet/api/microsoft.ml.binaryclassificationcatalog.evaluatenoncalibrated) und [binärer Evaluator in ML.NET 6.0.0](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Data/Evaluators/BinaryClassifierEvaluator.cs).
