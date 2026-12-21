@@ -1,7 +1,7 @@
 ---
 title: "MCP 2026-07-28: Protokollzustand und Anwendungszustand trennen"
 kind: guide
-updated: 2026-12-10
+updated: 2026-12-21
 tags: [mcp, tool-use, architecture, authorization]
 ---
 
@@ -87,3 +87,15 @@ Bestehende Sprungmarken bleiben erhalten und führen zu den ausgelagerten Artike
 **Quellenstand: 13.12.2026.** In der [experimentellen Tasks-Spezifikation 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/tasks) muss `tasks/get` die tatsächliche `ttl` ausweisen: eine Dauer in Millisekunden oder explizit `null` für unbegrenzte TTL. Der [C#-SDK-Fix #2067](https://github.com/modelcontextprotocol/csharp-sdk/pull/2067/files) schreibt im älteren Tasks-DTO bei fehlender Dauer `"ttlMs": null` und akzeptiert diesen Wert auch beim Einlesen. Der SDK-Feldname ist nicht mit `ttl` im Wortlaut der älteren Spezifikation gleichzusetzen. Der veröffentlichte [Fix in SDK 2.4.1](https://github.com/modelcontextprotocol/csharp-sdk/releases/tag/v2.4.1) ist daher kein Nachweis vollständiger Interoperabilität mit beliebigen Clients oder für die gesamte Tasks-Erweiterung 2026-07-28; deren [Entwurf](https://tasks.extensions.modelcontextprotocol.io/specification/2026-07-28/tasks) behandelt die nicht-null TTL unter anderem als Grenze für das Beobachten ausstehender Updates.
 
 **Abnahmeidee, nicht ausgeführt:** Eine synthetische Task einmal mit endlicher und einmal ohne konfigurierte TTL abrufen. Am JSON prüfen: Feld im erwarteten Dialekt vorhanden, korrekte Einheit, bei unbegrenzter TTL explizites `null`. Als Gegenprobe das Feld im Testpayload entfernen. Die Prüfung der Feldpräsenz muss anschlagen, auch wenn beide Varianten im typisierten Objekt gleich aussehen. Erst danach Typ-Mapping und Wiederanlauf getrennt prüfen. Unbegrenzte TTL bedeutet nicht, dass die Task einen Neustart überlebt. Das braucht einen Persistenznachweis. [Prüfprinzip im Handbuch, Kap. 9.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/09_Professionelle_Softwareentwicklung/05_Tests.md).
+
+### MCP-Werkzeuglisten: Ein leerer Cursor ist nicht das Listenende
+
+**Spezifikation und Quellstand, geprüft am 21.12.2026.** [MCP 2026-07-28: Pagination](https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/pagination#implementation-guidelines) behandelt den Cursor als undurchsichtigen Wert. Ein leeres `nextCursor: ""` muss unverändert in den nächsten Request; erst ohne nicht-null Cursor endet die Liste. `resultType: "complete"` markiert die vollständige Verarbeitung *dieser Antwort*, nicht das Ende der Seitennavigation: Das [offizielle `tools/list`-Beispiel](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#listing-tools) enthält gleichzeitig `resultType: "complete"` und `nextCursor`. Auch eine kleine erste Seite belegt keine vollständige Werkzeugliste.
+
+- **C# SDK 2.5.0:** [`ListToolsAsync` mit RequestOptions](https://github.com/modelcontextprotocol/csharp-sdk/blob/4e4544d127659e0966aeaa404c12932cc0e1572f/src/ModelContextProtocol.Core/Client/McpClient.Methods.cs#L189-L221) sammelt Seiten intern und prüft auf `null`, nicht auf eine leere Zeichenfolge. Der Overload mit [`ListToolsRequestParams`](https://github.com/modelcontextprotocol/csharp-sdk/blob/4e4544d127659e0966aeaa404c12932cc0e1572f/src/ModelContextProtocol.Core/Client/McpClient.Methods.cs#L238-L258) liefert eine Seite.
+- **Python SDK 2.4.0:** [`Client.list_tools`](https://github.com/modelcontextprotocol/python-sdk/blob/4e6c17e5f16069c97778cdffe673e6fe2fafcaf7/src/mcp/client/client.py#L1120-L1149) gibt eine Seite zurück. Bei eigener Schleife `if page.next_cursor is None: break` verwenden, nicht `if not page.next_cursor`.
+- **TypeScript SDK 2.6.0:** Der [interne Seitendurchlauf](https://github.com/modelcontextprotocol/typescript-sdk/blob/fae78de4b96fac9a5999e8dbbaf089750e60461f/packages/client/src/client/client.ts#L1853-L1879) prüft in der aggregierenden Variante auf `undefined` und hat ein konfigurierbares Seitenlimit. Das ist eine SDK-Eigenschaft, keine Garantie jeder MCP-Integration.
+
+**Synthetische Gegenprobe.** Zwei JSON-Seiten: Die erste liefert `alpha` samt leerem Cursor, die zweite `beta` ohne Cursor. Python und .NET erhalten mit dem jeweiligen Nulltest beide Namen und geben exakt `""` weiter. Die Negativkontrollen `if not cursor` und `string.IsNullOrEmpty(cursor)` stoppen nach `alpha`. Außerdem wurde in beiden Varianten der Einseitenfall ohne Cursor geprüft. Das sind Tests des JSON- und Abbruchvertrags, keine MCP-SDK-, Server- oder Modellläufe.
+
+**Für einen eigenen Host:** Cursor nicht auswerten, normalisieren oder mit Werkzeugberechtigungen verwechseln. Für den gesamten Listenabruf ein Zeit- oder Seitenbudget setzen und eine abgebrochene Liste als unvollständig markieren, statt fehlende Elemente als entfernt zu behandeln. Serverwechsel, Cache-Aktualität und Berechtigung beim späteren Tool-Aufruf getrennt prüfen.
