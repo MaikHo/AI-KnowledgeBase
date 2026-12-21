@@ -196,6 +196,38 @@ dotnet build -c Release --no-restore -warnaserror
 dotnet run -c Release --no-build -- gruppen-zeit-split
 ```
 
+### Ein Zeilenabstand ersetzt keine Prüfung der Trainingslabels
+
+Ein Zeit-Split beantwortet, welche **Entscheidungen** vor dem Testfenster liegen. Für das Training zählt außerdem, welche **Ergebnisse** bereits beim Fit vorlagen. Bei [`TimeSeriesSplit` in scikit-learn 1.6](https://scikit-learn.org/1.6/modules/generated/sklearn.model_selection.TimeSeriesSplit.html) ist `gap` eine Anzahl von Zeilen, keine Zeitdauer. Der Splitter prüft weder Zeitstempel noch den Zeitpunkt, zu dem ein Label bekannt wurde. Gleichmäßige Abstände sind laut Dokumentation Voraussetzung für über die Folds vergleichbare Zeitdauern. Die absichtlich unregelmäßige Folge hier demonstriert nur die Indexauswahl, nicht die Vergleichbarkeit von Metriken.
+
+**Synthetische Probe:** G und H gehören ins Testfenster; Fit und Beginn des Testfensters liegen unmittelbar vor Tag 10. Das Beispiel lässt streng nur Labels von *vor* Tag 10 zu. `gap=1` entfernt F, obwohl dessen Label schon bekannt war. C bleibt allein durch den Split im Training, obwohl sein Label erst an Tag 12 eintrifft. Auch D bleibt zunächst drin: Dessen Label erscheint genau an Tag 10 und zählt in dieser Probe nicht mehr zum eingefrorenen Trainingsstand.
+
+| Regel vor dem Fit | Trainingsfälle |
+| --- | --- |
+| Zeilenabstand allein, keine Prüfung der Label-Verfügbarkeit | A, B, C, D, E |
+| Nur tatsächliche Label-Verfügbarkeit, kein zusätzlicher Zeilenabstand | A, B, E, F |
+| Beides zusammen | A, B, E |
+
+```python
+from sklearn.model_selection import TimeSeriesSplit
+
+# (ID, Tag der Entscheidung, Tag der Label-Verfügbarkeit)
+rows = list(zip("ABCDEFGH", [1, 2, 3, 4, 7, 9, 10, 12],
+                             [2, 3, 12, 10, 8, 9, 12, 14]))
+train, test = list(TimeSeriesSplit(n_splits=2, test_size=2, gap=1)
+                   .split(rows))[-1]
+cutoff = rows[test[0]][1]
+assert [rows[i][0] for i in train] == list("ABCDE")
+assert [rows[i][0] for i in test] == list("GH")
+assert [rows[i][0] for i in train if rows[i][2] < cutoff] == list("ABE")
+assert [r[0] for r in rows if r[1] < cutoff and r[2] < cutoff] == list("ABEF")
+```
+
+**Praxis:** Setze in Python wie in .NET zuerst den Fit-Stichtag je Fold und filtere die Trainingsfälle nach der tatsächlichen Label-Verfügbarkeit. Wenn du zusätzlich Abstand wegen überlappender Beobachtungs- oder Label-Fenster brauchst, definiere ihn in der fachlich passenden Einheit und prüfe ihn separat. Ein Label-Stichtag ersetzt keinen solchen Abstand; ein Zeilenabstand ersetzt keinen Label-Stichtag. Lasse die Testfälle unverändert und dokumentiere separat, wann ihre Labels für das Scoring reif sind. Sind Label-Verfügbarkeit oder Reihenfolge an der Stichtagsgrenze unbekannt, ist der historische Trainingsstand nicht nachgewiesen.
+
+**Prüfumfang (21.12.2026):** Acht synthetische Zeilen, vier Assertions mit scikit-learn 1.6.1. Kein Modell trainiert, keine Prognosequalität gemessen und kein ML.NET-Splitter ausgeführt.
+
+
 ## Folgeversuch: Schattenbetrieb nach Gruppen und Label-Reife bewerten
 
 **Beobachtung:** Ein nahezu gleiches Gesamtergebnis verdeckt, dass das Modell im selben Versuch für bekannte Gruppen vier Störungen mehr und für neue Gruppen fünf weniger erkennt als die Fachregel. Direkt am Ende des Auswertungsfensters sieht sogar der Vergleich für die bekannten Gruppen anders aus: Einige positive Rückmeldungen fehlen zu diesem Zeitpunkt noch.
