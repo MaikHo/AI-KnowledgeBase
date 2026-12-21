@@ -1,7 +1,7 @@
 ---
 title: "SQLite WAL: Ein erfolgreicher Checkpoint kann unvollständig sein"
 kind: guide
-updated: 2026-12-12
+updated: 2026-12-21
 tags: [sqlite, wal, dotnet, python, persistenz]
 ---
 
@@ -39,6 +39,40 @@ SQLite erlaubt im WAL-Modus gleichzeitiges Lesen und Schreiben. Eine lange Leset
 **Quellenprüfung vom 11.12.2026.** Die SQLite-PRAGMA-Schnittstelle kann einen Busy-Befund als erste Spalte einer gültig gelesenen Ergebniszeile liefern. Genau das prüfen [C#-Probe](../../beispiele/sqlite-wal-lesesnapshot/Program.cs) und [Python-Probe](../../beispiele/sqlite-wal-lesesnapshot/probe.py) bei einem blockierten `TRUNCATE`: Sie lesen eine Zeile, statt eine Sperrausnahme oder ein verstrichenes Zeitbudget zu erwarten. Beides sind unterschiedliche Beobachtungen. [SQLite-PRAGMA-Vertrag](https://www.sqlite.org/pragma.html#pragma_wal_checkpoint)
 
 [Microsoft.Data.Sqlite](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/database-errors) wiederholt Operationen, wenn es einen Busy-/Locked-Fehler als Fehlercode erhält, bis der Befehls-Timeout erreicht ist. Pythons [`sqlite3.connect(timeout=…)`](https://docs.python.org/3.12/library/sqlite3.html#sqlite3.connect) beschreibt hingegen das Verbindungs-Standardwartebudget bei gesperrten Tabellen. Das in beiden Tests gesetzte `PRAGMA busy_timeout=0` ist damit nicht automatisch ein Ende-zu-Ende-Timeout des .NET-Befehls oder gar des Auftrags. Für neue Messungen Ergebniszeile, Ausnahme und verstrichene Zeit separat protokollieren. Kein zusätzlicher Timing-Test und keine empirische Gleichheit der Treiber behauptet.
+
+### Ein Progress Handler ist keine Frist für Sperrwartezeit
+
+Ein [SQLite Progress Handler](https://sqlite.org/c3ref/progress_handler.html) wird während der Ausführung und gegebenenfalls bei der Vorbereitung einer Abfrage aufgerufen. Er ist kein Timer. Das [Busy-Wartebudget](https://sqlite.org/c3ref/busy_timeout.html) ist davon getrennt.
+
+**Python-Gegenprobe vom 21.12.2026:** Zwei Verbindungen auf eine temporäre WAL-Datenbank. Die erste hält mit `BEGIN IMMEDIATE` die Schreibsperre. Die zweite wartet bis zu 250 ms auf die Sperre; ihr Progress Handler soll ab 30 ms abbrechen und wird nach ungefähr einer VM-Instruktion aufgerufen. In drei Läufen kam der erste Aufruf nach Überschreiten der 30-ms-Grenze erst nach rund 251 ms. Die Operation endete mit `SQLITE_INTERRUPT`, **aber nicht nach 30 ms**. Ohne abbrechenden Callback endete derselbe Sperrfall mit `SQLITE_BUSY`. Eine rechnende Abfrage ließ sich dagegen mit dem Callback unterbrechen. Nach dem Rollback der ersten Verbindung konnte die zweite wieder eine Schreibtransaktion starten.
+
+Mit Python 3.12.16 / SQLite 3.55.0 geprüft. Dieses gekürzte Beispiel gibt Fehlercode und Zeit aus; je nach SQLite-Stand und Einstellung kann der Fehlercode abweichen.
+
+```python
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import monotonic
+import sqlite3
+
+with TemporaryDirectory() as folder:
+    file = Path(folder) / "probe.sqlite"
+    with closing(sqlite3.connect(file)) as writer, closing(
+        sqlite3.connect(file, timeout=0.25)
+    ) as second:
+        assert writer.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
+        writer.execute("BEGIN IMMEDIATE")
+        start = monotonic()
+        second.set_progress_handler(lambda: monotonic() - start >= 0.03, 1)
+        try:
+            second.execute("BEGIN IMMEDIATE")
+        except sqlite3.OperationalError as error:
+            print(error.sqlite_errorname, round((monotonic() - start) * 1000), "ms")
+        else:
+            raise AssertionError("Die zweite Schreibtransaktion durfte nicht starten.")
+```
+
+**Für den Betrieb:** Sperrwartebudget und Auftragsfrist getrennt konfigurieren. Wenn vor dem Datenbankzugriff nur noch wenig Zeit übrig ist, die Sperrwartezeit passend begrenzen oder den Zugriff gar nicht mehr starten. Fehlercode, verstrichene Zeit und Transaktionszustand getrennt prüfen; `SQLITE_INTERRUPT` allein belegt keine eingehaltene Frist. Die Python-Probe ist kein Laufzeitnachweis für Microsoft.Data.Sqlite und keine Garantie für eine harte Echtzeitgrenze.
 
 ### Eine Dateikopie ersetzt kein Online-Backup
 
