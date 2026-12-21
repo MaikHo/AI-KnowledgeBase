@@ -174,6 +174,33 @@ shape_ok = validator.is_valid(payload)
 
 [Microsoft: Grenzen von `RespectNullableAnnotations`](https://learn.microsoft.com/dotnet/standard/serialization/system-text-json/nullable-annotations) · [Microsoft: Strict-Optionen in .NET 10](https://learn.microsoft.com/dotnet/core/whats-new/dotnet-10/libraries#strict-json-serialization-options) · [JSON Schema 2020-12: `items`](https://json-schema.org/draft/2020-12/json-schema-core#name-items)
 
+### Folgeprobe: Gültige JSON-Bytes garantieren keine gültigen Unicode-Textfelder
+
+`{"text":"A\uD800Z"}` besteht aus ASCII-Bytes und ist damit als Bytefolge gültiges UTF-8. Das Escape `\uD800` steht aber für ein einzelnes oberes Surrogat, nicht für ein vollständiges Unicode-Zeichen. Die JSON-Grammatik lässt diese Schreibweise zu; [RFC 8259 § 8.2](https://datatracker.ietf.org/doc/html/rfc8259#section-8.2) warnt vor unterschiedlichem Verhalten der Empfänger. Eine strikte UTF-8-Prüfung der **rohen** JSON-Bytes reicht deshalb für den **dekodierten** Feldwert nicht.
+
+**Synthetische Probe vom 21.12.2026:** Auf Linux mit .NET 10.0.16 (`System.Text.Json`, Standardoptionen) und CPython 3.12.16 (`json`), je fünf Prüfungen:
+
+| Fall | C# / .NET | Python |
+| --- | --- | --- |
+| JSON-Escape `\uD800` einlesen | `JsonDocument.Parse` akzeptiert das Dokument; `GetString()` für den betroffenen Wert wirft `InvalidOperationException`. | `json.loads` gibt einen `str` mit dem einzelnen Surrogat zurück. |
+| Entsprechenden String wieder als JSON schreiben | Nach Serialisierung und Rücklesen steht U+FFFD statt des Surrogats. | `json.dumps` maskiert ihn standardmäßig; ein erneutes `json.loads` liefert dasselbe Surrogat. |
+| Gültiges Emoji und bewusst eingegebenes U+FFFD | Das Emoji bleibt beim Roundtrip erhalten; U+FFFD besteht die strikte Feldprüfung. | Das gültige Escape-Paar ergibt dasselbe Emoji; U+FFFD besteht die strikte Feldprüfung. |
+
+Der [.NET-Encoder](https://github.com/dotnet/runtime/blob/v10.0.16/src/libraries/System.Text.Encodings.Web/src/System/Text/Encodings/Web/OptimizedInboxTextEncoder.cs#L185-L207) und die [Python-JSON-Dokumentation](https://docs.python.org/3.12/library/json.html#character-encodings) erklären die unterschiedlichen Randfälle. Der [CPython-Decoder](https://github.com/python/cpython/blob/v3.12.16/Lib/json/decoder.py#L117-L126) zeigt die Behandlung gültiger Escape-Paare.
+
+**Für Werkzeugargumente:** Ein ausdrücklich ausgewähltes Textfeld dekodieren, danach strikte Unicode-Konvertierbarkeit prüfen und erst dann eine Änderung speichern. In C# sowohl den Fehler beim Lesen des Textwerts als auch `EncoderFallbackException` aus der Feldprüfung als ungültige Argumente behandeln. In Python `UnicodeEncodeError` entsprechend behandeln. Einen verständlichen Feldfehler ohne Rohwert melden, nicht still ersetzen. Ein absichtlich eingegebenes U+FFFD ist gültig; ein Verbot dieses Zeichens kann die ursprünglichen Bytes nicht zurückholen.
+
+```csharp
+var utf8Strict = new System.Text.UTF8Encoding(false, throwOnInvalidBytes: true);
+_ = utf8Strict.GetByteCount(decodedText); // prüft den Feldwert, nicht den JSON-Body
+```
+
+```python
+decoded_text.encode("utf-8", errors="strict")  # bei ungültigem Feldwert: UnicodeEncodeError
+```
+
+Die Probe umfasst weder ein Modell noch ein Tool-SDK oder eine Datenbank. Sie belegt keine automatische Unicode-Normalisierung, keine fachliche Feldvalidierung und keine Autorisierung.
+
 ## Quellenprobe: Typisierte Antwort ist noch keine Abnahme des Nutzdatenvertrags
 
 **Geprüft am 08.12.2026:** [Microsoft.Extensions.AI v11.0.1](https://github.com/dotnet/extensions/blob/1e8c914781cf8378f3bbb547bcb024518a2be74c/src/Libraries/Microsoft.Extensions.AI/ChatCompletion/ChatClientStructuredOutputExtensions.cs#L145-L201) erzeugt für `GetResponseAsync<T>()` ein Schema aus `T` und setzt es als Antwortformat. Mit `useJsonSchemaResponseFormat: false` fordert die Erweiterung stattdessen JSON als Antwortformat an und ergänzt das Schema im Prompt. Das ist keine identische Zusicherung: Ein Provider muss die jeweilige Variante unterstützen. Ollama dokumentiert für die native API separat `format: "json"` und `format` mit Schema. [Ollama: Structured Outputs](https://docs.ollama.com/capabilities/structured-outputs).
