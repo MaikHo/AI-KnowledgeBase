@@ -1,7 +1,7 @@
 ---
 title: "Tool Calling mit kleinen lokalen Modellen: Werkzeugverträge und Fehlergrenzen"
 kind: guide
-updated: 2026-12-07
+updated: 2026-12-21
 tags: [agentic-ai, orchestration, tool-calling, json-schema, local-llm, ollama]
 ---
 
@@ -134,6 +134,45 @@ In [Kapitel 6.1 des Handbuchs](https://github.com/MaikHo/Agentic-AI-Engineering-
 **Eigene Probe, 09.12.2026:** Auf Linux x86_64 mit SDK 10.0.404 lief das [C#-Beispiel](../../beispiele/json-strict-tool-argumente/README.md) zweimal mit 9/9 erwarteten Ergebnissen. `JsonSerializerOptions.Strict` lehnte für das getestete DTO unbekannte bzw. doppelte Felder, ein fehlendes Pflichtfeld, `null`, eine Zahl und eine andere Feldschreibweise ab. Leere und formal falsche IDs wurden dagegen als Strings gebunden. Erst die unabhängige Formatprüfung wies diese ab. Der einzige gültige Datensatz passierte beide Stufen. Microsoft dokumentiert den [Strict-Preset in .NET 10](https://learn.microsoft.com/dotnet/core/whats-new/dotnet-10/libraries#strict-json-serialization-options).
 
 **Konsequenz:** Veröffentlichtes Tool-Schema, rohe Argumente, DTO und Fachvertrag sind unterschiedliche Abnahmepunkte. Strikte Bindung ist ein sinnvoller Vorfilter, aber kein vollständiger JSON-Schema-Validator und keine Freigabe. Prüfe mit Negativfällen, welche Stufe tatsächlich ablehnt. Vor einem realen Tool-Aufruf sind weiterhin Existenz und Zugriff unabhängig zu prüfen. Die Probe enthält kein Modell, keinen Provider, kein Netzwerk und keinen Tool-Effekt.
+
+### Folgeprobe: Strikte JSON-Bindung prüft keine Null-Listenelemente
+
+Eine als `List<string>` deklarierte Eigenschaft sagt dem C#-Compiler, dass die Liste Strings enthalten soll. Das ist keine Garantie für Daten aus JSON. Im folgenden Werkzeugvertrag ist `Ids` ein Pflichtfeld; sein Wert muss ein Array sein, und jedes Element muss ein String sein. Ein leeres Array ist hier erlaubt.
+
+**Ausgeführte Gegenprobe (21.12.2026):** Linux, .NET SDK 10.0.405 mit `System.Text.Json` aus .NET 10, Python mit `jsonschema` 4.23.0. Sechs identische synthetische Payloads. Die .NET-Probe verwendet zunächst `JsonSerializerOptions.Strict` und danach eine getrennte Elementprüfung. Die Python-Probe prüft das rohe Objekt mit `Draft202012Validator`.
+
+| Werkzeugargumente | .NET: Strict bindet | .NET: zusätzliche Elementprüfung | Python: Schema gültig |
+| --- | --- | --- | --- |
+| `{"Ids":["doc-1"]}` | Ja | Ja | Ja |
+| `{"Ids":[null]}` | **Ja** | Nein | Nein |
+| `{"Ids":null}` | Nein | Nicht erreicht | Nein |
+| `{}` | Nein | Nicht erreicht | Nein |
+| `{"Ids":[1]}` | Nein | Nicht erreicht | Nein |
+| `{"Ids":[]}` | Ja | Ja | Ja |
+
+```csharp
+// .NET 10, Nullable aktiviert. Bei JsonException den Aufruf ablehnen.
+var dto = JsonSerializer.Deserialize<Proposal>(json, JsonSerializerOptions.Strict);
+bool shapeOk = dto is not null && dto.Ids.All(id => id is not null);
+
+sealed class Proposal { public required List<string> Ids { get; init; } }
+```
+
+```python
+from jsonschema import Draft202012Validator
+
+validator = Draft202012Validator({
+    "type": "object",
+    "required": ["Ids"],
+    "properties": {"Ids": {"type": "array", "items": {"type": "string"}}},
+    "additionalProperties": False,
+})
+shape_ok = validator.is_valid(payload)
+```
+
+**Konsequenz:** Vor dem Werkzeugaufruf sowohl fehlende Felder und die Liste selbst als auch ihre Elemente prüfen. In .NET reicht die Nullability-Option für Collection-Elemente nicht; ein Schema-Validator am rohen JSON oder eine explizite Elementprüfung schließt diese Lücke. In Python wird das Schema gegen ein **bereits geparstes** Objekt geprüft. Der Test sagt damit nichts darüber aus, ob der Python-Parser doppelte JSON-Schlüssel ablehnt. Keine der Varianten prüft ID-Format, Existenz oder Zugriff. Kein Modell-, SDK-Tool- oder Netzlauf.
+
+[Microsoft: Grenzen von `RespectNullableAnnotations`](https://learn.microsoft.com/dotnet/standard/serialization/system-text-json/nullable-annotations) · [Microsoft: Strict-Optionen in .NET 10](https://learn.microsoft.com/dotnet/core/whats-new/dotnet-10/libraries#strict-json-serialization-options) · [JSON Schema 2020-12: `items`](https://json-schema.org/draft/2020-12/json-schema-core#name-items)
 
 ## Quellenprobe: Typisierte Antwort ist noch keine Abnahme des Nutzdatenvertrags
 
