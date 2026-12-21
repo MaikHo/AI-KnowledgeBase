@@ -1,7 +1,7 @@
 ---
 title: "Context Engineering: Kontext und Ressourcenverbrauch pro Agentenauftrag begrenzen"
 kind: guide
-updated: 2026-12-20
+updated: 2026-12-21
 tags: [context-engineering, budgets, opencode, local-inference, tools]
 description: "Warum ein Tokenlimit pro Request nicht genügt und wie ein Host Modell-, Werkzeug- und Auftragsbudgets getrennt durchsetzt."
 ---
@@ -177,3 +177,69 @@ Für einen wiederholbaren 32K-/64K-Vergleich liefert die [native Chat-API](https
 Beim gepinnten [Ollama-Tag v0.40.22](https://github.com/ollama/ollama/releases/tag/v0.40.22) bildet der [Chat-Adapter](https://github.com/ollama/ollama/blob/v0.40.22/openai/openai.go#L272-L283) den nativen Gesamtwert auf `usage.prompt_tokens` ab. Der Cache-Anteil wird getrennt als `usage.prompt_tokens_details.cached_tokens` übertragen, **wenn** der native Wert vorhanden ist; er wird nicht zu den Eingabetokens addiert. Null Cache-Treffer und ein fehlendes Feld sind unterscheidbar. Für Streaming schreibt der [SSE-Writer](https://github.com/ollama/ollama/blob/v0.40.22/middleware/openai.go#L159-L179) bei `stream_options.include_usage: true` den separaten Usage-Chunk vor `[DONE]`. Ein Client darf diesen Chunk nicht verwerfen, weil er keine Antwortauswahl enthält. Ohne Usage-Chunk oder ohne Cache-Teilwert die jeweilige Messung als unbekannt behandeln. Das ist am Quellcode dieser Version belegt, nicht an einem laufenden Server geprüft (14.12.2026).
 
 **Beim Import aus OpenCode getrennt zählen:** Im [Quellstand 6f05140](https://github.com/anomalyco/opencode/blob/6f0514052a3c859894ad01bb14cc14dda1e44b96/packages/core/src/session/usage.ts#L8-L19) übernimmt der Sitzungszähler als `input` nur die nicht gecachten Eingabetokens. Cache-Lese- und -Schreibwerte stehen daneben; fehlende Werte werden auf null normalisiert. Eine Sitzungsanzeige von null unterscheidet damit nicht zwischen „Provider meldete null Treffer“ und „Provider meldete nichts“. Für die Auswertung einer kompatiblen Ollama-Verbindung daher den Rohzähler samt Feldpräsenz pro Anfrage getrennt vom OpenCode-Zähler festhalten. Vergleichsfälle: Rohwert fehlt, Rohwert ist null, Rohwert ist positiv. Nur Quellprüfung, kein Laufzeitvergleich (14.12.2026).
+
+## Ein Queue-Limit begrenzt keine wartenden Producer
+
+Eine Warteschlange mit Kapazität eins enthält höchstens einen gepufferten Auftrag. Startest du für jede Anfrage trotzdem sofort einen neuen Task, der asynchron auf einen Platz wartet, können sich vor dem Puffer viele weitere offene Schreibvorgänge sammeln. `qsize()` bzw. `Reader.Count` zählen gepufferte Elemente, nicht wartende Producer oder bereits von einem Worker entnommene Aufträge. Ein kleiner Puffer ist deshalb kein Nachweis für begrenzten Arbeitsspeicher, wenige offene HTTP-Anfragen oder freie Modellslots.
+
+**Synthetische Prüfung, 21.12.2026:** Auf Linux lief derselbe Versuch je dreimal mit Python 3.12.16 und .NET 10 (SDK 10.0.405). Ohne Consumer blieb genau ein Element gepuffert, während 24 Schreibvorgänge auf Platz warteten. Die sofortige Aufnahme des 25. Schreibvorgangs scheiterte bei vollem Puffer; der Abbruch der 24 wartenden Vorgänge hinterließ nur das zuvor aufgenommene Element. Die Werte sind keine Kapazitäts- oder RAM-Messung am Modellserver.
+
+Quellen: [Python 3.12: `asyncio.Queue`](https://docs.python.org/3.12/library/asyncio-queue.html#queue) und [Microsoft: `System.Threading.Channels` im Modus `Wait`](https://learn.microsoft.com/en-us/dotnet/core/extensions/channels#full-mode-behavior). Andere .NET-Vollmodus-Varianten verwerfen Elemente; deren Bestätigung nicht wie die des Modus `Wait` auswerten.
+
+**Für einen Agent-Host:** Zulassung vor dem Start zusätzlicher Arbeit begrenzen. Wenn Warten erlaubt ist, nur mit einer separat begrenzten Zahl wartender Anfragen und einer Frist. Bei vollem Hintergrundpuffer kann `put_nowait` mit `QueueFull` bzw. `TryWrite` bei `FullMode.Wait` eine sofortige, explizite Rückmeldung ermöglichen. Nicht einfach unbegrenzt viele Tasks hinter ein Semaphor stellen. Erfasse getrennt: wartende Producer, Füllstand, aktive Worker, Aufnahme/Ablehnung und Zeit bis zur tatsächlichen Verarbeitung. Ein laufender Auftrag wird durch die Freigabe eines Pufferplatzes nicht beendet.
+
+### Gegenprobe in Python und C#
+
+```python
+import asyncio
+
+async def main():
+    q = asyncio.Queue(maxsize=1)
+    q.put_nowait(0)
+    puts = [asyncio.create_task(q.put(i)) for i in range(1, 25)]
+    await asyncio.sleep(0)
+    assert q.qsize() == 1
+    assert sum(not p.done() for p in puts) == 24
+    try:
+        q.put_nowait(25)
+    except asyncio.QueueFull:
+        pass
+    else:
+        raise AssertionError("full queue allowed another item")
+    for p in puts:
+        p.cancel()
+    results = await asyncio.gather(*puts, return_exceptions=True)
+    assert all(isinstance(r, asyncio.CancelledError) for r in results)
+    assert q.get_nowait() == 0 and q.empty()
+    q.task_done()
+    await q.join()
+    print("capacity=1 waiting=24 canceled=24")
+
+asyncio.run(main())
+```
+
+```csharp
+using System.Threading.Channels;
+
+var channel = Channel.CreateBounded<int>(new BoundedChannelOptions(1)
+{
+    FullMode = BoundedChannelFullMode.Wait
+});
+if (!channel.Writer.TryWrite(0)) throw new Exception("initial write");
+using var cancel = new CancellationTokenSource();
+var writes = Enumerable.Range(1, 24)
+    .Select(i => channel.Writer.WriteAsync(i, cancel.Token).AsTask()).ToArray();
+if (channel.Reader.Count != 1 || writes.Count(t => !t.IsCompleted) != 24 ||
+    channel.Writer.TryWrite(25))
+    throw new Exception("capacity or wait count");
+cancel.Cancel();
+try
+{
+    await Task.WhenAll(writes);
+    throw new Exception("cancellation did not propagate");
+}
+catch (OperationCanceledException) when (writes.All(t => t.IsCanceled)) { }
+if (!channel.Reader.TryRead(out int value) || value != 0 || channel.Reader.TryRead(out _))
+    throw new Exception("canceled write reached the buffer");
+Console.WriteLine("capacity=1 waiting=24 canceled=24");
+```
