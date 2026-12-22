@@ -1,0 +1,318 @@
+---
+title: "Agentenparallelität: Warteschlange, Abbruch und fachlicher Abschluss"
+kind: guide
+updated: 2026-12-22
+tags: [agentic-ai, orchestration, context-engineering, budgets, python, dotnet, testing]
+description: "Warum ein freier Slot, Queue-Abschluss oder Task-Fehler noch keinen erledigten Auftrag beweist."
+---
+
+# Agentenparallelität: Warteschlange, Abbruch und fachlicher Abschluss
+
+Ein Agent verteilt eine Recherche an drei Worker. Einer meldet einen Fehler, ein anderer rechnet weiter, und der dritte wartet noch auf einen Modellslot. Wenn der Host nun den Auftrag als abgeschlossen markiert, kann er sowohl Ergebnisse verlieren als auch dieselbe Arbeit doppelt starten.
+
+Dafür sind getrennte Zustände nötig: Aufnahme, Warten, Ausführung, Abbruchanforderung, tatsächliches Ende der Ausführung und fachlich bestätigter Abschluss. Diese Vertiefung setzt die [Kontext- und Run-Budgets](kontext-und-run-budgets.md) sowie die [Auftragsannahme mit .NET Channels](channel-trywrite-auftragsannahme.md) voraus, betrifft aber eine andere Frage: **Wann darf der Host die Arbeit wirklich abschließen oder Kapazität neu vergeben?**
+
+## 1. Ein Semaphor begrenzt aktive Slots, nicht die Zulassung
+
+Ein `asyncio.BoundedSemaphore(1)` begrenzt bei korrekter Benutzung den gleichzeitig zugelassenen Abschnitt auf einen Slot. Es verhindert jedoch nicht, dass die Anwendung für jede eingehende Anfrage sofort einen wartenden Task anlegt. Die Schranke prüft zudem den Zähler und nicht die Identität des Besitzers eines Permits.
+
+**Eigene Versuche (CPython 3.13.5, Linux, 22.12.2026):** Drei synthetische Fälle jeweils zweimal erfolgreich:
+
+| Fall | Beobachtung |
+| --- | --- |
+| Ein Permit belegt, 32 weitere Tasks gestartet | Alle 32 warten; das Semaphor lehnt sie nicht wegen der Zahl der Wartenden ab. |
+| Task A wird geweckt, aber vor der Rückkehr aus acquire abgebrochen | Der reservierte Slot geht an den nächsten wartenden Task B. |
+| Ein fremder Aufrufer gibt einen Slot frei, den er nicht erworben hat | Trotz Schranke eins können zwei Aufgaben gleichzeitig im kritischen Abschnitt sein; erst eine spätere überzählige Freigabe wirft ValueError. |
+
+Der letzte Fall ist absichtlicher API-Fehlgebrauch, keine Sicherheitslücke in Python. Ein Host sollte deshalb Zulassung und erlaubte Warteschlangenlänge separat begrenzen und nur eine tatsächlich erworbene Freigabe im zugehörigen Ablauf zurückgeben. Eine Freigabe nach Cancellation ist kein Beweis, dass ein über HTTP gestarteter Modellauftrag bereits aufgehört hat.
+
+Quellen: [CPython 3.13.5: Semaphore-Implementierung](https://github.com/python/cpython/blob/v3.13.5/Lib/asyncio/locks.py#L352-L464), [asyncio-Synchronisationsprimitive](https://docs.python.org/3.13/library/asyncio-sync.html#asyncio.Semaphore).
+
+## 2. Queue-Ende und erledigte Geschäftsaufträge unterscheiden
+
+Python `asyncio.Queue` verwaltet zusätzlich zur Puffergröße einen Zähler noch nicht quittierter Elemente. Mit der seit Python 3.13 vorhandenen Shutdown-Funktion gelten beim sofortigen Shutdown andere Regeln als beim geordneten Leeren.
+
+**Eigene Versuche:** Drei synthetische CPython-3.13.5-Tests jeweils zweimal erfolgreich.
+
+| Fall | Beobachtung |
+| --- | --- |
+| A und B liegen im Puffer, sofortiger Shutdown | Der Puffer wird verworfen; join kehrt ohne irgendeinen fachlichen Effekt zurück. |
+| Worker hat A entnommen, B liegt noch im Puffer; sofortiger Shutdown | B wird verworfen, join wartet noch auf die Quittung von A. Erst danach endet join. |
+| Geordneter Shutdown | Neue Aufnahmen werden abgelehnt; A und B können abgearbeitet und quittiert werden. |
+
+Eine manuelle `task_done()`-Quittung zählt die interne Arbeitseinheit herunter. Sie bestätigt nicht automatisch, dass beispielsweise eine Datei geprüft und atomar veröffentlicht wurde.
+
+**.NET-Gegenstück, Quellenprüfung:** Der [BoundedChannel in .NET 10.0.0](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Threading.Channels/src/System/Threading/Channels/BoundedChannel.cs#L237-L253) schließt das Schreiben; die Reader-Completion kann sich beim Entnehmen des letzten gepufferten Elements vervollständigen. Sie besitzt keinen fachlichen Quittungszähler wie eine individuell verwendete Python-Queue. [Entnahmepfad und Completion](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Threading.Channels/src/System/Threading/Channels/BoundedChannel.cs#L305-L360) · [ChannelReader.ReadAllAsync](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Threading.Channels/src/System/Threading/Channels/ChannelReader.cs#L98-L111).
+
+Für einen C#-Worker können deshalb zwei Aufgaben längst aus der Queue entnommen sein, während die Verarbeitung einer davon noch blockiert. Ein `await channel.Reader.Completion` darf nicht die einzige Finish-Bedingung sein. Das ist eine Konsequenz der geprüften .NET-Quellen, hier kein ausgeführter C#-Lauf. Siehe auch [Workflow-Checkpoints](workflow-checkpoints.md) für dauerhaft nachweisbare Zustandsübergänge.
+
+## 3. Fehler eines parallelen Zweigs: Wer wartet auf wen?
+
+**Eigene Versuche:** Zwei weitere synthetische CPython-3.13.5-Tests jeweils zweimal erfolgreich. Die Tests synchronisierten Ereignisse mit Events statt mit geratenen Schlafzeiten.
+
+- Bei Standard-`asyncio.gather` kommt der erste Fehler beim wartenden Aufrufer an. Ein Geschwistertask kann dabei noch aktiv sein. Ein nachträgliches Cancel des bereits beendeten Gather-Future stoppt ihn nicht.
+- `asyncio.TaskGroup` fordert beim Fehler eines Zweigs den Abbruch der übrigen an und wartet auf deren Aufräumarbeit. Die ExceptionGroup erreicht den Aufrufer im Test erst, nachdem ein bewusst angehaltener finally-Abschnitt fortgesetzt wurde.
+
+[CPython 3.13.5: gather](https://github.com/python/cpython/blob/v3.13.5/Lib/asyncio/tasks.py#L784-L871) · [TaskGroup](https://github.com/python/cpython/blob/v3.13.5/Lib/asyncio/taskgroups.py#L109-L173).
+
+**.NET-Gegenstück, Quellenprüfung:** [Task.WhenAll im Runtime-Quellstand 10.0.0](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Private.CoreLib/src/System/Threading/Tasks/Task.cs#L6082-L6210) sammelt die Abschlüsse der übergebenen Tasks. Es fordert bei einem Fehler nicht selbst automatisch die Cancellation der Geschwister an. Ein Host muss eine solche Policy mit einem gemeinsamen CancellationToken und eigenem Abschlussvertrag umsetzen. Kein neuer .NET-Lauf ausgeführt.
+
+## 4. Agenten-SDKs: Verbrauch zählen ist etwas anderes als Zulassung
+
+Zwei versionierte Quellenbeispiele zeigen, weshalb eine lokale Agentenlimitierung beim Delegieren nicht unbedingt ein globales Auftragsbudget darstellt.
+
+- **OpenAI Agents SDK Python v0.29.0:** Der Runner erhöht seinen eigenen Turn-Zähler; ein Handoff bleibt im selben Lauf. Ein Agent als Tool startet dagegen einen eigenen Runner mit eigenem Turn-Limit. Zwar kann ein Tool-Kontext das Usage-Objekt teilen, daraus entsteht jedoch kein gemeinsames Zulassungsbudget. Im Streaming kann Usage bis zum letzten Chunk unvollständig sein. [Runner](https://github.com/openai/openai-agents-python/blob/853434bcd78ca542363ead8504d20cd56a49d011/src/agents/run.py#L854-L889) · [Agent.as_tool](https://github.com/openai/openai-agents-python/blob/853434bcd78ca542363ead8504d20cd56a49d011/src/agents/agent.py#L999-L1026) · [Usage-Kontext](https://github.com/openai/openai-agents-python/blob/853434bcd78ca542363ead8504d20cd56a49d011/src/agents/run_context.py#L214-L228).
+- **Pydantic AI v2.83.0:** Request-Limits und Request-Zählung sind an den Run-/Usage-Vertrag gebunden; ein gezählter Modell-Response ist nicht automatisch jeder HTTP-Versuch. Die Implementierung enthält eine Reservierung für gleichzeitig laufende Agenten, die dasselbe Usage-Objekt teilen. Eine lokale Objektzuordnung ist keine dauerhafte, verteilte Reservierung. [UsageLimits](https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbdbcfb6d20b6c7/pydantic_ai_slim/pydantic_ai/usage.py#L552-L624) · [Reservierungslogik](https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbdbcfb6d20b6c7/pydantic_ai_slim/pydantic_ai/_usage_reservations.py#L51-L73) · [Gegenproben im Upstream-Testcode](https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbdbcfb6d20b6c7/tests/test_usage_limits.py#L2395-L2463).
+
+Die SDK-Quellen und die verlinkten Upstream-Tests wurden gelesen, nicht selbst ausgeführt. Es handelt sich nicht um ein Benchmark-Ergebnis und nicht um einen allgemeinen Vergleich der SDKs.
+
+## 5. Ein kleiner Host-Vertrag
+
+Die Anwendung in C# oder Python sollte jeden Auftrag eindeutig identifizieren und mindestens die folgenden Fragen getrennt beantworten:
+
+| Zustand/Nachweis | Was muss belegbar sein? |
+| --- | --- |
+| Angenommen | Budget und Queue-Zulassung reserviert, eindeutige Auftrags-ID gespeichert. |
+| Wartend | Noch kein aktiver Modellslot; Wartefrist bleibt begrenzt. |
+| Aktiv | Tatsächlich gestarteter Worker, reserviertes Auftragsbudget und gewähltes Modell. |
+| Abbruch angefordert | Keine neuen Schritte zulassen; Zielaktivität kann noch laufen. |
+| Ausführung beendet | Worker und zugehörige lokale Ausgaben beendet; bei Remote-Aufrufen getrennte Bestätigung der Zielseite erforderlich. |
+| Fachlich abgeschlossen | Ergebnis anhand des Auftrags verifiziert und als dauerhafter Status gespeichert. |
+| Verworfen/eingestellt | Keine fachliche Erfolgsquittung; Wiederaufnahme und verspätete Ergebnisse explizit behandeln. |
+
+Vergib ein gemeinsames Gesamtbudget beim Host vor dem Start eines Kindes; gib nicht verbrauchte Reservierungen nur nach dem dafür definierten Ende zurück. Separat erfassen: Modellaufrufe bzw. tatsächliche Transportversuche, verbrauchte Tokens, wartende Producer, aktive Worker, Fehler, mögliche späte Zielwirkungen. Eine lokale Summe oder das Ende einer Task-Gruppe ist nicht gleich der dauerhaften, atomaren Ergebnisintegration.
+
+## 6. Reproduzierbare Python-Gegenproben
+
+Voraussetzung ist CPython 3.13.5 oder eine kompatible 3.13-Version; die drei Dateien benötigen nur die Standardbibliothek und keine Netzverbindung. Speichere jeden folgenden Codeblock separat als `semaphore_probe.py`, `queue_probe.py` und `group_probe.py`. Starte sie mit `python3.13 dateiname.py`. Der erste Block meldet drei bestandene Szenarien; die beiden Unittest-Blöcke melden drei bzw. zwei Tests. In der eigenen Probe vom 22.12.2026 wurden alle acht Szenarien jeweils zweimal ausgeführt. Die Testdaten sind künstlich; keine Aussage über RAM, reale Modelle oder produktiven Durchsatz.
+
+### Semaphore
+
+```python
+import asyncio
+import contextlib
+
+async def waiting_not_bounded():
+    s = asyncio.BoundedSemaphore(1)
+    started = asyncio.Queue()
+    await s.acquire()
+    async def waiter(i):
+        started.put_nowait(i)
+        async with s:
+            raise AssertionError('no waiter should get a slot yet')
+    tasks = [asyncio.create_task(waiter(i)) for i in range(32)]
+    assert {await started.get() for _ in tasks} == set(range(32))
+    assert all(not t.done() for t in tasks) and s.locked()
+    for t in tasks:
+        t.cancel()
+    assert all(isinstance(x, asyncio.CancelledError) for x in await asyncio.gather(*tasks, return_exceptions=True))
+    s.release()
+    assert not s.locked()
+    print('1: cap=1, 32 waiting coroutines accepted; cancellation and release restored capacity')
+
+async def cancelled_grant_restored():
+    s = asyncio.BoundedSemaphore(1)
+    await s.acquire()
+    started=asyncio.Queue(); acquired=asyncio.Queue()
+    async def worker(i):
+        started.put_nowait(i)
+        async with s:
+            acquired.put_nowait(i)
+    a=asyncio.create_task(worker('A'))
+    assert await started.get()=='A'
+    b=asyncio.create_task(worker('B'))
+    assert await started.get()=='B'
+    # No await between handoff and cancel: A's waiter is signaled, its task cannot yet resume.
+    s.release(); a.cancel()
+    with contextlib.suppress(asyncio.CancelledError): await a
+    assert a.cancelled()
+    await b
+    assert acquired.get_nowait()=='B' and acquired.empty() and not s.locked()
+    print('2: cancellation between wake-up and acquire return transferred permit to B')
+
+async def bounded_does_not_verify_owner():
+    s=asyncio.BoundedSemaphore(1)
+    entered=asyncio.Queue(); release_a=asyncio.Event(); release_b=asyncio.Event()
+    async def worker(name,release):
+        await s.acquire()
+        entered.put_nowait(name)
+        await release.wait()
+        try: s.release(); return 'released'
+        except ValueError: return 'too many releases'
+    a=asyncio.create_task(worker('A',release_a))
+    assert await entered.get()=='A' and s.locked()
+    # Parent has no acquired permit. BoundedSemaphore checks only the counter.
+    s.release()
+    b=asyncio.create_task(worker('B',release_b))
+    assert await entered.get()=='B' and not a.done() and not b.done()
+    release_a.set(); assert await a=='released'
+    release_b.set(); assert await b=='too many releases'
+    print('3: both A and B entered with bound 1 after foreign release; over-release only caught later')
+
+async def main():
+    async with asyncio.timeout(5):
+        await waiting_not_bounded()
+        await cancelled_grant_restored()
+        await bounded_does_not_verify_owner()
+
+asyncio.run(main())
+
+```
+
+### Queue-Shutdown
+
+```python
+import asyncio
+import unittest
+
+class QueueShutdownTests(unittest.IsolatedAsyncioTestCase):
+    async def test_immediate_discards_without_success(self):
+        q = asyncio.Queue()
+        effects = []
+        q.put_nowait('a')
+        q.put_nowait('b')
+        q.shutdown(immediate=True)
+        await asyncio.wait_for(q.join(), 1)
+        self.assertEqual(q.qsize(), 0)
+        self.assertEqual(effects, [])
+        with self.assertRaises(asyncio.QueueShutDown):
+            q.get_nowait()
+        with self.assertRaises(asyncio.QueueShutDown):
+            q.put_nowait('c')
+
+    async def test_immediate_does_not_finish_inflight(self):
+        q = asyncio.Queue()
+        got = asyncio.Event()
+        finish = asyncio.Event()
+        joining = asyncio.Event()
+        effects = []
+        q.put_nowait('a')
+        q.put_nowait('b')
+        async def worker():
+            item = await q.get()
+            got.set()
+            await finish.wait()
+            effects.append(item)
+            q.task_done()
+        async def joiner():
+            joining.set()
+            await q.join()
+        work = asyncio.create_task(worker())
+        waiter = None
+        try:
+            await asyncio.wait_for(got.wait(), 1)
+            q.shutdown(immediate=True)
+            self.assertEqual(q.qsize(), 0)
+            waiter = asyncio.create_task(joiner())
+            await asyncio.wait_for(joining.wait(), 1)
+            self.assertFalse(waiter.done())
+            self.assertFalse(work.done())
+            self.assertEqual(effects, [])
+            finish.set()
+            await asyncio.wait_for(work, 1)
+            await asyncio.wait_for(waiter, 1)
+            self.assertEqual(effects, ['a'])
+        finally:
+            finish.set()
+            tasks = [work] + ([waiter] if waiter is not None else [])
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+    async def test_graceful_drains_and_rejects_new_put(self):
+        q = asyncio.Queue()
+        effects = []
+        q.put_nowait('a')
+        q.put_nowait('b')
+        q.shutdown()
+        with self.assertRaises(asyncio.QueueShutDown):
+            q.put_nowait('c')
+        for _ in range(2):
+            effects.append(await q.get())
+            q.task_done()
+        await asyncio.wait_for(q.join(), 1)
+        self.assertEqual(effects, ['a', 'b'])
+        with self.assertRaises(asyncio.QueueShutDown):
+            await q.get()
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)
+
+```
+
+### Fehler in parallelen Tasks
+
+```python
+import asyncio
+import unittest
+
+class GroupProbe(unittest.IsolatedAsyncioTestCase):
+    async def test_gather_error_leaves_worker_active(self):
+        started = asyncio.Event()
+        release = asyncio.Event()
+        effects = []
+        async def worker():
+            started.set()
+            await release.wait()
+            effects.append("worker finished")
+        async def fail():
+            await started.wait()
+            raise ValueError("synthetic")
+        sibling = asyncio.create_task(worker())
+        group = asyncio.gather(fail(), sibling)
+        try:
+            with self.assertRaises(ValueError):
+                await asyncio.wait_for(group, 2)
+            self.assertTrue(group.done())
+            self.assertFalse(sibling.done())
+            self.assertFalse(group.cancel())
+            release.set()
+            await asyncio.wait_for(sibling, 2)
+            self.assertEqual(effects, ["worker finished"])
+        finally:
+            release.set()
+            await asyncio.gather(sibling, return_exceptions=True)
+
+    async def test_taskgroup_waits_for_cancellation_cleanup(self):
+        started = asyncio.Event()
+        cleaning = asyncio.Event()
+        release = asyncio.Event()
+        effects = []
+        async def worker():
+            started.set()
+            try:
+                await asyncio.Future()
+            finally:
+                cleaning.set()
+                await release.wait()
+                effects.append("cleanup finished")
+        async def fail():
+            await started.wait()
+            raise ValueError("synthetic")
+        async def run():
+            async with asyncio.TaskGroup() as group:
+                group.create_task(worker())
+                group.create_task(fail())
+        outer = asyncio.create_task(run())
+        try:
+            await asyncio.wait_for(cleaning.wait(), 2)
+            self.assertFalse(outer.done())
+            self.assertEqual(effects, [])
+            release.set()
+            with self.assertRaises(ExceptionGroup) as result:
+                await asyncio.wait_for(outer, 2)
+            self.assertIsInstance(result.exception.exceptions[0], ValueError)
+            self.assertEqual(effects, ["cleanup finished"])
+        finally:
+            release.set()
+            await asyncio.gather(outer, return_exceptions=True)
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
+
+```
+
+### C#-Gegenprobe zum Weiterführen (Entwurf, nicht ausgeführt)
+
+Für .NET 10 lässt sich derselbe fachliche Vertrag im eigenen Testprojekt nachstellen: einen Channel im Wait-Modus mit A und B füllen, Writer abschließen, beide entnehmen und Verarbeitung B per TaskCompletionSource blockieren. Erst `Reader.Completion` abwarten, dann prüfen, dass das fachliche Ergebnis B noch fehlt. Separat mit zwei Tasks und einem bewusst ausgelösten Fehler prüfen, dass `WhenAll` das Ende des zweiten Tasks abwartet, aber dessen Cancellation nicht selbst veranlasst. Erst die Ausführungsbestätigung, dann die fachliche Ergebnisprüfung auswerten. Kein echter Modell- oder Netzwerkaufruf nötig.
