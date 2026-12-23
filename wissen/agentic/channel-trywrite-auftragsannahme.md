@@ -1,7 +1,7 @@
 ---
 title: "C# Channels: TryWrite bestätigt keine Auftragsannahme"
 kind: guide
-updated: 2026-12-14
+updated: 2026-12-23
 tags: [dotnet, channel, queue, backpressure, orchestration]
 description: "Eine C#-Übung zu bounded Channels, verworfenen Nachrichten und verlässlicher Auftragsannahme."
 ---
@@ -50,6 +50,40 @@ Zwei weitere Fälle zeigen: `WriteAsync` wartet im Modus `Wait` auf freien Platz
 3. **Offene Arbeit wiederfinden:** Beim Start und über einen begrenzten Abgleich liest der Worker offene Aufträge aus dem führenden Speicher. So kann er auch den Fall behandeln, dass der Auftrag gespeichert wurde, der Prozess aber vor dem Weckhinweis ausfiel. Vor der Ausführung braucht er einen gültigen Claim.
 
 Das ist ein Entwurf, keine Messung der Produktionszuverlässigkeit. Der nächste überprüfbare Schritt ist die [Reservierung erst nach Commit](sqlite-claim-erst-nach-commit.md). Der [Crash nach der Zielwirkung](crash-nach-ziel-commit.md) ist eine weitere, getrennte Abnahme.
+
+## Praxisbefund: Auch Verlustzähler können falsche Sicherheit vermitteln
+
+Ein realer Quellbefund aus dem archivierten Avalonia-Diagnoseprojekt **Metriclonia**: Im Monitor werden UDP-Datagramme in einen begrenzten Channel mit 4.096 Einträgen und `DropWrite` gelegt. Der Zähler für verworfene Pakete steigt nur, wenn `TryWrite` den Wert `false` zurückgibt. [Konfiguration](https://github.com/wieslawsoltes/Metriclonia/blob/45216c000c3dd425d92e10a1ebf8e683f3962fee/Metriclonia.Monitor/Metrics/UdpMetricsListener.cs#L45-L51) · [Zählung und Abschlussmeldung](https://github.com/wieslawsoltes/Metriclonia/blob/45216c000c3dd425d92e10a1ebf8e683f3962fee/Metriclonia.Monitor/Metrics/UdpMetricsListener.cs#L99-L113).
+
+Das Monitorprojekt zielt auf .NET 9. In [System.Threading.Channels 9.0.0](https://github.com/dotnet/runtime/blob/9d5a6a9aa463d6d10b0b0ba6d5982cc82f363dc3/src/libraries/System.Threading.Channels/src/System/Threading/Channels/BoundedChannel.cs#L415-L445) liefert `TryWrite` bei vollem Puffer in `DropWrite` dennoch `true`. Beim beendeten Schreibende liefert es dagegen [`false`](https://github.com/dotnet/runtime/blob/9d5a6a9aa463d6d10b0b0ba6d5982cc82f363dc3/src/libraries/System.Threading.Channels/src/System/Threading/Channels/BoundedChannel.cs#L368-L372). Ohne den separaten Drop-Callback zählt dieser Code also die regulären Pufferverluste nicht. Das ist eine anhand des Quellcodes belegte Lücke in der Messmethode, keine Aussage über die im realen Betrieb verlorene Anzahl. Die Anwendung wurde nicht ausgeführt.
+
+Für eine verlusttolerante Messwert-Warteschlange lässt sich die Zählung so trennen (C#-Skizze; in diesem Abschnitt nicht erneut kompiliert):
+
+```csharp
+long droppedByCapacity = 0;
+long rejectedAfterClose = 0;
+var channel = Channel.CreateBounded<string>(
+    new BoundedChannelOptions(4096) {
+        FullMode = BoundedChannelFullMode.DropWrite
+    },
+    itemDropped: _ => Interlocked.Increment(ref droppedByCapacity));
+
+void Offer(string item)
+{
+    if (!channel.Writer.TryWrite(item))
+        Interlocked.Increment(ref rejectedAfterClose);
+}
+```
+
+Der [Callback ist eine eigene Option](https://github.com/dotnet/runtime/blob/9d5a6a9aa463d6d10b0b0ba6d5982cc82f363dc3/src/libraries/System.Threading.Channels/src/System/Threading/Channels/Channel.cs#L55-L72). Der oben verlinkte bereits ausgeführte C#-Versuch belegt die Drop-Modi. Der Callback zählt nur lokale Channel-Verwerfungen. Er erfasst weder Datagramme, die den Prozess nie erreichen, noch fehlerhaft dekodierte Daten, und schon gar nicht erfolgreich abgeschlossene Agentenaufträge.
+
+**Python-Vergleich:** `asyncio.Queue.put_nowait` unterscheidet in CPython 3.13 ausdrücklich [`QueueFull` und `QueueShutDown`](https://github.com/python/cpython/blob/v3.13.5/Lib/asyncio/queues.py#L156-L173). Der [vollständige Python-Test](../../beispiele/channel-auftragsvertrag/PythonQueueLoss.py) belegt diesen Unterschied:
+
+```sh
+python3.13 beispiele/channel-auftragsvertrag/PythonQueueLoss.py
+```
+
+Die beiden Tests liefen am 23.12.2026 mit CPython 3.13.5 zweimal erfolgreich. Bei Kapazität eins wurden aus A, B und anschließend C nach Shutdown genau ein Eintrag angenommen, einer wegen vollem Puffer und einer wegen geschlossenem Schreibende abgelehnt. Im zweiten Versuch wurden von drei simulierten Eingängen nur A angenommen und B/C als Kapazitätsablehnungen gezählt. Kein UDP-Test, keine .NET-9-Laufzeitmessung, keine Serverlastmessung. Für Agenten-Aufträge müssen Eingang, Annahme, Verwerfung, Abschluss und fachliche Wirkung ohnehin getrennt erfasst werden.
 
 ## Quellen
 
