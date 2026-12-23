@@ -1,7 +1,7 @@
 ---
 title: "Evals und Tracing für einen kleinen .NET-Agenten"
 kind: guide
-updated: 2026-12-13
+updated: 2026-12-23
 tags: [dotnet, evaluation, tracing, tool-calling, tests, agentic]
 ---
 
@@ -50,6 +50,38 @@ Synthetischer Workspace, fester Datenstand. Ein Agent kennt in der Recherchephas
 - **End-to-End**: vollständig bestandene Szenarien pro Profil; zusätzlich Timeout, Abbruch und Fehlerklasse getrennt. Latenz pro Schritt sowie Gesamtzeit aufzeichnen. Bei kleiner Stichprobe lieber Einzelwerte und Median veröffentlichen als ein scheinpräzises p95-Ranking. Fehlende Tokenmetrik als „nicht verfügbar“ erfassen, nicht als Null.
 
 Ein semantischer LLM-Evaluator kann später Antwortqualität bewerten, etwa ob eine Zusammenfassung die Frage abdeckt. Für Werkzeugwahl, Rechte und SQLite-Effekte ist die Anwendung selbst der verlässlichere Prüfer. [Microsoft.Extensions.AI.Evaluation](https://learn.microsoft.com/en-us/dotnet/ai/evaluation/libraries) bietet dafür unterschiedliche Evaluator-Arten; einige nutzen ein Modell oder externe Dienste. Für dieses lokale Labor sind sie nicht erforderlich.
+
+## Zeitvergleich: Nur erfolgreiche Läufe zu zählen verzerrt das Ergebnis
+
+Ein Team kann die erfolgreichen Aufträge schneller abgeben und gleichzeitig mehr Aufträge verfehlen. Im Betrieb zählt die fachlich geprüfte Abgabe, nicht der erste Antwort-Chunk. Lege vor dem Vergleich Aufgaben, Abnahmeprüfungen, gemeinsames Beobachtungsfenster und gewünschte Zuverlässigkeit fest. Ein fehlender Auftrag ist kein schneller Erfolg.
+
+**Drei verschiedene Messgrößen (Quellenprüfung 23.12.2026):**
+
+- [Anthropic, Scaling Agents, Abb. 10–11 (15.12.2026)](https://www.anthropic.com/institute/scaling-agents): Der Fortschrittsvergleich von Agententeams mittelt normalisierte Qualität über 14 interne Aufgaben; in Abb. 11 ist das Ergebnis des größten Teams am Laufende die Referenz. Die 95-%-Marke dieses Mittels ist keine Bestehensquote von 95 Prozent und kein Nachweis für einen anderen Server. Auch die Schwellenreferenz in Abb. 10 ist anders.
+- [METR, Time Horizons, FAQ](https://metr.org/time-horizons/): Der dortige 50-%-Time-Horizon bezeichnet die anhand menschlicher Bearbeitungsdauer kalibrierte Aufgabenschwierigkeit bei geschätzter Erfolgswahrscheinlichkeit; nicht die beobachtete Ausführungszeit des Agenten. Für den eigenen Durchsatzvergleich muss die reale Uhrzeit separat erfasst werden.
+- [METR, o3/o4-mini Evaluation, 16.04.2025, Result Aggregation](https://metr.org/evaluations/openai-o3-report/): HCAST reduziert Versuche auf aufgabenspezifisch definierten Erfolg/Misserfolg. Im separat ausgewerteten RE-Bench können mehrere kürzere Versuche unter demselben Gesamtzeitbudget zusammengefasst werden; der beste erreichte Score zählt. Das ist eine spezifizierte Auswahlstrategie, nicht die Erfolgsrate eines einzelnen Versuchs. Die Rechenzeit der verworfenen Kandidaten ist weiterhin aufzuwenden. Siehe auch [METR, Metrics of Agent Ability](https://metr.org/notes/2026-07-24-metrics-of-model-ability/) für die Unterscheidung fester Budgets und ganzer Leistungskurven.
+
+### Praxisprobe: Ein schneller Erfolgsmedian ist kein zuverlässiger Durchsatz
+
+**Eigener deterministischer Rechentest, keine Modellmessung:** Vier identische geplante Versuch-IDs je Profil, maximal zehn erfundene Zeiteinheiten. Das Abnahmeorakel ist im Beispiel bereits als Eingabedatum festgelegt. Die Tokenwerte sind künstliche Zähler, keine gemessenen Tokens.
+
+| Messgröße | Serieller Prüfsatz | Paralleler Prüfsatz |
+| --- | ---: | ---: |
+| Akzeptierte Versuche bis zur Frist | 4/4 (100 %) | 2/4 (50 %) |
+| Zeitpunkt der Akzeptanz je erfolgreichem Versuch | 6, 7, 8, 9 | 2, 3 |
+| Median nur erfolgreicher Versuche | 7,5 | 2,5 |
+| Zeit bis mindestens 3/4 aller Versuche akzeptiert sind | 8 | innerhalb der Frist nicht erreicht |
+| Verwendete Token-Zähler aller Versuche, inklusive Fehlschläge | 400 | 495 |
+
+Das parallele Profil wirkt im bedingten Median dreimal schneller, besteht aber nur die Hälfte der Versuche. Der Median der erfolgreichen Fälle ist als **bedingte** Kennzahl sinnvoll, jedoch nicht als Ersatz für die Erfolgsquote oder die Zeit bis zur vorab festgelegten Erfolgsquote. Eine Überschreitung der Frist wird nicht rückwirkend als Erfolg innerhalb des Fensters ausgegeben. Ein fehlender oder doppelt gemeldeter Versuch macht die Auswertung unvollständig; fehlende Tokenwerte bleiben unbekannt.
+
+Ein zweiter Prüffall vergleicht zwei Aufgaben mit normierter Qualität 1,00 und 0,90 gegen zwei Aufgaben mit jeweils 0,95. Beide Mittelwerte sind exakt 0,95. Bei einer Abnahmegrenze von 0,95 bestehen im ersten Fall nur eine, im zweiten beide Aufgaben. Deshalb das fachliche Soll pro Aufgabe und die aggregierte Qualität separat ausweisen.
+
+**Ausführen:** [Vollständige Python-Standardbibliotheksprobe](../../beispiele/agenten-evals/acceptance_time_probe.py) mit `python beispiele/agenten-evals/acceptance_time_probe.py` aus dem Repository-Stamm. Die fünf Tests prüfen Erfolgsmedian, Zeit bis zur gewünschten Quote, späte Annahme und fehlende Telemetrie, fehlende/doppelte/nicht beendete Versuche sowie das unterschiedliche Verhalten von Mittelwert und Einzelfallgrenze. Ausgeführt mit CPython 3.12.16; kein Modell, keine Netzwerkverbindung im Testprogramm, kein C#-Lauf. Im .NET-Host dieselbe Versuch-ID, den monotonen Zeitmesser und das separate fachliche Abnahmeereignis nutzen; nicht aus dem Ende eines Tracing-Spans auf die Abnahme schließen.
+
+**Realer Prüfplan:** Gleiche Aufgaben und Startzustände, Modell- und Runtime-Profile, Token-/Zeitlimits und Toolrechte, feste Abnahmeprüfung, wiederholte gepaarte Läufe. Für serielle und parallele Läufe je Versuch die Zeit bis zur bestätigten Abnahme, Abbruch/Timeout, gesamte Input-/Output-/Cache-Zähler (soweit bekannt), Transportwiederholungen, Ressourcenbelegung sowie die Wartezeit einer unabhängigen kurzen Chat-Anfrage aufzeichnen. Kein zusätzliches Modell oder veränderter Prompt pro Profil. Bei Best-of-k die Anzahl und alle verbrauchten Aufrufe einschließlich verworfener Kandidaten erfassen; nicht bloß den Sieger zählen. Geschichtete Auswertung nach Aufgabenart und Abhängigkeitsstruktur. Ohne tatsächliche Modell-/Servermessung sind keine Speedup- oder Kostenbehauptungen für ein konkretes Gerät möglich.
+
+Der Prüfplan konkretisiert [Handbuch Kap. 11.5 Evaluation](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md), das vergleichbare Bedingungen, Wiederholungen und getrennte Sicherheits-Gates bereits fordert. Die [Auftrags- und Slotzustände](agentenparallelitaet-und-fachlicher-abschluss.md) erklären, weshalb ein abgebrochener Versuch noch Ressourcen halten kann.
 
 ## Erfahrungsbericht: Test bestanden ist nicht Review bestanden
 
