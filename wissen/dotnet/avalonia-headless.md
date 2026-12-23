@@ -1,7 +1,7 @@
 ---
 title: "AvaloniaUI: Headless-Tests als Feedback für Coding-Agenten"
 kind: guide
-updated: 2026-12-20
+updated: 2026-12-23
 tags: [avalonia, dotnet, xunit, testing]
 ---
 
@@ -153,3 +153,21 @@ Konkreter Fall: In [B-Studio PR #164](https://github.com/MaikHo/MaiksB-Studio/pu
 **Öffentlicher Praxisfall:** Im [roten B-Studio-Gruppenlauf](https://github.com/MaikHo/MaiksB-Studio/actions/runs/50655236153/job/156305576955) brach der Test zum Speichern und Wiederöffnen eines Experiments in `PushFrame` ab. Der isolierte Test war laut [PR #204](https://github.com/MaikHo/MaiksB-Studio/pull/204) grün. Korrigiert wurde ein anderer Test: Er wartete nun auf das Ende seines zuvor blockierten Refresh-Commands und prüfte den aktualisierten Text, bevor er sein Fenster schloss. Im [nachfolgenden Main-Lauf](https://github.com/MaikHo/MaiksB-Studio/actions/runs/50662672070) war Headless wieder grün. Der genaue frühere Threadablauf ist damit nicht bewiesen.
 
 **Für die eigene Fehlersuche:** Den roten Test erst einzeln und dann in derselben Gruppe ausführen. Im Gruppenlauf auch Tests prüfen, die Hintergrundarbeit freigeben, ohne deren Abschluss abzuwarten. Den Übergang mit einem kontrollierten Signal und begrenzter Wartezeit prüfen, statt Sleep, Testreihenfolge oder globale Isolation als Reparatur zu verwenden. Dieser Abschnitt wertet öffentliche Quellen und vorhandene Läufe aus; kein zusätzlich ausgeführter Test und keine native GUI-Abnahme.
+
+
+### Testanwendung und Isolation bewusst registrieren
+
+**Quellenprüfung am 23.12.2026, Avalonia 11.3.9.** Die [offizielle xUnit-Anleitung](https://docs.avaloniaui.net/docs/testing/headless-xunit#initialize-xunit-tests) sieht eine Registrierung der gewünschten Testanwendung auf Assembly-Ebene vor. Der [geprüfte Quellcode](https://github.com/AvaloniaUI/Avalonia/blob/4e302560fc9f84de1fe64360e29165574cf2ea65/src/Headless/Avalonia.Headless/HeadlessUnitTestSession.cs#L266-L294) zeigt die Konsequenz einer fehlenden Registrierung: Der Harness verwendet dann die allgemeine Klasse `Application` statt der eigenen App. Ohne weitere Einrichtung fehlen damit möglicherweise projektspezifische Styles, Ressourcen oder Dienste. Das Attribut `AvaloniaFact` allein ist kein Nachweis dafür, dass die echte Anwendung gestartet wurde.
+
+Die Standardisolation in dieser Version ist `PerTest`. [EnsureIsolatedApplication](https://github.com/AvaloniaUI/Avalonia/blob/4e302560fc9f84de1fe64360e29165574cf2ea65/src/Headless/Avalonia.Headless/HeadlessUnitTestSession.cs#L153-L176) richtet den AppBuilder für jeden Dispatch in einem eigenen Locator-Scope ein und setzt den Dispatcher zurück. Ein statisches boolesches Feld, das nach einem einmaligen manuellen Setup im ersten Test auf `true` bleibt, ist folglich kein geeigneter Nachweis der Initialisierung des nächsten Tests. Der alternative `PerAssembly`-Modus teilt die Anwendung und verlangt eine eigene Bereinigung gemeinsam genutzter Zustände; er ist keine pauschale Reparatur für unklare Gruppenfehler.
+
+**Prüfplan für C# (nicht ausgeführt):** Einen Test-AppBuilder mit derjenigen Anwendung definieren, deren Styles und Dienste das Prüforakel tatsächlich benötigt. Die Assembly einmal über `AvaloniaTestApplication` registrieren und dem Harness die Einrichtung überlassen. Bei einer produktiven App, die beim Start externe Dienste öffnet, stattdessen eine bewusst kontrollierte Test-App mit denselben relevanten Styles und synthetischen Diensten verwenden.
+
+| Prüfung | Erwartung |
+| --- | --- |
+| Zwei getrennte `AvaloniaFact`-Tests mit Standardisolation starten | Beide sehen den vorgesehenen Anwendungstyp und die erwartete Ressource. |
+| In jedem Test eine gebundene ListBox mit eindeutigem Testobjekt sichtbar machen und Layout verarbeiten | Der tatsächlich erzeugte Item-Container enthält das erwartete Objekt; der ViewModel-Getter allein genügt nicht. |
+| Registrierung in separater Negativprobe weglassen; keine manuelle Nachinitialisierung | Der Test muss an der fehlenden App oder Ressource scheitern, nicht nur an einem späteren beliebigen UI-Fehler. |
+| Alte einmalige Setup-Hilfe absichtlich verwenden, beide Tests ohne anderweitige Änderungen ausführen | Ermitteln, ob die zweite Testanwendung korrekt eingerichtet ist; bei Abweichung die Setup-Hilfe korrigieren, nicht die fachliche Assertion lockern. |
+
+Das präzisiert die unabhängigen Prüfkriterien aus [Handbuch Kap. 9.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/09_Professionelle_Softwareentwicklung/05_Tests.md). **Grenze:** Hier wurden ausschließlich öffentliche Quellen geprüft. Kein neuer .NET-Test, keine native GUI-Abnahme und kein Beweis, dass eine fehlende App-Registrierung einen konkreten `PushFrame`-Fehler verursacht. Initialisierungstreue, Dispatcher-Lebenszyklus und fachliche Assertions bleiben getrennte Fragen.
