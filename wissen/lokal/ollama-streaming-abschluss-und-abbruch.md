@@ -95,6 +95,39 @@ In Python 3.12 verhält sich [`asyncio.wait_for`](https://github.com/python/cpyt
 
 **Synthetische Probe, Python 3.12.16:** Drei Fälle mit `asyncio.Event` statt Sleeps: Während der blockierten Aufräumarbeit war `wait_for` noch nicht beendet. Nach Freigabe kam entweder `TimeoutError` oder, bei bewusst abgefangenem Abbruch, der verspätete Wert. In der Kontrollprobe mit `wait` lief der Task weiter und sein Besitzer konnte den späteren Abschluss abholen. Kein HTTP- oder Modellaufruf. Für beide Clients gilt: Client-Timeout, Ende des lokalen Tasks und bestätigtes Ende der Serverarbeit getrennt erfassen. Einen Modellslot nicht allein wegen einer lokal abgelaufenen Wartefrist als frei melden.
 
+### Eine abgelaufene Deadline vor der Abschlussentscheidung erneut prüfen
+
+Ein Stream-Adapter kann das letzte Textstück bereits geliefert haben, bevor er den Abschlussgrund verarbeitet. Zwischen diesen beiden Schritten kann der Nutzer den Auftrag abbrechen oder die Frist verstreichen. Ein bereits gepufferter Terminaldatensatz braucht beim nächsten Abruf möglicherweise keinen neuen asynchronen Lesevorgang. Die Klassifikation des Abschlusses ist daher eine eigene Grenze: Ein wirksamer Timeout am HTTP-Read garantiert nicht, dass die Anwendung diese Grenze rechtzeitig erreicht.
+
+**Quellenvergleich:** In CPython 3.12.16 plant [asyncio.Timeout.reschedule](https://github.com/python/cpython/blob/v3.12.16/Lib/asyncio/timeouts.py#L50-L75) einen bereits vergangenen Zeitpunkt mit `call_soon` ein. Erst der [Timeout-Callback](https://github.com/python/cpython/blob/v3.12.16/Lib/asyncio/timeouts.py#L121-L126) fordert die Cancellation an; `expired()` beschreibt den Zustand des Context Managers, nicht einfach den Vergleich mit der Uhr. Beim [Kontextende](https://github.com/python/cpython/blob/v3.12.16/Lib/asyncio/timeouts.py#L97-L119) wird ein noch ausstehender Callback wieder abbestellt. In .NET 10 prüft [CancellationToken.ThrowIfCancellationRequested](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Private.CoreLib/src/System/Threading/CancellationToken.cs#L347-L369) das tatsächliche Cancellation-Signal; ein Zeitbudget lässt sich zusätzlich mit dem monotonen [TimeProvider.GetElapsedTime](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/Common/src/System/TimeProvider.cs#L83-L125) prüfen.
+
+**Ausgeführte Python-Probe (23.12.2026):** [Vollständiger Prüfsatz](../../beispiele/ollama-stream-abschluss/terminal_deadline_probe.py), CPython 3.12.16, Standardbibliothek, fünf Tests dreimal bestanden. Die künstliche asynchrone Quelle liefert zuerst Text und dann einen bereits verfügbaren Abschlussgrund. Nach dem Text setzt der Test die Deadline bewusst in die Vergangenheit. Kein Sleep mit frei gewählter Zeitspanne, kein Modellserver und kein HTTP. Die folgenden Ergebnisse zeigen den Unterschied zwischen Zeitprüfung und einer Cancellation, die erst im Event Loop verarbeitet wird.
+
+| Beim erneuten Abruf des Abschlusses | Beobachtetes Ergebnis |
+| --- | --- |
+| Keine neue Suspension und keine eigene Zeitprüfung | `OutputLimit` trotz abgelaufener Frist; `timeout.expired()` ist noch falsch. |
+| Expliziter Vergleich mit monotoner Deadline | `Deadline` statt `OutputLimit`. |
+| Kooperative Suspension mit `await asyncio.sleep(0)` | Der geplante Callback führt zum `TimeoutError`. |
+| Bereits gesetztes eigenes Abbruchsignal und abgelaufene Frist | Beispielrichtlinie entscheidet `Cancelled`. |
+| Rechtzeitige Verarbeitung | `length`, `stop` und unbekannter Grund bleiben getrennt. |
+
+Für einen Host mit getrenntem Nutzerabbruch und Gesamtzeitbudget kann eine C#-Abschlussentscheidung beispielsweise so aussehen. **Quellengestützter Prüfplan, hier nicht kompiliert oder ausgeführt**:
+
+```csharp
+// started kommt von derselben monotonen Uhr wie die Zeitprüfung.
+userCancellation.ThrowIfCancellationRequested();
+if (deadlineCancellation.IsCancellationRequested ||
+    clock.GetElapsedTime(started) >= totalBudget)
+{
+    return TerminalStatus.Deadline;
+}
+return ClassifyProviderReason(doneReason);
+```
+
+Der externe Abbruch hat hier bewusst Vorrang, wenn beide Bedingungen bereits beobachtet wurden. Das ist eine gewählte Host-Richtlinie, nicht eine Garantie des Providers über die zeitliche Reihenfolge konkurrierender Ereignisse. Eine Cancellation kann unmittelbar nach der Prüfung eintreffen; dieser Code beweist weder einen atomaren Abschluss noch ein Ende der Modellserverarbeit. Bei einer toolgebundenen Änderung muss die fachliche Freigabe und der Nachweis weiterhin an der tatsächlichen Wirkungsgrenze liegen.
+
+Die bestehende [Handbuchstelle Provider und APIs](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/06_Provider_und_APIs.md) fordert bereits typisierte Fehler und durchgereichten Abbruch. Die Probe konkretisiert diesen Vertrag, ohne einen Fehler im Handbuch nachzuweisen. Für [Agentenparallelität und Budgets](../agentic/kontext-und-run-budgets.md) ist eine lokale Deadline-Meldung damit weiterhin kein Beleg dafür, dass ein Inferenzslot wieder frei ist.
+
 ### Go SDK in v0.40.22: Teiltext vor dem Abbruch bleibt Teiltext
 
 Die [Ollama-Release-Notes zu v0.40.22](https://github.com/ollama/ollama/releases/tag/v0.40.22) nennen die Erkennung unterbrochener Streams im Go SDK und in der Desktop-App. Der [versionierte Go-Quellcode](https://github.com/ollama/ollama/blob/v0.40.22/api/client.go#L292-L347) zeigt die Prüfung für native Chat-/Generate-Streams: Ein Callback kann bereits Text erhalten haben; fehlt bei regulärem Streaming der Abschluss, gibt der Gesamtaufruf einen Fehler zurück. Die Prüfung gilt nicht als allgemeines Protokoll für Debug-Rendering, nicht gestreamte Antworten oder OpenAI-kompatibles SSE. In C# und Python muss ein eigener NDJSON-Adapter den Abschluss weiterhin selbst prüfen. Quellenprüfung 13.12.2026, kein eigener Modelllauf.
