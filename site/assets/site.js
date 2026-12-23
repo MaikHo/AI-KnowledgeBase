@@ -56,7 +56,33 @@ if (searchDialog && searchTrigger && typeof searchDialog.showModal === 'function
     }
     search.querySelector('input')?.focus();
   });
-  searchDialog.addEventListener('close', () => searchTrigger.focus());
+  let selectedSearchTarget = null;
+  searchDialog.addEventListener('click', (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey ||
+        event.shiftKey || event.altKey) return;
+    const link = event.target.closest?.('#search a[href]');
+    if (!link || link.hasAttribute('download') ||
+        (link.target && link.target.toLowerCase() !== '_self')) return;
+    const destination = new URL(link.href, window.location.href);
+    const current = new URL(window.location.href);
+    if (destination.origin !== current.origin || destination.pathname !== current.pathname ||
+        destination.search !== current.search || !destination.hash) return;
+    let id;
+    try { id = decodeURIComponent(destination.hash.slice(1)); } catch { return; }
+    selectedSearchTarget = document.getElementById(id);
+    if (selectedSearchTarget) searchDialog.close();
+    // Keep the browser's default anchor navigation (including history and scrolling).
+  });
+  searchDialog.addEventListener('close', () => {
+    const target = selectedSearchTarget;
+    selectedSearchTarget = null;
+    if (target) {
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+    } else {
+      searchTrigger.focus({ preventScroll: true });
+    }
+  });
 }
 
 const status = document.querySelector('#interaction-status');
