@@ -243,3 +243,40 @@ if (!channel.Reader.TryRead(out int value) || value != 0 || channel.Reader.TryRe
     throw new Exception("canceled write reached the buffer");
 Console.WriteLine("capacity=1 waiting=24 canceled=24");
 ```
+
+### Erfolgreiches Schreiben ist nicht immer eine Aufnahmebestätigung
+
+**Quellenprüfung 23.12.2026 (.NET 10.0.0):** Bei einem vollen `Channel<T>` mit Kapazität eins enthält der Puffer bereits Auftrag A. Ein anschließendes `TryWrite(B)` kann je nach `FullMode` unterschiedliche Folgen haben:
+
+| FullMode | Rückgabe | Im Puffer | Verworfen |
+| --- | --- | --- | --- |
+| Wait | false | A | keiner; B nicht aufgenommen |
+| DropWrite | true | A | B |
+| DropOldest | true | B | A |
+| DropNewest | true | B | A |
+
+Bei mehr als einem gepufferten Element unterscheiden sich die beiden letzten Modi: `DropOldest` entfernt das älteste, `DropNewest` das zuletzt gepufferte Element. Der [Implementierungspfad von TryWrite](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Threading.Channels/src/System/Threading/Channels/BoundedChannel.cs#L412-L441) zeigt auch, dass der optionale `itemDropped`-Callback nach Freigabe der internen Sperre aufgerufen wird. Die [Originaltests](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Threading.Channels/tests/BoundedChannelTests.cs#L329-L399) prüfen erfolgreiche Schreibrückgaben trotz Verlusten und den Callback außerhalb der Sperre.
+
+Eine weitere wichtige Grenze ergibt sich daraus: Wirft der Callback beim Ersetzen eines Elements eine Ausnahme, wurde das neue Element bereits eingereiht. Ein blindes Retry aufgrund dieser Ausnahme wäre also keine sichere Rückabwicklung. Der Callback ist auch keine dauerhafte Bestätigung für den gesamten Auftrag oder eine atomare Transaktion mit einem externen Task Store. Er sollte kurz sein, keine ungeplanten Ausnahmen nach außen geben und die Identität verworfener Arbeit eindeutig erfassen. Für verbindliche Arbeitsaufträge bietet sich der Modus `Wait` mit begrenzten wartenden Producern oder eine explizite Ablehnung an; absichtliches Verwerfen eignet sich eher für ersetzbare Status- oder Fortschrittsmeldungen.
+
+**Kleine C#-Gegenprobe (aus dem Quellcode abgeleitete Erwartung, nicht ausgeführt):**
+
+```csharp
+using System.Threading.Channels;
+
+var dropped = new List<string>();
+var channel = Channel.CreateBounded<string>(new BoundedChannelOptions(1)
+{
+    FullMode = BoundedChannelFullMode.DropWrite
+}, dropped.Add);
+
+if (!channel.Writer.TryWrite("A") || !channel.Writer.TryWrite("B"))
+    throw new Exception("unexpected write result");
+
+if (!channel.Reader.TryRead(out string? kept) || kept != "A" ||
+    dropped.Count != 1 || dropped[0] != "B")
+    throw new Exception("unexpected drop behavior");
+```
+
+Der vorangehende Python-Versuch mit `asyncio.Queue.put_nowait` zeigt dagegen explizite Ablehnung über `QueueFull` bei voller Queue; ein selbst implementierter Drop-Adapter müsste eigene Regeln für verworfene Aufträge definieren. Für den Leistungsvergleich zählen abgelehnte und verworfene Aufträge getrennt von aufgenommenen, abgeschlossenen und fachlich abgenommenen Aufträgen. Die .NET-Aussagen sind hier durch Quellcode und Originaltests belegt, nicht durch einen neuen Lauf des C#-Beispiels oder eine Modellserver-Messung.
+
