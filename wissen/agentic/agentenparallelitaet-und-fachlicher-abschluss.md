@@ -1,7 +1,7 @@
 ---
 title: "Agentenparallelität: Warteschlange, Abbruch und fachlicher Abschluss"
 kind: guide
-updated: 2026-12-22
+updated: 2026-12-23
 tags: [agentic-ai, orchestration, context-engineering, budgets, python, dotnet, testing]
 description: "Warum ein freier Slot, Queue-Abschluss oder Task-Fehler noch keinen erledigten Auftrag beweist."
 ---
@@ -62,9 +62,30 @@ Für einen C#-Worker können deshalb zwei Aufgaben längst aus der Queue entnomm
 Zwei versionierte Quellenbeispiele zeigen, weshalb eine lokale Agentenlimitierung beim Delegieren nicht unbedingt ein globales Auftragsbudget darstellt.
 
 - **OpenAI Agents SDK Python v0.29.0:** Der Runner erhöht seinen eigenen Turn-Zähler; ein Handoff bleibt im selben Lauf. Ein Agent als Tool startet dagegen einen eigenen Runner mit eigenem Turn-Limit. Zwar kann ein Tool-Kontext das Usage-Objekt teilen, daraus entsteht jedoch kein gemeinsames Zulassungsbudget. Im Streaming kann Usage bis zum letzten Chunk unvollständig sein. [Runner](https://github.com/openai/openai-agents-python/blob/853434bcd78ca542363ead8504d20cd56a49d011/src/agents/run.py#L854-L889) · [Agent.as_tool](https://github.com/openai/openai-agents-python/blob/853434bcd78ca542363ead8504d20cd56a49d011/src/agents/agent.py#L999-L1026) · [Usage-Kontext](https://github.com/openai/openai-agents-python/blob/853434bcd78ca542363ead8504d20cd56a49d011/src/agents/run_context.py#L214-L228).
-- **Pydantic AI v2.83.0:** Request-Limits und Request-Zählung sind an den Run-/Usage-Vertrag gebunden; ein gezählter Modell-Response ist nicht automatisch jeder HTTP-Versuch. Die Implementierung enthält eine Reservierung für gleichzeitig laufende Agenten, die dasselbe Usage-Objekt teilen. Eine lokale Objektzuordnung ist keine dauerhafte, verteilte Reservierung. [UsageLimits](https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbdbcfb6d20b6c7/pydantic_ai_slim/pydantic_ai/usage.py#L552-L624) · [Reservierungslogik](https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbdbcfb6d20b6c7/pydantic_ai_slim/pydantic_ai/_usage_reservations.py#L51-L73) · [Gegenproben im Upstream-Testcode](https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbdbcfb6d20b6c7/tests/test_usage_limits.py#L2395-L2463).
+- **Pydantic AI v2.83.0:** Request-Limits und Request-Zählung sind an den Run-/Usage-Vertrag gebunden; ein gezählter Modell-Response ist nicht automatisch jeder HTTP-Versuch. Die Implementierung enthält eine Reservierung für gleichzeitig laufende Agenten, die dasselbe Usage-Objekt teilen. Eine lokale Objektzuordnung ist keine dauerhafte, verteilte Reservierung. [UsageLimits](https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbbdcfb6d20b6c7/pydantic_ai_slim/pydantic_ai/usage.py#L552-L624) · [Reservierungslogik](https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbbdcfb6d20b6c7/pydantic_ai_slim/pydantic_ai/_usage_reservations.py#L51-L73) · [Gegenproben im Upstream-Testcode](https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbbdcfb6d20b6c7/tests/test_usage_limits.py#L2395-L2463).
 
 Die SDK-Quellen und die verlinkten Upstream-Tests wurden gelesen, nicht selbst ausgeführt. Es handelt sich nicht um ein Benchmark-Ergebnis und nicht um einen allgemeinen Vergleich der SDKs.
+
+### Praxisprobe: Dasselbe Usage-Objekt ist noch kein gemeinsames Budget
+
+Pydantic AI verwaltet die noch nicht abgeschlossenen Reservierungen in einer lokalen Tabelle, die nach der Identität des `RunUsage`-Objekts unterscheidet. `request_limit` begrenzt die in die Historie übernommenen Modellantworten, nicht jeden einzelnen Transportversuch. Eine laufende Anfrage wird nur dann reserviert, wenn für diesen Lauf ein Request-Limit gesetzt ist. Die Reservierung ist kein dauerhaft gespeicherter Zähler.
+
+**Eigene Versuche vom 23.12.2026:** CPython 3.12.16, installiertes `pydantic-ai-slim==2.83.0`, ausschließlich lokale FunctionModels. Vier Fälle, jeweils zweimal am unveränderten Testskript grün. Die Modellaufrufe werden über Events beziehungsweise eine Queue synchronisiert, nicht über willkürliche Schlafzeiten.
+
+| Fall | Beobachtung |
+| --- | --- |
+| A und B verwenden dasselbe Usage-Objekt, beide Request-Limit 1 | Während A im Modell wartet, bleibt der Zähler bei 0. B wird trotzdem vor seinem Modellaufruf abgewiesen. Nach A: Requests = 1. |
+| A und B verwenden zwei getrennte, anfänglich wertgleiche Usage-Objekte, jeweils Limit 1 | Beide Modellfunktionen laufen gleichzeitig. Beide Zähler ergeben anschließend jeweils 1. Es gibt kein gemeinsames Limit. |
+| A verwendet dasselbe Usage-Objekt wie B, jedoch ohne Request-Limit; B hat Limit 1 | Beide Modellfunktionen werden zugelassen. Nach Abschluss steht der gemeinsame Zähler auf 2. B ist nicht durch eine globale Schranke geschützt, wenn A nicht daran teilnimmt. |
+| Modellfunktion A wirft einen Fehler; B verwendet danach dasselbe Usage-Objekt und Limit 1 | A wurde tatsächlich aufgerufen, wird aber nicht als abgeschlossene Antwort gezählt. B darf anschließend laufen, Requests = 1 bei zwei beobachteten Modellfunktionsversuchen. |
+
+Die dritte Probe ist keine Sicherheitslücke; sie zeigt eine bewusst uneinheitliche Host-Konfiguration. Der vierte Fall behauptet nicht, dass die fehlgeschlagene Provider-Anfrage keine Kosten verursachen würde. Genau dafür muss ein Host **Versuche, tatsächliche aktive Arbeit, akzeptierte Antworten und Token-/Kostenverbrauch separat** erfassen.
+
+**Ausführen:** In einer isolierten Python-3.12-Umgebung die [festgehaltenen Paketversionen](../../beispiele/agentenparallelitaet/pydantic-requirements.txt) installieren (`python -m pip install -r pydantic-requirements.txt`) und die [vollständige Probe](../../beispiele/agentenparallelitaet/pydantic_reservation_probe.py) mit `python pydantic_reservation_probe.py` ausführen. Die Probe deaktiviert reale Modellrequests, Versionscheck und Banner und benötigt keine Zugangsdaten. Die Installation benötigt Paketquellen; es wurde keine Netzwerkisolationsprüfung durchgeführt. Kein lokaler LLM-Server, keine tatsächlichen Modell-/Token- oder Durchsatzmessungen.
+
+**Übertragung auf .NET:** Eine pro Worker neu erzeugte Instanz eines Limiters begrenzt ebenfalls nur ihren eigenen Geltungsbereich. Eine gemeinsame Instanz löst nur die entsprechende lokale Admission-Grenze; etwa `SemaphoreSlim(1)` begrenzt aktive Slots, nicht die Gesamtzahl der Modellversuche. Für ein globales Auftragsbudget muss der Host vor dem Start dieselbe Auftrags-ID, dieselbe Policy und eine atomare Reservierung für alle teilnehmenden Worker durchsetzen. Getrennte Prozessgrenzen erfordern einen gemeinsamen autoritativen Zustand. Der C#-Vergleich ist ein Entwurfsprinzip, kein neuer .NET-Test.
+
+Quellen: [Pydantic AI v2.83.0: UsageLimits-Vertrag](https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbbdcfb6d20b6c7/pydantic_ai_slim/pydantic_ai/usage.py#L552-L624), [Identität und Reservierungstabelle](https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbbdcfb6d20b6c7/pydantic_ai_slim/pydantic_ai/_usage_reservations.py#L51-L73), [Prüfung und Freigabe](https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbbdcfb6d20b6c7/pydantic_ai_slim/pydantic_ai/_usage_reservations.py#L207-L241), [Upstream-Test zur Freigabe bei Fehlern](https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbbdcfb6d20b6c7/tests/test_usage_limits.py#L2475-L2500). Ergänzt die Architekturfrage in [Handbuch Kap. 12.3](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/12_Praxisprojekte_und_fortgeschrittene_Systeme/03_Agent-Orchestrator.md), das die Begrenzung paralleler Modellrequests dem Scheduler zuordnet.
 
 ## 5. Ein kleiner Host-Vertrag
 
