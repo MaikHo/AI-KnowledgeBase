@@ -176,6 +176,23 @@ Die Probe berührt keine Berechtigungsentscheidung aus dem Handbuch; siehe [Kap.
 
 **Betriebsfolge:** Ist nach dem Verbindungsende unklar, ob eine externe Aktion bereits wirksam war, darf der Client sie nicht blind als neue Aktion starten. Wenn vorgesehen, zuerst den fachlichen Auftrags- oder Zielzustand lesen. Transportabbruch und Rückgängigmachen bereits ausgeführter Aktionen sind verschiedene Dinge. **Nur Quellenprüfung:** Der oben beschriebene Kestrel-Loopback hat diese Abbruchpfade nicht ausgeführt; die Tabelle beschreibt die Spezifikation, nicht einen gemessenen SDK- oder Proxyvertrag.
 
+### Python-SDK 2.4.0: JSON-Antwort und Stream-Abbruch getrennt prüfen
+
+Die Aussage über das Schließen des Antwortstroms in der Revision 2026-07-28 bedeutet nicht, dass jeder HTTP-Abbruch bei jeder Antwortart denselben Worker-Stopp auslöst. Im [gepinnten Python-SDK 2.4.0](https://github.com/modelcontextprotocol/python-sdk/blob/4e6c17e5f16069c97778cdffe673e6fe2fafcaf7/src/mcp/server/streamable_http_manager.py#L84-L113) ist `json_cancel_on_disconnect` standardmäßig deaktiviert. Bei einer reinen JSON-Antwort läuft der Handler dann bis zum Ende. Die [moderne Dispatch-Route](https://github.com/modelcontextprotocol/python-sdk/blob/4e6c17e5f16069c97778cdffe673e6fe2fafcaf7/src/mcp/server/_streamable_http_modern.py#L488-L522) überwacht im anderen Fall das ASGI-Ereignis `http.disconnect` und bricht den zugehörigen Task-Group-Scope ab. Der Sonderfall `subscriptions/listen` verwendet unabhängig von der JSON-Einstellung den Stream-Pfad.
+
+**Praxisprobe, 23.12.2026:** Das tatsächlich installierte Paket `mcp==2.4.0` (Python 3.12.16, AnyIO 4.16.0) stimmt in diesen beiden Quelldateien bytegenau mit dem verlinkten Commit überein. Vier synthetische ASGI-Fälle liefen dreimal erfolgreich. Ein harmloser `tools/list`-Handler schreibt zuerst eine Markierung in eine Liste und wartet dann an einem Event. Der Test erzeugt den Disconnect nach Eintritt des Handlers.
+
+| JSON-Antwort | json_cancel_on_disconnect | Markierungen im Handler | Abbruch empfangen |
+| --- | --- | --- | --- |
+| false | false | before | ja |
+| true | false | before, after | nein |
+| true | true | before | ja |
+| false | true | before | ja |
+
+Im JSON-Defaultfall wird nur der Request-Body gelesen; kein zweiter ASGI-Receive wartet auf den Disconnect. Der Test gibt den Handler danach frei. In den übrigen Fällen beendet die empfangene Cancellation die wartende Operation; die vorherige Markierung bleibt bestehen. Das ist eine Ausführung der SDK-Route an der ASGI-Grenze, keine Messung eines TCP-Clients, TLS-Proxys, realen Datenbankeffekts oder nicht kooperativen Tools. Ein von der Route gesendeter Antwortstatus beweist nicht, dass der getrennte Client ihn erhalten hat.
+
+**Reproduzieren:** In einer isolierten Python-3.12-Umgebung `python -m pip install mcp==2.4.0 anyio==4.16.0` und anschließend [probe.py](../../beispiele/mcp-http-disconnect/probe.py) mit Python ausführen. Die Probe enthält vier Prüffälle zu den Markierungen und zum Abbruch; sie greift weder auf einen Modellserver noch auf echte Daten zu. Für C# dieselbe fachliche Gegenprobe am tatsächlich eingesetzten ASP.NET-Core-/MCP-SDK-Host durchführen und den Vertrag der betreffenden Version prüfen. Kein .NET-Lauf oder Nachweis, dass dessen Verhalten mit dem Python-SDK identisch ist.
+
 ### HTTP 404: Die Transportsitzung neu aufbauen, nicht die Fachaktion wiederholen
 
 **Quellenprüfung, 11.12.2026:** Erhält ein Client unter [MCP 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#session-management) HTTP 404 auf eine Anfrage **mit** `Mcp-Session-Id`, verlangt der Standard ein neues `InitializeRequest` **ohne** die alte ID. Das baut die Transportsitzung neu auf. Es sagt nicht, ob eine vorher angestoßene Fachaktion wirksam war, und rechtfertigt keinen automatischen erneuten Schreibaufruf. [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http#earlier-streamable-http-revisions) sieht diesen Sitzungspfad nicht vor: Ein Server, der nur diese Revision unterstützt, soll den Legacy-Header ignorieren. Ein HTTP 404 ohne alte Sitzungs-ID ist deshalb nicht über diese Wiederanlaufregel zu erklären.
