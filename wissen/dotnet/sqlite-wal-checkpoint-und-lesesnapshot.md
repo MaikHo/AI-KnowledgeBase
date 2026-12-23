@@ -1,7 +1,7 @@
 ---
 title: "SQLite WAL: Ein erfolgreicher Checkpoint kann unvollständig sein"
 kind: guide
-updated: 2026-12-21
+updated: 2026-12-23
 tags: [sqlite, wal, dotnet, python, persistenz]
 ---
 
@@ -77,6 +77,22 @@ with TemporaryDirectory() as folder:
 ### Eine Dateikopie ersetzt kein Online-Backup
 
 **Quellenprüfung vom 12.12.2026:** Die WAL-Datei gehört zum persistenten Zustand der Datenbank. Die Hauptdatei allein kann daher bereits bestätigte Änderungen vermissen; ein einzelner erfolgreicher `PASSIVE`-Checkpoint ist kein Freibrief, sie aus dem laufenden Betrieb zu kopieren. Für eine laufende Datenbank einen von SQLite unterstützten Sicherungsweg wie die [Online Backup API](https://www.sqlite.org/backup.html) verwenden und den Erfolg der Sicherung getrennt prüfen. Das ist kein Nachweis für die Wiederherstellung eines ganzen Workspaces und wurde hier nicht ausgeführt. [SQLite zur WAL-Datei](https://www.sqlite.org/wal.html#the_wal_file).
+
+### Praxisprobe: Eine formal gültige Kopie kann bestätigte Daten vermissen
+
+**Ausgeführt am 23.12.2026:** Python 3.12.16 mit SQLite 3.55.0, ausschließlich selbst erzeugte temporäre Datenbanken. Der Test hält die Quellverbindung offen, deaktiviert den Auto-Checkpoint und synchronisiert den Ausgangswert mit einem expliziten TRUNCATE-Checkpoint. Danach wird der Wert geändert und committet. Während der Kopie laufen keine zusätzlichen Schreiboperationen.
+
+| Fall | Tatsächliche Beobachtung |
+| --- | --- |
+| Nur die Hauptdatei nach dem Commit kopiert, der WAL enthält die Änderung | Die Kopie enthält weiterhin Wert 1, obwohl die Quelle bereits 2 liefert. `PRAGMA integrity_check` meldet trotzdem `ok`. |
+| Dieselbe Quelle über die Online Backup API gesichert, Ziel geschlossen und erneut geöffnet | Wert 2 und `integrity_check = ok`; die Quelle bleibt bei 2. |
+| Hauptdatei nach vollständigem Checkpoint und ohne weitere Schreiber kopiert | In genau diesem ruhenden Testfall enthält die Kopie Wert 2. Das ist kein allgemeiner Vertrag für Live-Kopien. |
+
+Eine weitere unabhängige Prüfung zeigt die Zielgrenze: Die Online Backup API ersetzt den Inhalt einer bereits vorhandenen Zieldatenbank. Im Test verschwindet deren separate Markertabelle und stattdessen wird der Quellwert gelesen. Die API selbst schützt daher kein vorhandenes Benutzerbackup vor dem Überschreiben.
+
+[Lauffähiges Testskript](../../beispiele/sqlite-wal-lesesnapshot/backup_probe.py), aus dem Repository mit `python3 beispiele/sqlite-wal-lesesnapshot/backup_probe.py` ausführen. **3/3 Tests in drei Durchläufen**, keine externen Pakete. Die Tests erzeugen und entfernen nur ihre eigenen temporären Dateien. Keine Erfolgszusage für Crash-Dauerhaftigkeit, parallele Schreiber während der Kopie, Berechtigungsprüfung, mehrere Datenbanken oder einen vollständigen Workspace-Restore.
+
+**Für C# und Python:** Verwende für die Sicherung einen eindeutig eigenen Staging-Pfad. Lese danach den erwarteten fachlichen Datenstand und die Integrität zurück; veröffentliche erst die geprüfte Datei unter einer ausdrücklichen Ziel- und Nichtüberschreibregel. `integrity_check` alleine prüft nicht, ob die letzte erwartete Änderung vorhanden ist. Die [SQLite Online Backup API](https://www.sqlite.org/backup.html), [WAL-Datei](https://www.sqlite.org/wal.html#the_wal_file) und [Python 3.12 Connection.backup](https://docs.python.org/3.12/library/sqlite3.html#sqlite3.Connection.backup) beschreiben die verwendeten Schnittstellen. Im [Microsoft.Data.Sqlite-Quellcode v10.0.15](https://github.com/dotnet/efcore/blob/v10.0.15/src/Microsoft.Data.Sqlite.Core/SqliteConnection.cs#L699-L739) verwendet `BackupDatabase` ebenfalls `sqlite3_backup_init` und `sqlite3_backup_step`; das ist ein Quellenvergleich, kein zusätzlicher .NET-Lauf. Die veröffentlichte Sicherung und Wiederöffnung bleiben getrennte fachliche Nachweise.
 
 ## Quellen
 
