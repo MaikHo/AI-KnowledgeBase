@@ -24,7 +24,7 @@ Ein `asyncio.BoundedSemaphore(1)` begrenzt bei korrekter Benutzung den gleichzei
 | Task A wird geweckt, aber vor der Rückkehr aus acquire abgebrochen | Der reservierte Slot geht an den nächsten wartenden Task B. |
 | Ein fremder Aufrufer gibt einen Slot frei, den er nicht erworben hat | Trotz Schranke eins können zwei Aufgaben gleichzeitig im kritischen Abschnitt sein; erst eine spätere überzählige Freigabe wirft ValueError. |
 
-Der letzte Fall ist absichtlicher API-Fehlgebrauch, keine Sicherheitslücke in Python. Ein Host sollte deshalb Zulassung und erlaubte Warteschlangenlänge separat begrenzen und nur eine tatsächlich erworbene Freigabe im zugehörigen Ablauf zurückgeben. Eine Freigabe nach Cancellation ist kein Beweis, dass ein über HTTP gestarteter Modellauftrag bereits aufgehört hat.
+Der letzte Fall ist absichtlicher API-Fehlgebrauch, keine Sicherheitslücke in Python. Ein Host sollte deshalb Zulassung und erlaubte Warteschlangenlänge separat begrenzen und nur eine tatsächlich erworbene Freigabe im zugehörigen Ablauf zurückgeben. Eine Freigabe nach Cancellation ist kein Beweis, dass ein über HTTP gestarteter Modellauftrag bereits aufgehört hat. Die [ausgeführte Thread-Folgeprobe](../dotnet/timeout-ist-kein-worker-stopp.md#python-ein-abgebrochenes-await-stoppt-keine-laufende-thread-funktion) zeigt, dass selbst bei korrekter Semaphor-Verwendung der nächste Worker zugelassen werden kann, obwohl der vorherige Thread noch läuft.
 
 Quellen: [CPython 3.13.5: Semaphore-Implementierung](https://github.com/python/cpython/blob/v3.13.5/Lib/asyncio/locks.py#L352-L464), [asyncio-Synchronisationsprimitive](https://docs.python.org/3.13/library/asyncio-sync.html#asyncio.Semaphore).
 

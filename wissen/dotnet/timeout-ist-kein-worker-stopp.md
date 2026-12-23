@@ -1,7 +1,7 @@
 ---
 title: "Timeout ist kein Worker-Stopp: C# und asyncio im Vergleich"
 kind: guide
-updated: 2026-12-20
+updated: 2026-12-23
 tags: [dotnet, python, timeout, cancellation, agent-host]
 ---
 
@@ -68,7 +68,18 @@ Das ergänzt die [Publikationsgrenze bei verspäteten UI-Ergebnissen](dispatcher
 
 **Quellenprüfung CPython 3.12.12, 14.12.2026:** [`asyncio.to_thread`](https://github.com/python/cpython/blob/v3.12.12/Lib/asyncio/threads.py#L12-L25) reicht die Funktion an `run_in_executor(None, …)` weiter. Der [Eventloop](https://github.com/python/cpython/blob/v3.12.12/Lib/asyncio/base_events.py#L852-L868) legt die Arbeit im Standard-Threadpool ab und verpackt deren Future. Laut [`concurrent.futures.Future.cancel`](https://docs.python.org/3.12/library/concurrent.futures.html#concurrent.futures.Future.cancel) lässt sich eine bereits laufende Funktion darüber nicht abbrechen. Wenn der wartende Teil einer Anwendung abbricht, kann die Funktion im Standard-Threadpool weiterlaufen und einen Effekt auslösen.
 
-**Prüfidee für einen lokalen Agent Host:** Eine kleine synchrone Funktion signalisiert über ein Thread-Event, dass sie bereits läuft, und wartet auf die Freigabe. Dann die wartende Coroutine abbrechen und prüfen, dass der Thread noch nicht beendet ist. Erst das zweite Event freigeben, den Worker-Endzustand getrennt protokollieren und kontrollieren, ob ein verspätetes Ergebnis noch angewandt werden darf. Die Aktionen nie über Schlafzeiten ordnen. Kein neuer Laufzeittest; insbesondere keine Aussage über das Beenden externer Prozesse.
+**Ausgeführte Folgeprobe (CPython 3.13.5, Linux, 23.12.2026):** Der Test nutzt einen `BoundedSemaphore(1)`, zwei lokale Thread-Funktionen und Events als feste Synchronisationspunkte. Das Semaphor wird nur im tatsächlich erworbenen asynchronen Abschnitt freigegeben. Trotzdem entsteht im ersten Fall ein fachlich falsches Signal.
+
+| Fall | Beobachtet |
+| --- | --- |
+| A läuft in `asyncio.to_thread`; die wartende Coroutine wird abgebrochen | A läuft weiter, während das `async with` bereits verlassen wird. B erhält den freigegebenen Slot und seine Thread-Funktion beginnt, bevor A das Ende signalisiert. |
+| A wird als separate Task gehalten; der Owner schützt die Warteverbindung mit `shield` und wartet nach einer einzelnen Cancellation auf diese Task | B wartet weiterhin auf den Slot. Erst nach Freigabe und Rückkehr von A erhält B den Slot. |
+
+Beide Fälle wurden mit [dem vollständigen Testskript](../../beispiele/timeout-worker-lebenszyklus/thread_slot_probe.py) zweimal ausgeführt (je 2/2). Aus dem Projektordner: `python3.13 beispiele/timeout-worker-lebenszyklus/thread_slot_probe.py`. Keine zusätzlichen Pakete, keine IO- oder Modellserveranforderung. Die Fristen im Test sind nur Schutz vor Hängenbleiben; die Reihenfolge entsteht durch Events.
+
+Das ist kein Fehler von `BoundedSemaphore`: Es zählt den asynchronen Besitzer, nicht die tatsächliche Lebensdauer des fremden Thread-Aufrufs. Die zweite Probe deckt **eine** Cancellation ab. Sie ist kein allgemeiner Produktionsvertrag für wiederholtes Cancel, Worker-Absturz, hängende native IO oder externe Server. Ein Agent Host sollte den tatsächlichen Worker unabhängig vom UI-Wartepfad registrieren; erst bestätigtes Ende oder ein expliziter Abbruchvertrag erlaubt die erneute Vergabe seines Ausführungsslots. Späte Ergebnisse bleiben separat zu prüfen.
+
+**Quellen für die Folgeprobe:** [CPython 3.13.5 to_thread](https://github.com/python/cpython/blob/v3.13.5/Lib/asyncio/threads.py#L12-L25), [run_in_executor](https://github.com/python/cpython/blob/v3.13.5/Lib/asyncio/base_events.py#L887-L901), [Future-Verknüpfung](https://github.com/python/cpython/blob/v3.13.5/Lib/asyncio/futures.py#L362-L389), [Future.cancel](https://github.com/python/cpython/blob/v3.13.5/Lib/concurrent/futures/_base.py#L364-L382). In .NET entspricht die Trennung von Warteaufgabe und Worker-Aufgabe dem oben bereits dargestellten Vertrag: [Task.Run](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Private.CoreLib/src/System/Threading/Tasks/Task.cs#L5525-L5547) reiht die Action in den Threadpool ein; [Task.WaitAsync](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Private.CoreLib/src/System/Threading/Tasks/Task.cs#L2792-L2848) begrenzt das Warten. C#-Gegenprobe: eine gestartete Action hinter einem Gate halten, die Warteaufgabe abbrechen, Slot erst nach Abschluss der ursprünglichen Task freigeben. Kein zusätzlicher C#-Lauf. Das konkretisiert die Scheduler-Verantwortung aus [Handbuch Kap. 12.3](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/12_Praxisprojekte_und_fortgeschrittene_Systeme/03_Agent-Orchestrator.md), ohne eine vollständige Host-Abnahme zu behaupten.
 
 ## Python: Ein Queue-Shutdown bestätigt keine erledigte Arbeit
 
