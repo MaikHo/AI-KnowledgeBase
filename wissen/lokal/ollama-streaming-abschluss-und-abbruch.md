@@ -1,7 +1,7 @@
 ---
 title: "Ollama-Streaming: Teilantwort, Fehler und Abschluss sicher trennen"
 kind: guide
-updated: 2026-12-20
+updated: 2026-12-23
 tags: [ollama, streaming, ndjson, sse, dotnet, python]
 description: "Native Ollama-Streams von OpenAI-kompatiblen SSE-Streams unterscheiden und Abbruchfälle in beiden Clients prüfen."
 ---
@@ -24,7 +24,8 @@ OpenAI-kompatible Streams verwenden dagegen Server-Sent Events. Dort ist eine JS
 | Fehlerobjekt nach HTTP 200 | `ProviderError`; Teiltext sichtbar lassen und als unvollständig kennzeichnen. |
 | EOF ohne Terminalobjekt | `IncompleteStream`, nicht `Completed`. |
 | Nutzer bricht lokal ab | `Cancelled`; das wirkliche Ende serverseitiger Arbeit nicht aus dem Clientabbruch ableiten. |
-| Terminalobjekt mit Ausgabegrenze | Ende der Generierung erkannt, Ausgabe fachlich auf Vollständigkeit prüfen; abgeschnittene Toolargumente nie ausführen. |
+| Terminalobjekt mit Ausgabegrenze | `OutputLimit` (Generierung beendet, Antwort unvollständig); keine normale Abschlussquittung und keine Tool-Freigabe. |
+| Terminalobjekt ohne belegbaren Abschlussgrund | `UnknownEnd`, ursprünglichen Grund separat erfassen; keine automatische Tool-Freigabe. |
 | Terminalobjekt mit normalem Ende | Antwort darf zur fachlichen Prüfung; ein Agentenauftrag braucht weiterhin seinen eigenen Nachweis. |
 
 ## SSE: `[DONE]` ist keine Erfolgsquittung
@@ -34,6 +35,43 @@ OpenAI-kompatible Streams verwenden dagegen Server-Sent Events. Dort ist eine JS
 Auch ein syntaktisch abgeschlossenes Tool-Delta ist noch kein Ausführungsauftrag. Die [Ollama-Abbildung von `done_reason` auf `finish_reason`](https://github.com/ollama/ollama/blob/e6d2dbc2842c67bbb5d5c3fa84139e7c226fe694/openai/openai.go#L429-L457) macht aus `stop` mit bereits gesendetem Tool-Aufruf `tool_calls`, lässt aber `length` und unbekannte nichtleere Gründe unverändert. `length` kann also zusammen mit vorherigen Tool-Deltas auftreten. Den Abschlussgrund je Antwortvariante prüfen, die Argumente erst nach dem Abschluss zusammensetzen und validieren und erst dann eine separat autorisierte Tool-Aktion zulassen. Einen Fehler, eine Ausgabegrenze oder einen unbekannten Abschlussgrund nicht als Erfolg markieren.
 
 **Prüfumfang:** Gepinnter Adapter und dessen Tests gelesen; fünf kleine synthetische SSE-Ereignisfolgen in Python geprüft. Kein Ollama-, LM-Studio-, Netzwerk- oder Modelllauf. Die Zuordnung gilt für den geprüften Ollama-Adapter, nicht pauschal für kompatible Server.
+
+## Native API: Das SDK kann ohne normalen Abschluss zurückkehren
+
+**Quellenvergleich, Ollama v0.40.25 und Python-SDK 0.6.5 (23.12.2026).** Die [native ChatResponse](https://github.com/ollama/ollama/blob/8a71c43b48a2f3adc89651b62d0ee95060f08cea/api/types.go#L681-L685) besitzt ein separates, optional ausgegebenes Feld `done_reason`. Der [Modellserver unterscheidet `length` und `stop`](https://github.com/ollama/ollama/blob/8a71c43b48a2f3adc89651b62d0ee95060f08cea/llm/server.go#L275-L293). Bei explizitem `done: true, done_reason: "length"` ist die Ausgabegrenze erreicht, auch wenn bereits Text oder Toolargumente vorliegen. Daraus folgt kein erfolgreich beendeter Agentenauftrag.
+
+Eine wichtige Feinheit: Derselbe native Abschlussgrund wird je nach API-Variante unterschiedlich dargestellt. Der [nicht gestreamte OpenAI-Adapter](https://github.com/ollama/ollama/blob/8a71c43b48a2f3adc89651b62d0ee95060f08cea/openai/openai.go#L350-L359) liefert bei leerem Grund einen Nullwert; die [SSE-Funktion FinishChunk](https://github.com/ollama/ollama/blob/8a71c43b48a2f3adc89651b62d0ee95060f08cea/openai/openai.go#L432-L441) setzt einen leeren Grund dagegen auf `stop` und kann ihn bei zuvor gesendetem Tool-Aufruf zu `tool_calls` umschreiben. Der [Upstream-Test für leeren Grund und Ausgabegrenzen](https://github.com/ollama/ollama/blob/8a71c43b48a2f3adc89651b62d0ee95060f08cea/openai/openai_test.go#L1186-L1251) wurde gelesen, nicht ausgeführt. Der [Middleware-Aufruf](https://github.com/ollama/ollama/blob/8a71c43b48a2f3adc89651b62d0ee95060f08cea/middleware/openai.go#L149-L162) erfolgt bei `Done`. Die Tabelle ist eine **Quellcode-Ableitung**, keine gemessene reale Modellantwort:
+
+| Nativer Grund im Terminalobjekt | OpenAI-JSON-Antwort | OpenAI-SSE, ohne / mit zuvor gesendetem Tool |
+| --- | --- | --- |
+| `stop` | `stop` bzw. `tool_calls` | `stop` / `tool_calls` |
+| `length` | `length` | `length` / `length` |
+| leer | `null` | `stop` / `tool_calls` |
+| unbekannter nichtleerer Wert | ursprünglicher Wert | ursprünglicher Wert |
+
+Ein kompatibler Client kann den ursprünglichen fehlenden Grund nicht aus einem bereits normalisierten SSE-Endsignal rekonstruieren. Ein `finish_reason: "stop"` alleine beweist nicht, dass die darunterliegende native Antwort diesen Grund ausdrücklich enthielt.
+
+**Tatsächlich ausgeführte Python-Probe:** Der [SDK-Quellcode v0.6.5](https://github.com/ollama/ollama-python/blob/e49895cccdcb4d97550563519482d78baadf2cbc/ollama/_client.py#L178-L204) liefert typisierte Frames, prüft aber nach dem Ende seiner Leseschleife nicht nochmals `done`. [Das Response-Modell](https://github.com/ollama/ollama-python/blob/e49895cccdcb4d97550563519482d78baadf2cbc/ollama/_types.py#L230-L241) erlaubt einen fehlenden Grund. Mit CPython 3.12.16, ollama 0.6.5, httpx 0.29.0 und pydantic 2.14.4 wurde derselbe [vollständige Prüfsatz](../../beispiele/ollama-stream-abschluss/native_terminal_probe.py) zweimal ausgeführt: jeweils sechs Tests erfolgreich. Der HTTP-Transport war ausschließlich ein Mock, keine Verbindung zu einem laufenden Ollama-Server.
+
+- `stop` und `length` lieferten dieselben zwei Textteile und je ein terminales Objekt; die Anwendung unterschied sie anhand des Grunds.
+- Ein fehlender Grund blieb `None`, ein unbekannter Grund blieb unverändert.
+- EOF ohne `done: true` beendete die SDK-Iteration ohne Ausnahme; der eigene Prüfer erkannte die unvollständige Antwort.
+- Ein Fehlerobjekt nach einem Delta löste bei HTTP 200 eine SDK-`ResponseError` aus.
+- Auch ohne Streaming blieben Ausgabegrenze und fehlender Grund unterscheidbar.
+
+Nachbauen in einer frischen Python-Umgebung (Installation benötigt Zugriff auf das Paketregister, der Test selbst keinen Modellserver):
+
+```bash
+python -m venv .venv
+.venv/bin/python -m pip install ollama==0.6.5 httpx==0.29.0 pydantic==2.14.4
+.venv/bin/python native_terminal_probe.py
+```
+
+Der Aufruf setzt voraus, dass die Datei aus dem verlinkten Beispielverzeichnis vorliegt. Unter Windows lautet der Python-Pfad entsprechend `.venv\Scripts\python.exe`. Die Probe verwendet ausschließlich `MockTransport` und `trust_env=False`; die beim SDK-Import erzeugte Standardinstanz wird nicht für Anfragen verwendet. In der Testumgebung war wegen eines voreingestellten SOCKS-Proxys ohne optionales SOCKS-Paket für den rein lokalen Mock-Prozess eine proxyfreie Prozessumgebung nötig.
+
+**C#-Gegenprobe (Prüfplan, nicht ausgeführt):** Einen `HttpMessageHandler` mit denselben NDJSON-Datensätzen und denselben nicht gestreamten JSON-Antworten verwenden. Der Adapter soll Textdeltas unabhängig vom terminalen Zustand behandeln, `length` als Ausgabegrenze und EOF vor `done` als unvollständig melden. Ein fehlender oder unbekannter Grund ist ohne separaten Versionsvertrag kein normaler Abschluss. Ein eigener Abnahmetest muss zusätzlich beweisen, dass bei allen diesen negativen Fällen kein Tool aufgerufen und kein Gespräch als vollständig abgeschlossen gespeichert wird. Die Python-Probe prüft nur den Modellantwort-Vertrag, nicht die tatsächliche fachliche Wirkung.
+
+Der [Provider-Vertrag im technischen Handbuch, Kapitel 2.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/06_Provider_und_APIs.md) fordert bereits eine explizite Behandlung unbekannter Abschlussgründe. Der konkrete Ollama-Versuch vertieft diese Empfehlung, ohne einen Fehler im Handbuch nachzuweisen. Kein tatsächlicher Modell-, .NET-, Go- oder Lasttest.
 
 ## Neu verbinden oder neu ausführen?
 
