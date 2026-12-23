@@ -1,7 +1,7 @@
 ---
 title: "Ollama-Streaming: Teilantwort, Fehler und Abschluss sicher trennen"
 kind: guide
-updated: 2026-12-23
+updated: 2026-12-24
 tags: [ollama, streaming, ndjson, sse, dotnet, python]
 description: "Native Ollama-Streams von OpenAI-kompatiblen SSE-Streams unterscheiden und Abbruchfälle in beiden Clients prüfen."
 ---
@@ -111,7 +111,7 @@ Ein Stream-Adapter kann das letzte Textstück bereits geliefert haben, bevor er 
 | Bereits gesetztes eigenes Abbruchsignal und abgelaufene Frist | Beispielrichtlinie entscheidet `Cancelled`. |
 | Rechtzeitige Verarbeitung | `length`, `stop` und unbekannter Grund bleiben getrennt. |
 
-Für einen Host mit getrenntem Nutzerabbruch und Gesamtzeitbudget kann eine C#-Abschlussentscheidung beispielsweise so aussehen. **Quellengestützter Prüfplan, hier nicht kompiliert oder ausgeführt**:
+Für einen Host mit getrenntem Nutzerabbruch und Gesamtzeitbudget kann eine C#-Abschlussentscheidung beispielsweise so aussehen. **Ausgeführte C#-Probe (23. und 24.12.2026):** Mit [.NET 10.0.404 und vollständigem Prüfsatz](../../beispiele/terminal-deadline-probe/Program.cs) lässt sich derselbe Vertrag ohne HTTP und ohne Modell nachstellen. Die Uhr wird im Test gezielt auf die Frist gesetzt, während der Timer-Token absichtlich noch nicht signalisiert ist. Der folgende Ausschnitt zeigt die geprüfte Entscheidungsregel:
 
 ```csharp
 // started kommt von derselben monotonen Uhr wie die Zeitprüfung.
@@ -123,6 +123,8 @@ if (deadlineCancellation.IsCancellationRequested ||
 }
 return ClassifyProviderReason(doneReason);
 ```
+
+Die [Probe](../../beispiele/terminal-deadline-probe/Probe.csproj) wird mit `dotnet run --project beispiele/terminal-deadline-probe/Probe.csproj -c Release` aus dem Repository-Stamm gestartet. Erwartet werden acht bestandene Einzelprüfungen: rechtzeitiger `length`, `stop` und unbekannter Grund; bei verstrichener Frist ohne eigene Prüfung fälschlich `OutputLimit` bzw. `Complete`; mit zusätzlicher Zeitprüfung jeweils `Deadline`; bei gleichzeitig gesetztem Nutzer-Token `Cancelled`. Das Experiment simuliert einen noch ausstehenden Timer-Callback und misst nicht dessen tatsächliche Verzögerung.
 
 Der externe Abbruch hat hier bewusst Vorrang, wenn beide Bedingungen bereits beobachtet wurden. Das ist eine gewählte Host-Richtlinie, nicht eine Garantie des Providers über die zeitliche Reihenfolge konkurrierender Ereignisse. Eine Cancellation kann unmittelbar nach der Prüfung eintreffen; dieser Code beweist weder einen atomaren Abschluss noch ein Ende der Modellserverarbeit. Bei einer toolgebundenen Änderung muss die fachliche Freigabe und der Nachweis weiterhin an der tatsächlichen Wirkungsgrenze liegen.
 
