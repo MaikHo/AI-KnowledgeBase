@@ -1,7 +1,7 @@
 ---
 title: "Tool Calling mit kleinen lokalen Modellen: Werkzeugverträge und Fehlergrenzen"
 kind: guide
-updated: 2026-12-21
+updated: 2026-12-23
 tags: [agentic-ai, orchestration, tool-calling, json-schema, local-llm, ollama]
 ---
 
@@ -173,6 +173,33 @@ shape_ok = validator.is_valid(payload)
 **Konsequenz:** Vor dem Werkzeugaufruf sowohl fehlende Felder und die Liste selbst als auch ihre Elemente prüfen. In .NET reicht die Nullability-Option für Collection-Elemente nicht; ein Schema-Validator am rohen JSON oder eine explizite Elementprüfung schließt diese Lücke. In Python wird das Schema gegen ein **bereits geparstes** Objekt geprüft. Der Test sagt damit nichts darüber aus, ob der Python-Parser doppelte JSON-Schlüssel ablehnt. Keine der Varianten prüft ID-Format, Existenz oder Zugriff. Kein Modell-, SDK-Tool- oder Netzlauf.
 
 [Microsoft: Grenzen von `RespectNullableAnnotations`](https://learn.microsoft.com/dotnet/standard/serialization/system-text-json/nullable-annotations) · [Microsoft: Strict-Optionen in .NET 10](https://learn.microsoft.com/dotnet/core/whats-new/dotnet-10/libraries#strict-json-serialization-options) · [JSON Schema 2020-12: `items`](https://json-schema.org/draft/2020-12/json-schema-core#name-items)
+
+### Folgeprobe: Doppelte JSON-Schlüssel vor der Schema-Prüfung erkennen
+
+Ein Werkzeug- oder Providervertrag kann eindeutige Felder voraussetzen. Bei genau diesen Feldern ist es wichtig, wann die Prüfung erfolgt. Eine Antwort wie `{"model":"other","model":"wanted"}` enthält zwei Werte für denselben Namen. Wenn ein JSON-Parser nur den letzten Wert in ein Dictionary übernimmt, ist die Mehrdeutigkeit für eine spätere Schema- oder Identitätsprüfung bereits verschwunden. [RFC 8259 § 4](https://www.rfc-editor.org/rfc/rfc8259.html#section-4) empfiehlt eindeutige Namen, schreibt aber kein einheitliches Verhalten für Duplikate vor.
+
+**Eigene Probe, 23.12.2026 (CPython 3.13.5):** [Vollständiges Python-Beispiel](../../beispiele/json-strict-tool-argumente/duplicate_properties.py), sechs Tests zweimal ausgeführt. `json.loads` behielt den letzten Modellnamen auch mit `strict=True`. Ein `object_hook` erhielt nur noch das fertige Dictionary. Der eigens definierte `object_pairs_hook` erkannte dagegen doppelte Namen, auch innerhalb eines Arrays mit Modellobjekten und bei der Escape-Schreibweise `m\u006fdel` statt `model`. Gleichnamige Felder in unterschiedlichen Objekten und ein eindeutiges unbekanntes Erweiterungsfeld blieben zulässig. Die Probe begrenzt die Eingabe vorher auf 1024 Bytes.
+
+| Prüfstufe | Doppelte Modellkennung | Eindeutige Modellkennung |
+| --- | --- | --- |
+| Python-Standardparser, auch `strict=True` | Letzter Wert bleibt erhalten | Wert bleibt erhalten |
+| Eigener `object_pairs_hook` | Generische Ablehnung | Normale Verarbeitung |
+| .NET 10 `JsonDocument.Parse` mit `AllowDuplicateProperties = false` | `JsonException` laut API und Quellcode | Normale Verarbeitung laut API |
+
+In C# muss man die konkrete Parse-API beachten. Bei .NET 10.0.0 verwendet `JsonElement.TryGetProperty` die letzte Definition. Die neuen `JsonDocumentOptions` greifen bei den passenden `Parse`-Überladungen. Dagegen ruft die öffentliche Methode `JsonDocument.ParseValue(ref Utf8JsonReader)` ihren internen Parser ausdrücklich mit `allowDuplicateProperties: true` auf. Ein benutzerdefinierter Converter, der nur dieses DOM erzeugt, ist deshalb nicht automatisch durch eine separat konfigurierte Strict-Deserialisierung geschützt. Prüfe den tatsächlichen Codepfad; das Verhalten des äußeren Serializers ist nicht mit jedem selbst definierten Parse-Pfad gleichzusetzen.
+
+C#-Skizze für ein bereits größenbegrenztes, vollständiges UTF-8-JSON-Dokument (Quellenprüfung, hier nicht ausgeführt):
+
+```csharp
+using var document = JsonDocument.Parse(
+    utf8Json,
+    new JsonDocumentOptions { AllowDuplicateProperties = false });
+
+```
+
+Das ist eine bewusst strikte Richtlinie für diesen Parser. Eine rückwärtskompatible Anbieter-Integration kann stattdessen nur mehrdeutige **ausgewertete Vertragsfelder** ablehnen und unbekannte Erweiterungen unangetastet lassen. Dann müssen auch verschachtelte ausgewertete Objekte und dekodierte Namen geprüft werden. Keine Prüfung macht einen Fremdwert zur Identität des authentifizierten Benutzers, und keine beweist, dass ein Modell lokal ausgeführt wird. Byte-/Tiefenbudget, Schema, fachliche Werte und Berechtigung bleiben getrennte Stufen. Die Python-Probe ist keine Laufzeitmessung eines Modellservers und kein allgemeiner JSON-Schema-Validator; in diesem Lauf wurde kein C#-Programm ausgeführt.
+
+**Originalquellen:** [CPython 3.13.5, Decoder und Hooks](https://github.com/python/cpython/blob/v3.13.5/Lib/json/decoder.py#L213-L220) · [Python-Dokumentation](https://docs.python.org/3.13/library/json.html#repeated-names-within-an-object) · [.NET 10: JsonDocumentOptions](https://learn.microsoft.com/en-us/dotnet/api/system.text.json.jsondocumentoptions.allowduplicateproperties?view=net-10.0) · [.NET 10.0.0: JsonElement-Namenssuche](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Text.Json/src/System/Text/Json/Document/JsonElement.cs#L105-L119) · [.NET 10.0.0: ParseValue](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Text.Json/src/System/Text/Json/Document/JsonDocument.Parse.cs#L434-L451) · [Handbuch 6.1 – Function Calling](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/01_Function_Calling.md) (Syntax, Schema, Domänenregeln und Autorisierung; die Parser-Vorbedingung ist eine ergänzende Präzisierung).
 
 ### Folgeprobe: Gültige JSON-Bytes garantieren keine gültigen Unicode-Textfelder
 
