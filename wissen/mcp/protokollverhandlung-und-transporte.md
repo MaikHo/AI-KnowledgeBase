@@ -1,7 +1,7 @@
 ---
 title: "MCP-Protokollverhandlung über STDIO und HTTP"
 kind: guide
-updated: 2026-12-17
+updated: 2026-12-23
 tags: [mcp, transport, dotnet, testing]
 description: "Zwei reproduzierte Matrizen prüfen MCP-Revisionspins über STDIO sowie HTTP-Session-Modi."
 ---
@@ -126,6 +126,44 @@ diff -u erwartet.txt beobachtet.txt
 ```
 
 **Konsequenz:** Verhandelte Revision und Session-Policy als sichtbares Integrationsergebnis erfassen. Bei verbindlicher moderner Revision den Client pinnen und eine Ablehnung als Konfigurationsfehler behandeln; automatischen Fallback nur bewusst erlauben. Wenn genau die ältere Session-Funktionalität und zugleich moderne Anfragen nötig sind, den Hybridmodus separat prüfen. Auch dann dürfen Projektzustand, Rechte und Freigaben nicht in einer Http-Session aufgehen. Der fehlende GET-Stream und die neue Rolle von POST für moderne Anfragen stehen in der [Transportspezifikation 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http); das konkrete Modusverhalten im [C# SDK 2.4.1](https://github.com/modelcontextprotocol/csharp-sdk/blob/v2.4.1/src/ModelContextProtocol.AspNetCore/HttpServerSessionMode.cs). Das ergänzt [Handbuch Kap. 6.2](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/02_MCP.md) um die gemessene Betriebsoption für Alt- und Neuanfragen auf demselben Endpunkt.
+
+## Praxisprobe: Ein Read ist kein STDIO-Frame
+
+**Quellenprüfung, 23.12.2026:** Die [MCP-Transportübersicht 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports) verlangt UTF-8 für JSON-RPC, der [STDIO-Transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio) grenzt Nachrichten durch Zeilenwechsel ab. Auch der [ältere STDIO-Vertrag 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#stdio) trennt Nachrichten und Logausgabe. Die Grenzen eines Reads aus einer Pipe sind dagegen nicht Teil des Nachrichtenformats. Sowohl [Python 3.12 Binary I/O](https://docs.python.org/3.12/library/io.html#io.BufferedIOBase.read) als auch [.NET 10 Stream.Read](https://learn.microsoft.com/en-us/dotnet/api/system.io.stream.read?view=net-10.0) erlauben unterschiedlich große gelesene Blöcke. Ein mehrbytekodiertes Zeichen kann zwischen zwei Reads liegen; ein anderer Read kann mehrere Nachrichten enthalten.
+
+Eine fehlerhafte Implementierung decodiert den ganzen Read als Text, bevor sie irgendeinen darin enthaltenen Frame weitergibt. Ist lediglich der zweite Frame ungültig, kann dadurch auch der erste, vollständige und gültige Frame verloren gehen. Eine andere Grenze: Decodiert sie einen einzelnen, mitten im Zeichen endenden Read, kann sie eine gültige Nachricht falsch ablehnen.
+
+**Eigene synthetische Probe:** CPython 3.12.16, [ausführbares Skript](../../beispiele/mcp-stdio-framing/frame_probe.py), acht Unittest-Fälle zweimal erfolgreich. Der Treiber zerlegt feste JSON-RPC-Bytes deterministisch an jeder möglichen Zweiblockgrenze sowie einzeln byteweise. Er nutzt keine OS-Pipe, keinen SDK-Parser, kein Modell und keine Fachaktion. Die Schlechtimplementierung dient ausschließlich als Negativkontrolle.
+
+| Prüffall | Beobachtetes Ergebnis |
+| --- | --- |
+| Ein gültiger und ein ungültiger Frame im selben gelesenen Block, Negativkontrolle | Strikte Blockdecodierung wirft vor der Übergabe des gültigen Präfixes eine Ausnahme. |
+| Gültiger Frame vor ungültigem Frame, jede mögliche Blocktrennung | Der vollständige gültige Frame wird zuerst an den Aufrufer übergeben; der ungültige scheitert, der Iterator endet. |
+| Ungültiger Frame vor gültigem Frame im selben Block | Der Beispieliterator beendet sich beim Fehler; keine spätere Nachricht übergeben. |
+| UTF-8-Zeichen über Blockgrenzen, gültiges U+FFFD | Vollständige Frames erhalten mehrbyteige Zeichen und absichtlich gültiges U+FFFD. Blockdecodierung kann dagegen an einer geteilten Sequenz scheitern. |
+| Frame-Limit inklusive optionalem CR vor LF, unvollständiges Ende und defekte UTF-8-Sequenz vor LF | Exakt zulässige Bytes akzeptiert; Überlimit und unvollständiger Frame abgelehnt. |
+
+Das Labor setzt ausdrücklich eine lokale Fail-fast-Policy und ein Byte-Limit, das den abschließenden LF-Trenner nicht zählt (optionales CR wird mitgezählt und anschließend entfernt). Es testet die UTF-8-/Framing-Grenze, nicht die Vollständigkeit des JSON-RPC-Vertrags. Nach der Decodierung muss ein eigener Parser Form, Größe, Schema und Berechtigung prüfen. Python kann vollständige Framebytes mit `payload.decode("utf-8", errors="strict")` prüfen. Entsprechend stellt .NET eine explizit strikte Decodierung bereit:
+
+```csharp
+using System.Text;
+
+var strictUtf8 = new UTF8Encoding(
+    encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+// Erst wenn der LF-Frame vollständig und bytebegrenzt vorliegt:
+string jsonText = strictUtf8.GetString(completeFrameBytes);
+```
+
+**.NET-Quellenvergleich, nicht ausgeführt:** [UTF8Encoding-Konstruktor](https://learn.microsoft.com/en-us/dotnet/api/system.text.utf8encoding.-ctor?view=net-10.0) unterscheidet den strikten Fehlerpfad vom Standardkonstruktor ohne Exception bei ungültigen Bytes. Für .NET denselben Prüfsatz gegen einen begrenzten Byte-Framer und den echten SDK-Kindprozess ausführen; kein .NET-SDK war in der Umgebung dieser Probe verfügbar.
+
+**Abnahme und Grenze:** Frameweise Verarbeitung darf nicht von zufälliger Read-Aufteilung abhängen. Eine lokal übergebene gültige Nachricht ist allerdings noch keine Antwort oder bestätigte fachliche Wirkung. Ein nachfolgender Transportfehler kann die laufende gültige Operation oder ihre Antwort unterbrechen. Niemand darf allein aus der Zustellung an den Parser auf Erfolg, Cancellation oder Exactly-once schließen. End-to-End deshalb separat prüfen: Bytes am Eingang, vollständige validierte Frames, tatsächliche Handler-Aufrufe, vollständig empfangene Antworten und gegebenenfalls Zielzustand. Die Abbruchgrenzen im nächsten Abschnitt gelten nur für die dort jeweils bezeichneten HTTP-Revisionen.
+
+```bash
+python3 beispiele/mcp-stdio-framing/frame_probe.py
+```
+
+Die Probe berührt keine Berechtigungsentscheidung aus dem Handbuch; siehe [Kap. 6.2: MCP](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/02_MCP.md). Dort sind Tool- und Transportgrenzen konzeptionell getrennt; der oben ausgeführte Prüfsatz konkretisiert ausschließlich die Framing-Abnahme.
 
 ## Transportabbruch ist versionsabhängig (11.12.2026)
 
