@@ -72,6 +72,21 @@ Wer ein begrenztes Arbeitspaket in C# verarbeitet, kann `Parallel.ForEachAsync` 
 
 [Reproduzierbare Probe](../../beispiele/agentenparallelitaet/parallel-foreach/README.md) · [C#-Quellcode](../../beispiele/agentenparallelitaet/parallel-foreach/Program.cs) · [.NET 10.0.0: Worker-Schleife (Zeilen 268–328)](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Threading.Tasks.Parallel/src/System/Threading/Tasks/Parallel.ForEachAsync.cs#L268-L328) · [Fehlerspeicherung und Abschluss (Zeilen 612–665)](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Threading.Tasks.Parallel/src/System/Threading/Tasks/Parallel.ForEachAsync.cs#L612-L665). Die Python-TaskGroup-Gegenprobe steht oben; kein zweites Python-Beispiel für diese .NET-spezifische API und kein realer Modell-/Lastlauf.
 
+### Erstes fertiges Ergebnis ist nicht erstes abgenommenes Ergebnis
+
+`Task.WhenAny` in .NET und `asyncio.wait(..., return_when=FIRST_COMPLETED)` in Python melden die Fertigstellung mindestens eines Kandidaten, nicht dessen fachliche Eignung. Bei .NET kann der äußere Task erfolgreich sein, obwohl der zurückgegebene Kindtask fehlgeschlagen oder abgebrochen ist. Python liefert Mengen abgeschlossener und noch laufender Tasks; das Ergebnis bzw. die Exception ist separat abzurufen. Beide APIs beenden die übrigen Kandidaten nicht automatisch.
+
+**Eigene Praxisprobe (Linux, .NET SDK 10.0.404 und CPython 3.12.16, 24.12.2026):** Je zwei synthetische Szenarien in beiden Sprachen zweimal erfolgreich, .NET-Release-Build ohne Warnungen und Fehler. Eine vorab definierte Qualitätsgrenze von 80 (nur eine Testzahl, kein Modellscore) unterscheidet fachlich geeignete Antworten von bloß erfolgreichen Tasks. Die Ereignisse werden kontrolliert freigegeben, ohne Zeitannahmen.
+
+| Szenario | Beobachtung |
+| --- | --- |
+| Fehler, dann Ergebnis 20, dann Ergebnis 90 | Der erste Fehler ist sichtbar; das erste erfolgreiche Ergebnis wird fachlich abgelehnt; erst 90 erfüllt die Grenze. Ein weiterer Kandidat bleibt danach aktiv und erzeugt nach seiner Freigabe noch einen synthetischen Effekt. |
+| Der erste Kandidat wird abgebrochen | Der andere Kandidat bleibt aktiv und liefert später ein Ergebnis. |
+
+**Konsequenz:** Für die Evaluation von Agentenparallelität muss die Zeit bis zur *ersten fachlich abgenommenen* Antwort von der Zeit bis zum vollständigen Abschluss und dem gesamten verbrauchten Budget getrennt werden. Der Host prüft Fehler, Qualität und Herkunft, fordert bei Bedarf den Abbruch weiterer Kandidaten an und beobachtet deren tatsächlichen Abschluss. Ein Abbruchsignal allein beweist weder das Ende eines Remote-Auftrags noch das Ausbleiben späterer Wirkungen. Die Probe belegt keine Modellqualität, Chatlatenz oder gemessenen Geschwindigkeitsvorteile.
+
+[Reproduzierbare Probe](../../beispiele/agentenparallelitaet/first-verified-result/README.md) · [C#-Quellcode](../../beispiele/agentenparallelitaet/first-verified-result/Program.cs) · [Python-Quellcode](../../beispiele/agentenparallelitaet/first-verified-result/probe.py) · [.NET 10.0.0: Task.WhenAny](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Private.CoreLib/src/System/Threading/Tasks/Task.cs#L6516-L6556) · [CPython 3.12.16: wait](https://github.com/python/cpython/blob/v3.12.16/Lib/asyncio/tasks.py#L435-L466) · [CPython: interne Wartefunktion](https://github.com/python/cpython/blob/v3.12.16/Lib/asyncio/tasks.py#L522-L563).
+
 ## 4. Agenten-SDKs: Verbrauch zählen ist etwas anderes als Zulassung
 
 Zwei versionierte Quellenbeispiele zeigen, weshalb eine lokale Agentenlimitierung beim Delegieren nicht unbedingt ein globales Auftragsbudget darstellt.
