@@ -1,7 +1,7 @@
 ---
 title: "Agent Loop oder Workflow? Checkpoints in .NET"
 kind: guide
-updated: 2026-12-19
+updated: 2026-12-24
 tags: [agentic-ai, orchestration, dotnet, microsoft-agent-framework]
 ---
 
@@ -41,6 +41,31 @@ Ein Checkpoint ist kein Nachweis, dass eine externe Nebenwirkung exakt einmal au
 Das [SQLite-Lehrbeispiel](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Beispiele/checkpoints.py) zeigt schon den dauerhaften Status und die Bindung an einen Worker, aber noch keine Übernahme nach Ablauf. [Kap. 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) erklärt das Crash-Fenster; der [Quellenreview](handbuch-quellenreview.md#stichprobe-3-reservierungsnachweis-ist-kein-wiederanlaufnachweis) grenzt Beispiel und Abnahmetest ab.
 
 Für die Grenze vor dem Seiteneffekt siehe [Tool Calling mit kleinen lokalen Modellen](tool-calling-kleine-modelle.md): Tool-Auswahl, Vertragsprüfung und dauerhaft gespeicherte Mutation sind getrennte Nachweise.
+
+### Sequenz: Antwort fehlt, Wirkung prüfen
+
+Die Sequenz zeigt ein mögliches Wiederanlauf-Protokoll, keinen universellen Framework-Vertrag. Der Worker verwendet dieselbe stabile Operations-ID beim Zielabgleich.
+
+```mermaid
+sequenceDiagram
+    participant A as Auftragsakte
+    participant W as Worker
+    participant Z as Ziel
+    W->>A: Auftrag übernehmen
+    W->>Z: Aktion mit ID
+    Note over W,Z: Antwort fehlt
+    W->>Z: Wirkung zur ID prüfen
+    alt Wirkung belegt
+        Z-->>W: Nachweis
+        W->>A: Abschluss speichern
+    else Wirkung ungeklärt
+        W->>A: Unklar vermerken
+    end
+```
+
+Auf kleinen Bildschirmen lässt sich das Diagramm horizontal verschieben; mit Tastaturfokus auf dem Diagramm auch über die Pfeiltasten.
+
+**Textalternative:** Der Worker übernimmt den Auftrag unter einer gültigen Lease, sendet eine Aktion mit stabiler ID und erhält keine Antwort. Vor einer Wiederholung prüft er das zuständige Ziel anhand dieser ID. Nur bei bestätigter Wirkung darf die Auftragsakte den Abschluss festhalten; bei ungeklärter Wirkung bleiben Status und Nachweis offen. Ein erneuter Versuch ist nur zulässig, wenn der konkrete Zielvertrag die fachliche Wirkung sicher idempotent macht oder der ausgebliebene Effekt belegt und spätes Eintreffen ausgeschlossen ist. Eine Lease allein verhindert keine Wirkung im Ziel.
 
 ## Ausgeführtes Crash-Labor: zwei verschiedene Zusagen
 

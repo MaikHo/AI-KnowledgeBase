@@ -251,6 +251,9 @@ h1 {
 .prose pre > code { white-space: inherit; }
 .prose .mermaid { border: 1px solid var(--line); border-radius: .5rem; padding: .65rem; overflow: auto; }
 .prose .mermaid svg { display: block; margin-inline: auto; }
+/* Keep sequence labels readable on narrow screens; the focusable wrapper scrolls. */
+.prose .mermaid svg[aria-roledescription="sequence"] { min-width: 28rem; }
+.prose .mermaid:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .code-block { margin-block: 1rem 1.25rem; }
 .code-block pre { margin-block: .35rem 0; }
 .code-copy { display: block; margin-inline-start: auto; font-size: .84rem; }

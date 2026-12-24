@@ -139,7 +139,12 @@ if (diagrams.length && window.mermaid) {
       'htmlLabels', 'theme', 'themeCSS', 'themeVariables', 'fontFamily', 'altFontFamily'] });
   for (const diagram of diagrams) {
     const fallback = diagram.cloneNode(true);
-    window.mermaid.run({ nodes: [diagram], suppressErrors: false }).catch(() => {
+    window.mermaid.run({ nodes: [diagram], suppressErrors: false }).then(() => {
+      if (diagram.querySelector('svg')) {
+        diagram.tabIndex = 0;
+        diagram.setAttribute('aria-label', 'Mermaid-Diagramm; bei Bedarf horizontal scrollen');
+      }
+    }).catch(() => {
       diagram.replaceWith(fallback);
     });
   }
