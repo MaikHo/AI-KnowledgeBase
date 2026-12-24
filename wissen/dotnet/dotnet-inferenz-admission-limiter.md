@@ -101,7 +101,18 @@ Die vier neuen C#-Fälle und drei bisherigen Fälle bestanden zweimal (7/7); die
 
 **Empfehlung für einen eigenen Host:** Einen PDF-Auftrag separat und dauerhaft vormerken, aber die Kapazität pro Modellaufruf zuteilen. Bei einer eigenen seitenweisen Verarbeitung nach jeder abgeschlossen bestätigten Seite die Lease freigeben. Dadurch kann eine bereits wartende Chat-Anfrage vor der nächsten PDF-Seite zugelassen werden, wenn der Host dieser Warteschlange tatsächlich Vorrang gibt. Ein Permit nur um den ganzen PDF-Wrapper hält den Slot bis zum Dokumentende. Bereits gestartete Inferenz wird durch diese Regel nicht unterbrochen; „Client hat abgebrochen“ allein ist kein freier Slot.
 
-**Kleine Vergleichsprobe, noch nicht ausgeführt:** Eine synthetische PDF starten und während der ersten Seite eine Chat-Anfrage hinzufügen. Im Adapter getrennt Zeitpunkt der Zulassung, Seitenabschluss und ersten Chat-Text erfassen. Bei gleichem Modell und identischem PDF einmal ein Permit für das ganze Dokument und einmal je Seite mit explizitem Chat-Vorrang vergleichen. Zusätzlich prüfen, dass der Hintergrundauftrag weiterläuft oder einen begründeten Aufschub erhält, statt unbemerkt zu verhungern. Das ist ein Prüfvorschlag, keine gemessene Kapazität und kein Grund, den Server global auf mehr Parallelität zu stellen.
+### Praxisprobe: Permit für das Dokument oder für die Seite
+
+**Ausgeführt am 24.12.2026:** Die [C#-Probe](../../beispiele/dotnet-inferenz-admission/Program.cs) mit .NET SDK 10.0.404 und System.Threading.RateLimiting 10.0.0 sowie der [Python-Vergleich](../../beispiele/dotnet-inferenz-admission/pdf_chat_lease_probe.py) mit einer echten BoundedSemaphore verwenden vier deterministische Ablaufspuren. PDF-Seite, Chat und Terminalmeldung sind synthetische Ereignisse; das Beispiel rendert kein echtes PDF und ruft kein Modell auf. Es werden keine Zeitstempel oder Durchsatzwerte gemessen.
+
+| Synthetischer Ablauf | Nachweis |
+| --- | --- |
+| Ein Permit für das gesamte Dokument | Während Seite 1 und nach ihrem Abschluss bleibt Chat abgewiesen; erst nach Dokumentabschluss wird er zugelassen. |
+| Ein Permit je Seite | Laufende Seite wird nicht unterbrochen; nach bestätigtem Abschluss lässt der Host ausdrücklich den wartenden Chat vor Seite 2 zu. Während Chat läuft, erhält Seite 2 kein Permit. Nach Chatabschluss kann sie fortfahren. |
+| Begrenzter Chat-Vorrang als Host-Regel | Bei zwei wartenden Chats und einer PDF-Seite ergibt das beispielhafte Burst-Limit 1 die Reihenfolge Chat A → Seite 2 → Chat B. Die Regel ist explizit, kein Verhalten des Limiters selbst. |
+| Client-Cancellation ohne Terminalmeldung | Ein abgebrochenes Warten belegt keine Beendigung der laufenden Seite. Das Permit bleibt belegt; erst die simulierte terminale Bestätigung gibt es zurück. |
+
+Alle vier neuen und sieben vorherigen C#-Fälle bestanden zweimal (11/11); Python vier Fälle zweimal (4/4). Die Probe verwendet sofortige Zulassung (QueueLimit = 0 bzw. nicht blockierende Semaphore). Die wartenden Aufgaben werden in einer kleinen sequenziellen Host-Spur modelliert; kein Scheduler für mehrere Prozesse und keine allgemeine Fairnessgarantie. Der begrenzte Chat-Vorrang demonstriert nur eine konkrete Gegenprobe gegen unbegrenzte Priorität und keine optimale Produktionseinstellung. Die echte Modell-/PDF-Lastprüfung bleibt offen: Erst mit einem kontrollierten Server und identischen Dokumenten können Wartezeit, erster sichtbarer Chat-Text, bestätigter Seitenabschluss, Abbruch und Gesamtdurchsatz gemessen werden. Eine höhere erlaubte Parallelität folgt aus dieser Probe nicht.
 
 ## Start und Quellen
 
@@ -109,6 +120,7 @@ Die vier neuen C#-Fälle und drei bisherigen Fälle bestanden zweimal (7/7); die
 dotnet restore beispiele/dotnet-inferenz-admission --locked-mode
 dotnet run --project beispiele/dotnet-inferenz-admission --no-restore -c Release
 python3 beispiele/dotnet-inferenz-admission/partitioned_capacity_probe.py
+python3 beispiele/dotnet-inferenz-admission/pdf_chat_lease_probe.py
 ```
 
 - [Microsoft Learn: ConcurrencyLimiterOptions (.NET 10)](https://learn.microsoft.com/en-us/dotnet/api/system.threading.ratelimiting.concurrencylimiteroptions?view=aspnetcore-10.0): Kapazitätsparameter und Queue.

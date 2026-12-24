@@ -8,7 +8,11 @@ CheckPartitionedCapacity();
 CheckSharedCapacity();
 CheckLayeredCapacity();
 CheckSeparateInstances();
-Console.WriteLine("7/7: OldestFirst, NewestFirst, Warteschlangen-Abbruch, Modellpartitionen, gemeinsames Backend, zwei Budgets, getrennte Instanzen");
+CheckWholeDocumentLease();
+CheckPageLease();
+CheckBoundedPriority();
+CheckCancellationNotTerminal();
+Console.WriteLine("11/11: OldestFirst, NewestFirst, Warteschlangen-Abbruch, Modellpartitionen, gemeinsames Backend, zwei Budgets, getrennte Instanzen, Dokument-/Seiten-Lease, begrenzter Chat-Vorrang, kein Freigeben vor Terminalsignal");
 
 ConcurrencyLimiter Make(QueueProcessingOrder order, int permits = 1, int queue = 1) =>
     new(new ConcurrencyLimiterOptions { PermitLimit = permits, QueueLimit = queue, QueueProcessingOrder = order });
@@ -104,6 +108,72 @@ void CheckSeparateInstances()
     using var a = hostA.AttemptAcquire("model-a");
     using var b = hostB.AttemptAcquire("model-a");
     Require(a.IsAcquired && b.IsAcquired, "equal keys in separate limiter instances do not share state");
+}
+
+// Deterministic fake model calls: the trace numbers are logical events, not timestamps.
+void CheckWholeDocumentLease()
+{
+    using var model = Make(QueueProcessingOrder.OldestFirst, queue: 0);
+    using var pdf = model.AttemptAcquire(1);
+    Require(pdf.IsAcquired, "PDF page 1 admitted");
+    using var chatDuring = model.AttemptAcquire(1);
+    Require(!chatDuring.IsAcquired, "chat cannot preempt page 1");
+    // Page 1 completes; the wrapper holds the same lease across page 2.
+    using var chatAfterPage1 = model.AttemptAcquire(1);
+    Require(!chatAfterPage1.IsAcquired, "document lease still blocks chat");
+    pdf.Dispose(); // document completion
+    using var chat = model.AttemptAcquire(1);
+    Require(chat.IsAcquired, "chat admission after document completion");
+}
+
+void CheckPageLease()
+{
+    using var model = Make(QueueProcessingOrder.OldestFirst, queue: 0);
+    using var page1 = model.AttemptAcquire(1);
+    Require(page1.IsAcquired, "page 1 admitted");
+    using var chatDuring = model.AttemptAcquire(1);
+    Require(!chatDuring.IsAcquired, "running inference is not interrupted");
+    page1.Dispose(); // confirmed page completion
+    using var chat = model.AttemptAcquire(1); // host deliberately serves waiting chat next
+    Require(chat.IsAcquired, "waiting chat admitted before page 2");
+    using var pageWhileChat = model.AttemptAcquire(1);
+    Require(!pageWhileChat.IsAcquired, "page 2 cannot overlap chat");
+    chat.Dispose();
+    using var page2 = model.AttemptAcquire(1);
+    Require(page2.IsAcquired, "background PDF resumes");
+}
+
+void CheckBoundedPriority()
+{
+    using var model = Make(QueueProcessingOrder.OldestFirst, queue: 0);
+    var trace = new List<string>();
+    var chats = new Queue<string>(["chat-a", "chat-b"]);
+    var pages = new Queue<string>(["page-2"]);
+    const int maximumChatBurst = 1;
+    var burst = 0;
+    while (chats.Count + pages.Count > 0)
+    {
+        bool chooseChat = chats.Count > 0 && (pages.Count == 0 || burst < maximumChatBurst);
+        var name = chooseChat ? chats.Dequeue() : pages.Dequeue();
+        using var lease = model.AttemptAcquire(1);
+        Require(lease.IsAcquired, "previous synthetic model call completed");
+        trace.Add(name);
+        burst = chooseChat ? burst + 1 : 0;
+    }
+    Require(trace.SequenceEqual(["chat-a", "page-2", "chat-b"]), "example bounded priority avoids starving the PDF");
+}
+
+void CheckCancellationNotTerminal()
+{
+    using var model = Make(QueueProcessingOrder.OldestFirst, queue: 0);
+    using var page = model.AttemptAcquire(1);
+    using var clientAbort = new CancellationTokenSource();
+    clientAbort.Cancel(); // fake adapter has not confirmed that execution stopped
+    using var whileUnknown = model.AttemptAcquire(1);
+    Require(clientAbort.IsCancellationRequested && !whileUnknown.IsAcquired, "cancel request is not a terminal model event");
+    page.Dispose(); // simulated terminal acknowledgement
+    using var next = model.AttemptAcquire(1);
+    Require(next.IsAcquired, "acknowledged termination returns capacity");
 }
 
 static ConcurrencyLimiterOptions Options(int permits) => new()
