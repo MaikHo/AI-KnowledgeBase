@@ -1,0 +1,451 @@
+[
+  {
+    "name": "normal",
+    "events": [
+      {
+        "type": "content_block_start",
+        "index": 0,
+        "id": "call-a",
+        "name": "read_status"
+      },
+      {
+        "type": "content_block_delta",
+        "index": 0,
+        "text": "{\"id\":\"T-1\"}"
+      },
+      {
+        "type": "content_block_stop",
+        "index": 0
+      },
+      {
+        "type": "message_delta",
+        "reason": "tool_use"
+      },
+      {
+        "type": "message_stop"
+      }
+    ],
+    "expected": [
+      "call-a"
+    ],
+    "earlyExpected": [
+      "call-a"
+    ],
+    "observedServerEffects": 0
+  },
+  {
+    "name": "first closed then schema failure",
+    "events": [
+      {
+        "type": "content_block_start",
+        "index": 0,
+        "id": "call-a",
+        "name": "read_status"
+      },
+      {
+        "type": "content_block_delta",
+        "index": 0,
+        "text": "{\"id\":\"T-1\"}"
+      },
+      {
+        "type": "content_block_stop",
+        "index": 0
+      },
+      {
+        "type": "content_block_start",
+        "index": 1,
+        "id": "call-b",
+        "name": "read_status"
+      },
+      {
+        "type": "content_block_delta",
+        "index": 1,
+        "text": "{\"id\":"
+      },
+      {
+        "type": "message_delta",
+        "reason": "schema_enforcement_failed"
+      },
+      {
+        "type": "message_stop"
+      }
+    ],
+    "expected": [],
+    "earlyExpected": [
+      "call-a"
+    ],
+    "observedServerEffects": 0
+  },
+  {
+    "name": "closed block then schema failure",
+    "events": [
+      {
+        "type": "content_block_start",
+        "index": 0,
+        "id": "call-a",
+        "name": "read_status"
+      },
+      {
+        "type": "content_block_delta",
+        "index": 0,
+        "text": "{\"id\":\"T-1\"}"
+      },
+      {
+        "type": "content_block_stop",
+        "index": 0
+      },
+      {
+        "type": "message_delta",
+        "reason": "schema_enforcement_failed"
+      },
+      {
+        "type": "message_stop"
+      }
+    ],
+    "expected": [],
+    "earlyExpected": [
+      "call-a"
+    ],
+    "observedServerEffects": 1
+  },
+  {
+    "name": "missing message_stop",
+    "events": [
+      {
+        "type": "content_block_start",
+        "index": 0,
+        "id": "call-a",
+        "name": "read_status"
+      },
+      {
+        "type": "content_block_delta",
+        "index": 0,
+        "text": "{\"id\":\"T-1\"}"
+      },
+      {
+        "type": "content_block_stop",
+        "index": 0
+      },
+      {
+        "type": "message_delta",
+        "reason": "tool_use"
+      }
+    ],
+    "expected": [],
+    "earlyExpected": [
+      "call-a"
+    ],
+    "observedServerEffects": 0
+  },
+  {
+    "name": "token limit",
+    "events": [
+      {
+        "type": "content_block_start",
+        "index": 0,
+        "id": "call-a",
+        "name": "read_status"
+      },
+      {
+        "type": "content_block_delta",
+        "index": 0,
+        "text": "{\"id\":\"T-1\"}"
+      },
+      {
+        "type": "content_block_stop",
+        "index": 0
+      },
+      {
+        "type": "message_delta",
+        "reason": "max_tokens"
+      },
+      {
+        "type": "message_stop"
+      }
+    ],
+    "expected": [],
+    "earlyExpected": [
+      "call-a"
+    ],
+    "observedServerEffects": 0
+  },
+  {
+    "name": "refusal",
+    "events": [
+      {
+        "type": "content_block_start",
+        "index": 0,
+        "id": "call-a",
+        "name": "read_status"
+      },
+      {
+        "type": "content_block_delta",
+        "index": 0,
+        "text": "{\"id\":\"T-1\"}"
+      },
+      {
+        "type": "content_block_stop",
+        "index": 0
+      },
+      {
+        "type": "message_delta",
+        "reason": "refusal"
+      },
+      {
+        "type": "message_stop"
+      }
+    ],
+    "expected": [],
+    "earlyExpected": [
+      "call-a"
+    ],
+    "observedServerEffects": 0
+  },
+  {
+    "name": "error after closed block",
+    "events": [
+      {
+        "type": "content_block_start",
+        "index": 0,
+        "id": "call-a",
+        "name": "read_status"
+      },
+      {
+        "type": "content_block_delta",
+        "index": 0,
+        "text": "{\"id\":\"T-1\"}"
+      },
+      {
+        "type": "content_block_stop",
+        "index": 0
+      },
+      {
+        "type": "error"
+      }
+    ],
+    "expected": [],
+    "earlyExpected": [
+      "call-a"
+    ],
+    "observedServerEffects": 0
+  },
+  {
+    "name": "unfinished tool_use",
+    "events": [
+      {
+        "type": "content_block_start",
+        "index": 0,
+        "id": "call-a",
+        "name": "read_status"
+      },
+      {
+        "type": "content_block_delta",
+        "index": 0,
+        "text": "{\"id\":\"T-1\"}"
+      },
+      {
+        "type": "content_block_stop",
+        "index": 0
+      },
+      {
+        "type": "content_block_start",
+        "index": 1,
+        "id": "call-b",
+        "name": "read_status"
+      },
+      {
+        "type": "content_block_delta",
+        "index": 1,
+        "text": "{\"id\":"
+      },
+      {
+        "type": "message_delta",
+        "reason": "tool_use"
+      },
+      {
+        "type": "message_stop"
+      }
+    ],
+    "expected": [],
+    "earlyExpected": [
+      "call-a"
+    ],
+    "observedServerEffects": 0
+  },
+  {
+    "name": "two complete proposals",
+    "events": [
+      {
+        "type": "content_block_start",
+        "index": 0,
+        "id": "call-a",
+        "name": "read_status"
+      },
+      {
+        "type": "content_block_delta",
+        "index": 0,
+        "text": "{\"id\":\"T-1\"}"
+      },
+      {
+        "type": "content_block_stop",
+        "index": 0
+      },
+      {
+        "type": "content_block_start",
+        "index": 1,
+        "id": "call-b",
+        "name": "read_status"
+      },
+      {
+        "type": "content_block_delta",
+        "index": 1,
+        "text": "{\"id\":\"T-1\"}"
+      },
+      {
+        "type": "content_block_stop",
+        "index": 1
+      },
+      {
+        "type": "message_delta",
+        "reason": "tool_use"
+      },
+      {
+        "type": "message_stop"
+      }
+    ],
+    "expected": [
+      "call-a",
+      "call-b"
+    ],
+    "earlyExpected": [
+      "call-a",
+      "call-b"
+    ],
+    "observedServerEffects": 0
+  },
+  {
+    "name": "unknown second tool",
+    "events": [
+      {
+        "type": "content_block_start",
+        "index": 0,
+        "id": "call-a",
+        "name": "read_status"
+      },
+      {
+        "type": "content_block_delta",
+        "index": 0,
+        "text": "{\"id\":\"T-1\"}"
+      },
+      {
+        "type": "content_block_stop",
+        "index": 0
+      },
+      {
+        "type": "content_block_start",
+        "index": 1,
+        "id": "call-b",
+        "name": "not_registered"
+      },
+      {
+        "type": "content_block_delta",
+        "index": 1,
+        "text": "{\"id\":\"T-1\"}"
+      },
+      {
+        "type": "content_block_stop",
+        "index": 1
+      },
+      {
+        "type": "message_delta",
+        "reason": "tool_use"
+      },
+      {
+        "type": "message_stop"
+      }
+    ],
+    "expected": [],
+    "earlyExpected": [
+      "call-a"
+    ],
+    "observedServerEffects": 0
+  },
+  {
+    "name": "duplicate client call id",
+    "events": [
+      {
+        "type": "content_block_start",
+        "index": 0,
+        "id": "call-a",
+        "name": "read_status"
+      },
+      {
+        "type": "content_block_delta",
+        "index": 0,
+        "text": "{\"id\":\"T-1\"}"
+      },
+      {
+        "type": "content_block_stop",
+        "index": 0
+      },
+      {
+        "type": "content_block_start",
+        "index": 1,
+        "id": "call-a",
+        "name": "read_status"
+      },
+      {
+        "type": "content_block_delta",
+        "index": 1,
+        "text": "{\"id\":\"T-1\"}"
+      },
+      {
+        "type": "content_block_stop",
+        "index": 1
+      },
+      {
+        "type": "message_delta",
+        "reason": "tool_use"
+      },
+      {
+        "type": "message_stop"
+      }
+    ],
+    "expected": [],
+    "earlyExpected": [
+      "call-a",
+      "call-a"
+    ],
+    "observedServerEffects": 0
+  },
+  {
+    "name": "duplicate argument key",
+    "events": [
+      {
+        "type": "content_block_start",
+        "index": 0,
+        "id": "call-a",
+        "name": "read_status"
+      },
+      {
+        "type": "content_block_delta",
+        "index": 0,
+        "text": "{\"id\":\"T-1\",\"id\":\"T-1\"}"
+      },
+      {
+        "type": "content_block_stop",
+        "index": 0
+      },
+      {
+        "type": "message_delta",
+        "reason": "tool_use"
+      },
+      {
+        "type": "message_stop"
+      }
+    ],
+    "expected": [],
+    "earlyExpected": [],
+    "observedServerEffects": 0
+  }
+]

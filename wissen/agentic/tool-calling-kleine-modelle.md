@@ -1,7 +1,7 @@
 ---
 title: "Tool Calling mit kleinen lokalen Modellen: Werkzeugverträge und Fehlergrenzen"
 kind: guide
-updated: 2026-12-24
+updated: 2026-12-25
 tags: [agentic-ai, orchestration, tool-calling, json-schema, local-llm, ollama]
 ---
 
@@ -111,6 +111,25 @@ Beim isolierten Review desselben Stacks entstand eine ähnliche Trennung zwische
 
 Das [Handbuch Kap. 6.1](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/01_Function_Calling.md) trennt Werkzeugvorschlag, Validierung und Ausführung. Das zugehörige [Ollama-Beispiel](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Beispiele/ollama-chat.sh) arbeitet bewusst mit `stream:false`. Die Probe ergänzt die vorherliegende Transportabnahme für native Streams, ohne den nicht-streamenden Pfad als fehlerhaft einzustufen.
 
+
+### Provider-Vergleich: Ein abgeschlossener Tool-Block ist noch kein abgeschlossener Turn
+
+**Quellenbefund (25.12.2026):** Der Claude-Messages-Vertrag dokumentiert für Modelle nach Claude 5.5 den Stop-Grund `schema_enforcement_failed`: Eine Antwort kann trotz HTTP-Erfolg scheitern, ihre Inhalte können teilweise fehlen, und bereits vollständige Client-Tool-Blöcke können vorhanden sein. Für bestimmte Plattformen, etwa Amazon Bedrock, gelten abweichende Fehlerformen. Die Antwort kostet laut Anbieter trotzdem Tokens. Bei Streaming ist erst die Kombination aus `message_stop` und `tool_use` der von Anthropic beschriebene Übergabepunkt für Client-Werkzeuge; ein `content_block_stop` allein reicht nicht. Eine fehlgeschlagene Antwort nicht als erfolgreiche Historie fortschreiben. Server-Werkzeuge können bereits gewirkt haben, bevor der Fehler sichtbar wird. [Strict tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use) · [Troubleshooting structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting) · [Stop-Gründe](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons). Dieser Provider-Vergleich behauptet nicht, dass lokale Ollama- oder LM-Studio-Modelle denselben Stop-Grund liefern.
+
+**Eigene Praxisprobe:** Linux, .NET SDK 10.0.404 und CPython 3.12.16; je zweimal 12/12 synthetische Szenarien aus derselben JSON-Fixture, vier bytegleiche Ausgaben, .NET Release ohne Warnungen/Fehler. Ein absichtlich zu früher Vergleichspfad zählt bereits jeden geschlossenen, lokal gültigen Block. Der andere Pfad lässt nur vollständig abgeschlossene, fehlerfreie `tool_use`-Turns mit gültigen, eindeutigen Kandidaten zu.
+
+| Eingabe | Verfrühte Zulassung | Zulassung am Turn-Ende |
+| --- | ---: | ---: |
+| Ein vollständig beendeter gültiger Vorschlag | 1 | 1 |
+| Gültiger erster Block, zweiter bleibt offen, Schemafehler am Ende | 1 | 0 |
+| Gültiger Block, aber kein `message_stop` | 1 | 0 |
+| Limit, Refusal oder Fehler nach geschlossenem Block (je ein Fall) | 1 | 0 |
+| Zwei vollständig beendete gültige Vorschläge | 2 | 2 |
+| Doppelter Aufrufbezeichner bei zwei sonst gültigen Vorschlägen | 2 | 0 |
+
+Weitere Sollfälle prüfen eine fremde Tool-Bezeichnung, doppelte Argumentfelder, einen unabgeschlossenen zweiten Block beim angeblichen Tool-Turn sowie eine künstlich beobachtete Serverwirkung vor dem Schemafehler. Auch in diesem letzten Fall gibt der Host null neue Client-Kandidaten frei; die separat bekannte frühere Wirkung bleibt jedoch bestehen. Die frühere Ausführung ist keine Modelldeklaration, sondern in der Fixture bewusst als separate Beobachtung angegeben.
+
+**Einordnung:** Schemafreigabe, vollständige Transportantwort, ausgewählter Tool-Vertrag, Autorisierung, fachliche Abnahme und tatsächlicher Ziel-Effekt sind verschiedene Grenzen. Zähle fehlgeschlagene Versuche und bereits angefallenen Verbrauch im Gesamtbudget mit; ein erneuter Request darf die vorherige Zielwirkung nicht stillschweigend doppeln. Prüfe Wiederaufnahme und Idempotenz für den konkreten Ziel-Adapter. Die [Probe mit gemeinsamem Prüfsatz](../../beispiele/claude-strict-stream-abschluss/README.md) ([C#](../../beispiele/claude-strict-stream-abschluss/Program.cs), [Python](../../beispiele/claude-strict-stream-abschluss/probe.py), [Fixtures](../../beispiele/claude-strict-stream-abschluss/cases.json)) verwendet eine absichtlich kleine Event-Projektion, kein vollständiges SSE-Parsing oder SDK, keinen Provider, kein Netzwerk und keine echte Tool-Ausführung. Sie misst weder Modellqualität noch Kosten oder Latenz an einem Modellserver.
 
 ### Folgeprobe: HTTP-Header-Timeout ist kein Body-Timeout
 
