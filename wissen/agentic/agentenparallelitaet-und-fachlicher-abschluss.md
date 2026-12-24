@@ -1,7 +1,7 @@
 ---
 title: "Agentenparallelität: Warteschlange, Abbruch und fachlicher Abschluss"
 kind: guide
-updated: 2026-12-23
+updated: 2026-12-24
 tags: [agentic-ai, orchestration, context-engineering, budgets, python, dotnet, testing]
 description: "Warum ein freier Slot, Queue-Abschluss oder Task-Fehler noch keinen erledigten Auftrag beweist."
 ---
@@ -44,7 +44,7 @@ Eine manuelle `task_done()`-Quittung zählt die interne Arbeitseinheit herunter.
 
 **.NET-Gegenstück, Quellenprüfung:** Der [BoundedChannel in .NET 10.0.0](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Threading.Channels/src/System/Threading/Channels/BoundedChannel.cs#L237-L253) schließt das Schreiben; die Reader-Completion kann sich beim Entnehmen des letzten gepufferten Elements vervollständigen. Sie besitzt keinen fachlichen Quittungszähler wie eine individuell verwendete Python-Queue. [Entnahmepfad und Completion](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Threading.Channels/src/System/Threading/Channels/BoundedChannel.cs#L305-L360) · [ChannelReader.ReadAllAsync](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Threading.Channels/src/System/Threading/Channels/ChannelReader.cs#L98-L111).
 
-Für einen C#-Worker können deshalb zwei Aufgaben längst aus der Queue entnommen sein, während die Verarbeitung einer davon noch blockiert. Ein `await channel.Reader.Completion` darf nicht die einzige Finish-Bedingung sein. Das ist eine Konsequenz der geprüften .NET-Quellen, hier kein ausgeführter C#-Lauf. Siehe auch [Workflow-Checkpoints](workflow-checkpoints.md) für dauerhaft nachweisbare Zustandsübergänge.
+Für einen C#-Worker können deshalb zwei Aufgaben längst aus der Queue entnommen sein, während die Verarbeitung einer davon noch blockiert. Ein `await channel.Reader.Completion` darf nicht die einzige Finish-Bedingung sein. Die [C#-Gegenprobe vom 24.12.2026](#c-gegenprobe-wartende-tasks-und-fachlicher-abschluss) bestätigt dies mit einem angehaltenen Worker. Siehe auch [Workflow-Checkpoints](workflow-checkpoints.md) für dauerhaft nachweisbare Zustandsübergänge.
 
 ## 3. Fehler eines parallelen Zweigs: Wer wartet auf wen?
 
@@ -55,7 +55,7 @@ Für einen C#-Worker können deshalb zwei Aufgaben längst aus der Queue entnomm
 
 [CPython 3.13.5: gather](https://github.com/python/cpython/blob/v3.13.5/Lib/asyncio/tasks.py#L784-L871) · [TaskGroup](https://github.com/python/cpython/blob/v3.13.5/Lib/asyncio/taskgroups.py#L109-L173).
 
-**.NET-Gegenstück, Quellenprüfung:** [Task.WhenAll im Runtime-Quellstand 10.0.0](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Private.CoreLib/src/System/Threading/Tasks/Task.cs#L6082-L6210) sammelt die Abschlüsse der übergebenen Tasks. Es fordert bei einem Fehler nicht selbst automatisch die Cancellation der Geschwister an. Ein Host muss eine solche Policy mit einem gemeinsamen CancellationToken und eigenem Abschlussvertrag umsetzen. Kein neuer .NET-Lauf ausgeführt.
+**.NET-Gegenstück, Quellenprüfung:** [Task.WhenAll im Runtime-Quellstand 10.0.0](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Private.CoreLib/src/System/Threading/Tasks/Task.cs#L6082-L6210) sammelt die Abschlüsse der übergebenen Tasks. Es fordert bei einem Fehler nicht selbst automatisch die Cancellation der Geschwister an. Ein Host muss eine solche Policy mit einem gemeinsamen CancellationToken und eigenem Abschlussvertrag umsetzen. Die [C#-Gegenprobe](#c-gegenprobe-wartende-tasks-und-fachlicher-abschluss) bestätigt dieses Verhalten in .NET 10.
 
 ## 4. Agenten-SDKs: Verbrauch zählen ist etwas anderes als Zulassung
 
@@ -83,7 +83,7 @@ Die dritte Probe ist keine Sicherheitslücke; sie zeigt eine bewusst uneinheitli
 
 **Ausführen:** In einer isolierten Python-3.12-Umgebung die [festgehaltenen Paketversionen](../../beispiele/agentenparallelitaet/pydantic-requirements.txt) installieren (`python -m pip install -r pydantic-requirements.txt`) und die [vollständige Probe](../../beispiele/agentenparallelitaet/pydantic_reservation_probe.py) mit `python pydantic_reservation_probe.py` ausführen. Die Probe deaktiviert reale Modellrequests, Versionscheck und Banner und benötigt keine Zugangsdaten. Die Installation benötigt Paketquellen; es wurde keine Netzwerkisolationsprüfung durchgeführt. Kein lokaler LLM-Server, keine tatsächlichen Modell-/Token- oder Durchsatzmessungen.
 
-**Übertragung auf .NET:** Eine pro Worker neu erzeugte Instanz eines Limiters begrenzt ebenfalls nur ihren eigenen Geltungsbereich. Eine gemeinsame Instanz löst nur die entsprechende lokale Admission-Grenze; etwa `SemaphoreSlim(1)` begrenzt aktive Slots, nicht die Gesamtzahl der Modellversuche. Für ein globales Auftragsbudget muss der Host vor dem Start dieselbe Auftrags-ID, dieselbe Policy und eine atomare Reservierung für alle teilnehmenden Worker durchsetzen. Getrennte Prozessgrenzen erfordern einen gemeinsamen autoritativen Zustand. Der C#-Vergleich ist ein Entwurfsprinzip, kein neuer .NET-Test.
+**Übertragung auf .NET:** Eine pro Worker neu erzeugte Instanz eines Limiters begrenzt ebenfalls nur ihren eigenen Geltungsbereich. Eine gemeinsame Instanz löst nur die entsprechende lokale Admission-Grenze; etwa `SemaphoreSlim(1)` begrenzt aktive Slots, nicht die Gesamtzahl der Modellversuche. Für ein globales Auftragsbudget muss der Host vor dem Start dieselbe Auftrags-ID, dieselbe Policy und eine atomare Reservierung für alle teilnehmenden Worker durchsetzen. Getrennte Prozessgrenzen erfordern einen gemeinsamen autoritativen Zustand. Die [C#-Gegenprobe](#c-gegenprobe-wartende-tasks-und-fachlicher-abschluss) belegt die Semaphore-Eigenschaften; ein globales Auftragsbudget ist weiterhin ein eigener Entwurf.
 
 Quellen: [Pydantic AI v2.83.0: UsageLimits-Vertrag](https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbbdcfb6d20b6c7/pydantic_ai_slim/pydantic_ai/usage.py#L552-L624), [Identität und Reservierungstabelle](https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbbdcfb6d20b6c7/pydantic_ai_slim/pydantic_ai/_usage_reservations.py#L51-L73), [Prüfung und Freigabe](https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbbdcfb6d20b6c7/pydantic_ai_slim/pydantic_ai/_usage_reservations.py#L207-L241), [Upstream-Test zur Freigabe bei Fehlern](https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbbdcfb6d20b6c7/tests/test_usage_limits.py#L2475-L2500). Ergänzt die Architekturfrage in [Handbuch Kap. 12.3](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/12_Praxisprojekte_und_fortgeschrittene_Systeme/03_Agent-Orchestrator.md), das die Begrenzung paralleler Modellrequests dem Scheduler zuordnet.
 
@@ -334,6 +334,29 @@ if __name__ == "__main__":
 
 ```
 
+### C#-Gegenprobe: Wartende Tasks und fachlicher Abschluss
+
+**Eigene Versuche vom 24.12.2026:** .NET SDK 10.0.404, Linux, keine zusätzlichen NuGet-Pakete. Zwei Läufe mit jeweils **4/4 bestandenen Szenarien** nach Release-Build (0 Warnungen, 0 Fehler). Die Gates sind `TaskCompletionSource` mit asynchronen Continuations; die Timeouts sind nur Hängeschutz, keine Laufzeitmessungen.
+
+| Fall | Beobachtung |
+| --- | --- |
+| Bounded Channel (Wait, Kapazität 2) mit A/B, Writer geschlossen | A und B entnommen; Reader.Completion erfolgreich, aber Worker und synthetischer Effekt noch nicht abgeschlossen. Neue Aufnahme C abgelehnt. |
+| Task.WhenAll mit bereits fehlgeschlagenem Task und angehaltenem Geschwistertask | Gruppe bleibt offen, CancellationToken nicht ausgelöst. Nach Freigabe beendet das Geschwister seine Wirkung erfolgreich; die Gruppe liefert dennoch den Fehler. |
+| SemaphoreSlim(1,1) mit belegtem Permit und 32 WaitAsync-Aufrufen | Alle 32 warten. Nach Cancellation aller Wartenden und korrekter Freigabe wieder genau ein Permit verfügbar. |
+| SemaphoreSlim(1,1), Freigabe durch Aufrufer ohne Erwerb | Zwei logische Besitzer sind gleichzeitig aktiv. Erst die spätere überzählige Freigabe wirft SemaphoreFullException. Bewusster API-Fehlgebrauch, keine Sicherheitslücke. |
+
+Die Unterschiede zwischen den Python- und C#-APIs sind wichtig: `Task.WhenAll` wartet auf die übrigen Tasks, fordert aber im Gegensatz zu `asyncio.TaskGroup` bei einem Fehler nicht selbst ihren Abbruch an. Ein geschlossenes Channel-Write-Ende und eine erfolgreiche Reader-Completion belegen keine Fachquittung. Ein Host braucht getrennte Grenzen für Zulassung, tatsächlich aktive Vorgänge und bestätigte fachliche Ergebnisse; bei einem Modellserver zusätzlich einen Nachweis, wann die Arbeit am Ziel beendet ist.
+
+**Ausführen:** Die vollständigen, eigenständig ausführbaren Dateien liegen in [Probe.csproj](../../beispiele/agentenparallelitaet/dotnet/Probe.csproj) und [Program.cs](../../beispiele/agentenparallelitaet/dotnet/Program.cs). Im Verzeichnis `beispiele/agentenparallelitaet/dotnet`:
+
+```bash
+dotnet restore Probe.csproj
+dotnet build Probe.csproj -c Release --no-restore
+dotnet run --project Probe.csproj -c Release --no-build --no-restore
+```
+
+Der [README](../../beispiele/agentenparallelitaet/dotnet/README.md) nennt die erwartete Ausgabe und den Umfang. Als zusätzliche Primärquelle: [SemaphoreSlim.WaitAsync, Runtime 10.0.0](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Private.CoreLib/src/System/Threading/SemaphoreSlim.cs#L657-L714) und [Release](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Private.CoreLib/src/System/Threading/SemaphoreSlim.cs#L842-L913). Channel- und Task-Quellen siehe oben. Kein externer Dienst, kein tatsächlicher Modellaufruf, kein dauerhafter Publikations- oder Durchsatznachweis. Der Vergleich von Zeit, Qualität und Gesamtbudget in [#99](https://github.com/MaikHo/AI-KnowledgeBase/issues/99) mit realen Modellprofilen bleibt offen.
+
 ### C#-Gegenprobe zum Weiterführen (Entwurf, nicht ausgeführt)
 
-Für .NET 10 lässt sich derselbe fachliche Vertrag im eigenen Testprojekt nachstellen: einen Channel im Wait-Modus mit A und B füllen, Writer abschließen, beide entnehmen und Verarbeitung B per TaskCompletionSource blockieren. Erst `Reader.Completion` abwarten, dann prüfen, dass das fachliche Ergebnis B noch fehlt. Separat mit zwei Tasks und einem bewusst ausgelösten Fehler prüfen, dass `WhenAll` das Ende des zweiten Tasks abwartet, aber dessen Cancellation nicht selbst veranlasst. Erst die Ausführungsbestätigung, dann die fachliche Ergebnisprüfung auswerten. Kein echter Modell- oder Netzwerkaufruf nötig.
+Historischer Verweis auf den früheren Entwurf. Die beschriebene Gegenprobe wurde am 24.12.2026 ausgeführt; die aktuellen Ergebnisse und der vollständige Quellcode stehen im unmittelbar vorangehenden Abschnitt.
