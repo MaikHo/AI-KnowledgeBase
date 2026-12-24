@@ -51,3 +51,18 @@ Geprüft auf Linux x86_64 mit SDK 10.0.404, [PdfPig 0.1.16 (Apache-2.0)](https:/
 | Größtes Bild ≥ 50 % der Seitenfläche | 2, 3 | 4/4 | – |
 
 Gemessen wurden in der Fixture größte Bildrechtecke von 0 %, 100 %, 100 % und rund 1,39 %. Das Verhältnis aus [`IPdfImage.BoundingBox`](https://github.com/UglyToad/PdfPig/blob/v0.1.16/src/UglyToad.PdfPig/Content/IPdfImage.cs) und Seitengröße ist hier ein einfaches Signal. Es misst keine allgemeine sichtbare Abdeckung: Überlagerung, Beschnitt, Rotation und mehrere Bilder werden nicht berücksichtigt. Kein Produktionsschwellwert, kein OCR-Qualitätsbenchmark und keine Aussage zu Embeddings, Modell-Vision oder anderen Betriebssystemen.
+
+
+## C# und Python: physische Position bei wiederholten Seitenlabels
+
+Die zusätzliche `page_label_probe.py` vergleicht dieselben synthetischen PDF-Bytes mit dem bereits vorhandenen PdfPig-Programm (0.1.16) und pypdf 7.3.1. Drei Seiten erhalten die Labels `i`, `1`, `1`; ihre Textinhalte sind `ALPHA`, `BRAVO`, `CHARLIE`. `Page.Number` ist in C# 1-basiert, Python `get_page(index)` 0-basiert. Die Probe prüft exakte Seiten- und Textgleichheit und dass Label `1` auf zwei unterschiedliche physische Seiten verweist.
+
+```sh
+cd beispiele/pdf-ocr-routing
+python3 -m pip install pypdf==7.3.1
+dotnet restore PdfPigRouting.csproj --locked-mode
+dotnet build PdfPigRouting.csproj -c Release --no-restore -warnaserror
+python3 page_label_probe.py
+```
+
+Linux x86_64, .NET SDK 10.0.404, Python 3.12.16; zwei Ausführungen mit bytegleicher Standardausgabe (SHA-256 `e364b12d2b9f94deeab8d32a2c9ac22cb9ea7878c4f72bec2733c781d7398a67`). Die PDF wird in einem temporären Verzeichnis erzeugt und wieder entfernt. Ein erster Fixture-Entwurf mit direkt angehängtem `/Contents`-Stream wurde von PdfPig nicht als Stream erkannt; die Fixture nutzt deshalb die öffentliche [`PageObject.replace_contents`](https://github.com/py-pdf/pypdf/blob/7.3.1/pypdf/_page.py)-Methode zum korrekten Anhängen. Der Parser wurde nicht verändert. Keine Viewer-, OCR-, Durchsatz- oder allgemeine PDF-Kompatibilitätsprüfung.

@@ -1,7 +1,7 @@
 ---
 title: ".NET-Dokumentenpipeline: PDF-Suche mit prüfbarer Seitenherkunft"
 kind: guide
-updated: 2026-12-14
+updated: 2026-12-24
 tags: [dotnet, rag, pdf, embeddings, retrieval, provenienz]
 ---
 
@@ -29,11 +29,24 @@ Auf Seite 3 stimmt also die **Seitennummer**, aber der ausgelesene Text belegt k
 
 **Vertrag für den Quellenlink:** Dokumentrevision und physische PDF-Position ab 1 speichern. Den Parserindex an der Adaptergrenze umrechnen. Das Label separat für die Anzeige speichern, falls verfügbar, und nicht mit einer aufgedruckten Fußzeile gleichsetzen. Beispiel: Ein Dokument beginnt mit den Labels `i`, `ii`, `1`. Wer das Kapitel auf der dritten PDF-Seite zitiert, gibt „PDF-Seite 3 (Label 1)“ an. Der C#-Parser erhält 3, der Python-Parser 2. Den Ausschnitt anschließend auf genau dieser Seite im Viewer gegenprüfen; die Positionsübereinstimmung allein bestätigt kein sichtbares Zitat.
 
-Quellenprüfung am 14.12.2026. Das Beispiel mit neu begonnenen Seitenlabels ist eine geplante Fixture, kein ausgeführter Parserlauf.
+Quellenprüfung am 14.12.2026. Das Beispiel wurde zunächst als Fixture geplant; die folgenden Gegenproben prüfen die physische Position bei wiederholten Labels.
 
 Ergänzung für den direkten PDF-Link: [RFC 8118, Abschnitt 3](https://www.rfc-editor.org/rfc/rfc8118.html#section-3) beschreibt `#page=3` als Sprung zur dritten physischen Seite, nicht zum Seitenlabel „3“. `nameddest` bezeichnet dagegen ein im PDF definiertes Sprungziel, kein Seitenlabel. [PDF.js 5.4.624](https://github.com/mozilla/pdf.js/blob/384c6208b257e81fa7bcd4e59dc100e3c99d9528/web/pdf_link_service.js#L332-L421) verarbeitet die Parameter getrennt. Auch ein numerisches Label kann an mehreren Stellen vorkommen: Bei den Labels `i`, `1`, `1` meint `#page=3` weiterhin die letzte Seite. Deshalb die PDF-Position und Revision aus der Trefferherkunft verwenden und die Seitenangabe zusätzlich als Text anzeigen. Ob ein Link im konkret verwendeten Viewer zur richtigen Seite springt, ist separat zu prüfen.
 
 Eigene Gegenprobe mit pypdf 7.3.1: Drei synthetische Seiten mit den Labels `i`, `1`, `1` über einen Schreib-/Lesezyklus geprüft. Das Label „1“ war nicht eindeutig; die dritte Seite blieb über Parserindex `2` erreichbar. RFC und PDF.js-Code geprüft; kein Viewer- oder OCR-Versuch.
+
+### Praxisprobe: C# und Python lesen dieselbe physische Seite
+
+24.12.2026: Die [reproduzierbare Gegenprobe](../../beispiele/pdf-ocr-routing/README.md#c-und-python-physische-position-bei-wiederholten-seitenlabels) erzeugt eine PDF mit drei deutlich verschiedenen Texten und den Labels `i`, `1`, `1`. Das gelockte C#-Programm mit PdfPig 0.1.16 liest alle Seiten über `GetPages()`; [dessen Implementierung](https://github.com/UglyToad/PdfPig/blob/v0.1.16/src/UglyToad.PdfPig/PdfDocument.cs) ruft die 1-basierten `GetPage`-Positionen auf. Python mit pypdf 7.3.1 liest dieselben PDF-Bytes über die 0-basierten Indizes und zusätzlich die Labels.
+
+| Physische PDF-Seite (`Page.Number` in C#) | Python-Index | PDF-Label | In beiden Parsern extrahierter Text |
+| --- | --- | --- | --- |
+| 1 | 0 | `i` | `ALPHA` |
+| 2 | 1 | `1` | `BRAVO` |
+| 3 | 2 | `1` | `CHARLIE` |
+
+Beide vollständigen Läufe lieferten dieselben Ergebnisse. Eine Abbildung, die das Label `1` als eindeutigen Schlüssel verwendet, kann die Seiten 2 und 3 nicht mehr zuverlässig unterscheiden. Speichere deshalb die physische Position mit der Dokumentrevision; das Label ist eine Anzeigehilfe, kein Fremdschlüssel. Die Probe belegt weder einen tatsächlichen Viewer-Sprung noch OCR oder die Behandlung beliebiger PDF-Strukturen.
+
 
 ## Fakten am geprüften Quellstand
 
