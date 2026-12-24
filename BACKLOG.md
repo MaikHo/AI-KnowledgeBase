@@ -21,6 +21,8 @@ Keine Aufgabenliste für ein bestimmtes Produkt. Neue Fragen aufnehmen, wenn sie
 
 ## Evals und Tracing
 
+- [SQLite-Sperrzeit und Provider-Timeout getrennt messen](wissen/dotnet/sqlite-wal-checkpoint-und-lesesnapshot.md#folgeprobe-zwei-sperrwartebudgets-sind-keine-gemeinsame-frist): 12 synthetische konkurrierende Schreibversuche in C# und Python, jeweils korrekter Busy-Fehler und unveränderter Wert. Ein kürzerer .NET-Timeout begrenzt das native Warten nicht zwingend. Abbruchlatenz, reale parallele Agentenlast und Ziel-RIDs offen.
+
 - [vLLM/Aspire: Vision-Extraktion und Herkunft getrennt prüfen](wissen/dotnet/vllm-aspire-lokale-inferenz-und-pdf.md). Quellcode geprüft; synthetische PDF-Abnahme und lokale Mischlastmessung stehen aus.
 
 - [Strukturierter Laufnachweis mit getrennten Zeitpunkten und Zählern](wissen/agentic/workflow-checkpoints.md#quellenprobe-ausführungsprotokoll-vom-zeitplan-trennen): [Python/SQLite-Abnahme](beispiele/laufprotokoll-abnahme/README.md) für Doppelzustellung, verlorene Antwort und nicht erreichbare Quelle ausgeführt. [HTTP-Loopback-Folgeprobe](beispiele/laufprotokoll-abnahme/README.md#folgeprobe-ein-echter-http-verbindungsabbruch) belegt denselben Verbindungsabbruch vor und nach Commit. Die [C#-Loopback-Gegenprobe](beispiele/laufprotokoll-abnahme/README.md#gegenprobe-in-c-kestrel-und-httpclient) reproduziert die mehrdeutige Zielwirkung mit Kestrel, HttpClient und SQLite. Die [PostgreSQL-Quellenprüfung mit Standby-Abnahmeplan](wissen/dotnet/postgresql-quittung-primary-replikat.md) konkretisiert den Replikationsfall. Offen: kontrollierter Doppelserver-Test, Produktionsadapter und Parallel-Worker.

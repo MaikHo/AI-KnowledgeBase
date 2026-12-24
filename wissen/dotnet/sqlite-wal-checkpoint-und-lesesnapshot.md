@@ -1,7 +1,7 @@
 ---
 title: "SQLite WAL: Ein erfolgreicher Checkpoint kann unvollständig sein"
 kind: guide
-updated: 2026-12-23
+updated: 2026-12-24
 tags: [sqlite, wal, dotnet, python, persistenz]
 ---
 
@@ -73,6 +73,25 @@ with TemporaryDirectory() as folder:
 ```
 
 **Für den Betrieb:** Sperrwartebudget und Auftragsfrist getrennt konfigurieren. Wenn vor dem Datenbankzugriff nur noch wenig Zeit übrig ist, die Sperrwartezeit passend begrenzen oder den Zugriff gar nicht mehr starten. Fehlercode, verstrichene Zeit und Transaktionszustand getrennt prüfen; `SQLITE_INTERRUPT` allein belegt keine eingehaltene Frist. Die Python-Probe ist kein Laufzeitnachweis für Microsoft.Data.Sqlite und keine Garantie für eine harte Echtzeitgrenze.
+
+### Folgeprobe: Zwei Sperrwartebudgets sind keine gemeinsame Frist
+
+**Ausgeführt am 24.12.2026:** Zwei getrennte Verbindungen halten bzw. versuchen eine Schreibtransaktion auf einer selbst erzeugten temporären WAL-Datenbank. Der erste Writer hält die Sperre während der beiden Messungen unverändert. Die zweite Verbindung verwendet in C# `Default Timeout=1` (Sekunde); zusätzlich setzt und liest die Probe den nativen `PRAGMA busy_timeout` (Millisekunden). In Python wird `connect(timeout=1)` durch dasselbe PRAGMA überschrieben. Die Stoppuhr umfasst nur den konkurrierenden UPDATE-Aufruf; Verbindungserzeugung und Wiederöffnung liegen außerhalb.
+
+| Treiber / native SQLite-Version | Natives Busy-Wartebudget | Befehls-Timeout des .NET-Treibers | Drei gemessene Zeiten in ms |
+| --- | ---: | --- | --- |
+| Microsoft.Data.Sqlite 10.0.15 / 3.53.3 | 0 ms | 1 s | 1056, 1058, 1057 |
+| Microsoft.Data.Sqlite 10.0.15 / 3.53.3 | 1800 ms | 1 s | 1805, 1805, 1805 |
+| Python 3.12.16 sqlite3 / 3.55.0 | 0 ms | kein separater .NET-Retry | 0, 1, 0 |
+| Python 3.12.16 sqlite3 / 3.55.0 | 1800 ms | kein separater .NET-Retry | 1805, 1804, 1858 |
+
+Alle zwölf Versuche endeten mit `SQLITE_BUSY` (Code 5). Der geprüfte Wert war nach jedem Profilpaar unverändert; nach dem Rollback des ersten Writers gelang das UPDATE mit Wert 3. **Der einsekündige .NET-Timeout begrenzte den 1800-ms-nativen Wartevorgang in dieser Probe nicht auf eine Sekunde.** Die Zeitwerte sind gerundet und keine universellen Schranken.
+
+**Warum?** In [Microsoft.Data.Sqlite v10.0.15, SqliteCommand](https://github.com/dotnet/efcore/blob/b34c0e9d7e768aa808ded44f19e7f871bea6869f/src/Microsoft.Data.Sqlite.Core/SqliteCommand.cs#L478-L492) und [SqliteDataReader](https://github.com/dotnet/efcore/blob/b34c0e9d7e768aa808ded44f19e7f871bea6869f/src/Microsoft.Data.Sqlite.Core/SqliteDataReader.cs#L156-L172) erfolgt die .NET-Timeoutprüfung nach Rückkehr eines nativen SQLite-Aufrufs mit Busy-/Locked-Code. Das native [sqlite3_busy_timeout](https://www.sqlite.org/c3ref/busy_timeout.html) kann bereits innerhalb dieses Aufrufs warten; bei erneutem Busy führt der Treiber außerdem Warte- und Wiederholungslogik aus. Das ist keine harte Unterbrechung eines bereits gestarteten nativen Aufrufs. Die [Microsoft-Dokumentation](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/database-errors#locking-retries-and-timeouts) beschreibt den zusätzlichen Busy-/Locked-Retry des .NET-Treibers. Pythons [`connect(timeout=…)`](https://docs.python.org/3.12/library/sqlite3.html#sqlite3.connect) setzt dagegen ein SQLite-Wartebudget; [PRAGMA busy_timeout](https://sqlite.org/pragma.html#pragma_busy_timeout) setzt den Busy Handler derselben Verbindung neu.
+
+**Für einen Agent-Host oder eine Desktop-App:** Das Auftragszeitbudget am äußersten Aufruf messen. Nativen Busy Timeout und Provider-Retry für die verbleibende Zeit bewusst wählen; bei zu wenig Restzeit keinen weiteren Schreibversuch beginnen. `SQLITE_BUSY`, tatsächliche Dauer, bestätigter Commit und Freigabe des Workers separat erfassen. Nicht einfach eine zu enge Testgrenze vergrößern oder einen abgelaufenen Timer als Ende der Datenbankoperation behandeln. Dies ist ein reproduzierbarer Gegenbefund, kein Test der Abbruchlatenz, Threadpool-Wartezeit, realen Agentenparallelität oder eines anderen Betriebssystems.
+
+[Reproduzierbare Probe in C# und Python](../../beispiele/sqlite-wal-lesesnapshot/README.md): ein bestehendes .NET-Projekt mit unverändertem Lockfile; Python ohne externe Pakete. Linux x64, SDK 10.0.404, drei Läufe je Sprache; ursprünglicher WAL-Lesetest ebenfalls erneut bestanden. Kein realer Modell-/Produktivlasttest.
 
 ### Eine Dateikopie ersetzt kein Online-Backup
 

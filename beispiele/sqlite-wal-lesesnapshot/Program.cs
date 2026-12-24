@@ -1,5 +1,11 @@
 using Microsoft.Data.Sqlite;
 
+if (args is ["--busy-timeout"])
+{
+    BusyTimeoutProbe.Run();
+    return;
+}
+
 static void Check(bool ok)
 {
     if (!ok) throw new InvalidOperationException("Checkpoint contract violated.");
