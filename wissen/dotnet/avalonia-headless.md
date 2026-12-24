@@ -200,3 +200,22 @@ Das präzisiert die unabhängigen Prüfkriterien aus [Handbuch Kap. 9.5](https:/
 Die Negativkontrolle zeigt eine **andere Fehlerursache** als ein sporadischer `PushFrame`-Abbruch: Der falsche Anwendungstyp ist unmittelbar reproduzierbar. Ein fehlender grafischer Desktop ist für diese Headless-Tests kein Hindernis. Ein korrekter Anwendungstyp und ein grüner Einzeltest belegen dagegen nicht, dass die Test-Suite bei allen Ressourcen- und Dispatcher-Übergängen stabil ist. Das Ergebnis gilt für den gepinnten Testaufbau; keine native GUI-, Accessibility- oder Produktabnahme und keine Ursache für natürliche intermittierende Fehler nachgewiesen.
 
 Der [Quellcode der App-Auswahl](https://github.com/AvaloniaUI/Avalonia/blob/11.3.9/src/Headless/Avalonia.Headless/HeadlessUnitTestSession.cs#L266-L294) und [der isolierte Setup-/Cleanup-Pfad](https://github.com/AvaloniaUI/Avalonia/blob/11.3.9/src/Headless/Avalonia.Headless/HeadlessUnitTestSession.cs#L153-L176) erklären, warum die Test-App-Registrierung und ihr tatsächlicher Zustand als eigene Assertions sinnvoll sind.
+
+### Gegenprobe: Ein früher Dispatcherzugriff kann die Pump-Fähigkeit verlieren
+
+**Ausgeführt am 24.12.2026:** [eigenständige reproduzierbare C#-Probe](../../beispiele/avalonia-dispatcher-initialisierung/README.md) mit Avalonia.Headless 11.3.9, .NET SDK 10.0.404 und Locked Restore unter Linux x64. Wir verwenden `HeadlessUnitTestSession` und einen AppBuilder mit kontrollierter Initialisierungsreihenfolge, ohne Reflection, ohne private Dispatcher-Felder zu verändern und ohne eine native GUI zu starten.
+
+Die Quellen erklären den untersuchten Mechanismus:
+
+- [`HeadlessUnitTestSession.EnsureIsolatedApplication`](https://github.com/AvaloniaUI/Avalonia/blob/11.3.9/src/Headless/Avalonia.Headless/HeadlessUnitTestSession.cs) setzt bei `PerTest` den Dispatcher zurück und initialisiert den AppBuilder neu.
+- [`AppBuilder.SetupUnsafe`](https://github.com/AvaloniaUI/Avalonia/blob/11.3.9/src/Avalonia.Controls/AppBuilder.cs) führt Runtime- und Rendering-Initialisierung vor der Windowing-Initialisierung aus.
+- [`Dispatcher.UIThread`](https://github.com/AvaloniaUI/Avalonia/blob/11.3.9/src/Avalonia.Base/Threading/Dispatcher.cs) erzeugt und speichert bei der ersten Verwendung einen Dispatcher. Ist kein passender Plattformdienst verfügbar, wird ein Fallback gewählt. `SupportsRunLoops` zeigt an, ob eine kontrollierte Dispatcher-Implementierung verfügbar ist. [`PushFrame`](https://github.com/AvaloniaUI/Avalonia/blob/11.3.9/src/Avalonia.Base/Threading/Dispatcher.MainLoop.cs) wirft ohne sie `PlatformNotSupportedException`.
+
+| Kontrollierter Aufbau | Ergebnis, jeweils zweimal |
+| --- | --- |
+| Normale Headless-Initialisierung, danach asynchrone Testaktion | `SupportsRunLoops=True`, Testaktion liefert 42. |
+| Vor Windowing-Initialisierung absichtlich aus einer Hintergrundtask auf `Dispatcher.UIThread` zugreifen | Vor und nach der Plattforminitialisierung `SupportsRunLoops=False`; beim Pumpen der asynchronen Testaktion `PlatformNotSupportedException` aus `Dispatcher.PushFrame` und `HeadlessUnitTestSession.DispatchCore`. |
+
+Die erzwungene Reihenfolge ist eine reproduzierbare Gegenprobe für einen möglichen Mechanismus, **kein Nachweis der natürlichen Ursache eines sporadischen CI-Ausfalls**. Eine spät laufende Hintergrundoperation im echten Test könnte einen vorzeitigen Zugriff auslösen; ob das tatsächlich geschieht, ist separat am betroffenen Test-Lifecycle nachzuweisen. Das bloße Vorhandensein einer nativen GUI ist keine Erklärung für diese Probe. Der absichtlich defekte synthetische Probeprozess endet gesondert nach dem beobachteten Fehler; normale Tests dürfen deshalb nicht durch ähnliche Prozessabkürzungen oder gelockerte Assertions ersetzt werden.
+
+Auch Diagnosebudgets müssen zum beobachteten Umfang passen: Ein auf die ersten N First-Chance-Exceptions begrenzter Ring kann sich lange vor dem untersuchten Fehler erschöpfen. Fehlende Ausgabe ist dann kein Beweis, dass kein Vorfehler aufgetreten ist. Ein getrennter, typ- und stackgefilterter, begrenzter Signalkanal kann eine spätere Pump-Exception noch erfassen; ein eingefrorener alter Ring darf dabei nicht als unmittelbar vorausgehende Ereigniskette ausgegeben werden. Vor Produktänderungen sind tatsächliche Lifecycle-Übergänge und die Erschöpfung der Diagnosebudgets nachvollziehbar zu prüfen. Keine unbeschränkten Stacklogs, keine Exception-Nachrichten oder privaten Pfade in öffentlichen CI-Logs. Die Probe belegt weder eine Reparatur eines konkreten Testprojekts noch eine native App-Abnahme.
