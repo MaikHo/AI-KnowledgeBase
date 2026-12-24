@@ -1,7 +1,7 @@
 ---
 title: ".NET-Inferenz: Nebenläufigkeit begrenzen, ohne Aufträge zu verlieren"
 kind: guide
-updated: 2026-12-19
+updated: 2026-12-24
 tags: [dotnet, scheduling, rate-limiting, local-llm, resource-budgets]
 ---
 
@@ -61,6 +61,25 @@ Für die Inferenz deshalb den Slot mit einem positiven Permit-Bedarf anfragen un
 
 Zähle also getrennt: vor der Ausführung abgewiesen, Gebühreneinheit beziehungsweise Token im eigenen Budget verbucht und tatsächlicher Worker-Start. Soll nur ein gestarteter Hintergrundauftrag Budget verbrauchen, darf der erste Fall nicht stillschweigend als „kostet nichts“ gelten. Die umgekehrte Reihenfolge ist ebenfalls keine allgemeine Lösung: Ein wartender zweiter Limiter kann einen Platz für Chats blockieren. Dafür im Host festlegen, ob die zweite Prüfung sofort ablehnt oder warten darf. Der Test misst weder tatsächliche Modell-Tokens noch GPU-Last.
 
+## Praxisprobe: Modellname ist nicht die Ressource
+
+Ein lokaler Modellserver kann mehrere Modellnamen oder Providerprofile anbieten, die in Wirklichkeit dieselbe GPU nutzen. Ein Limit von **einer** laufenden Anfrage pro Modellname ist deshalb noch kein Limit von einer Anfrage pro gemeinsamem Backend.
+
+**Quellenstand .NET 10.0.0:** Bei `PartitionedRateLimiter.Create` bestimmt der vom Host gewählte Schlüssel, welcher Limiter wiederverwendet wird. Die [Implementierung](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Threading.RateLimiting/src/System/Threading/RateLimiting/DefaultPartitionedRateLimiter.cs#L74-L105) leitet Zulassung und Statistik an genau diesen Limiter weiter. [RateLimitPartition.GetConcurrencyLimiter](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Threading.RateLimiting/src/System/Threading/RateLimiting/RateLimitPartition.cs#L28-L40) erstellt dafür die Nebenläufigkeitsgrenze. Zwei Schlüssel können also unabhängig jeweils ein Permit verleihen, auch wenn beide Anfragen dieselbe Hardware beanspruchen. Der Schlüssel ist eine Entscheidung des Hosts, kein Nachweis einer physischen GPU- oder Prozessgrenze.
+
+**Ausgeführt am 24.12.2026:** [C#-Probe](../../beispiele/dotnet-inferenz-admission/Program.cs) mit SDK 10.0.404 und Paket 10.0.0 sowie [Python-Vergleich](../../beispiele/dotnet-inferenz-admission/partitioned_capacity_probe.py) mit `threading.BoundedSemaphore`. Beide prüfen dieselben synthetischen Ressourcengruppen ohne Timer, Modellaufrufe und echte Benutzer. Die Python-Variante ist absichtlich eine sequenzielle Gegenprobe, keine lock-freie nebenläufige Partitionierungsimplementierung.
+
+| Aufbau | Beobachtetes Ergebnis |
+| --- | --- |
+| Ein Permit je Modellname A und B | A und B werden gleichzeitig zugelassen; ein zweiter A-Aufruf nicht. |
+| Ein gemeinsamer Backend-Schlüssel für A und B | A belegt das einzige Permit; B wird abgelehnt und erst nach ausdrücklicher Freigabe zugelassen. |
+| Zwei Backend-Permits, höchstens eines je Nutzer | Nach A wird ein zweiter A abgewiesen; das für die zweite Prüfung kurz genommene Backend-Permit wird zurückgegeben. B erhält es; C wird am Backend-Limit abgewiesen. |
+| Zwei getrennte Limiter-Instanzen mit identischem Backend-Schlüssel | Beide gewähren je ein Permit. Gleichlautende Schlüssel teilen keinen Zustand zwischen Instanzen. |
+
+Die vier neuen C#-Fälle und drei bisherigen Fälle bestanden zweimal (7/7); die vier Python-Fälle bestanden zweimal (4/4). Die C#-Kette benutzt `CreateChained` mit zwei Concurrency-Limitern und sofortiger `AttemptAcquire`-Prüfung; die [Kettenimplementierung](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Threading.RateLimiting/src/System/Threading/RateLimiting/ChainedPartitionedRateLimiter.cs#L59-L119) fragt die Limiter in Reihenfolge ab und räumt bei Ablehnung vorherige Leases auf. Das darf nicht auf den oben beschriebenen Token-Bucket oder wartende Ketten verallgemeinert werden.
+
+**Host-Regel:** Erst modell- und datenschutzkonform routen, danach die tatsächlich gemeinsam verwaltete Backend-Kapazität begrenzen. Verwendet der Host mehrere Modellprofile für dieselbe Ressource, sollten diese Zugriffspfade denselben zentralen Budget-Owner verwenden. Zusätzlich sind pro Nutzer bzw. Klasse eigene Zulassungsgrenzen möglich. Mehrere Host-Instanzen benötigen einen tatsächlich gemeinsamen Kapazitätsvertrag; ein identischer String in zwei Prozessen reicht nicht. Keine automatische Ableitung aus einer IP-Adresse, Modellbezeichnung oder theoretischen VRAM-Größe. Die Probe belegt nur In-Process-Admission, keine Aussage über Ollama/LM Studio, Modellgüte, GPU-Auslastung oder tatsächlich sinnvolle Parallelität und keine Messung der Laufzeitgrenze über Prozesse hinweg.
+
 ## Einbauentscheidung für einen Agent Host
 
 1. **Nach dem Routing, vor der Inferenz:** Nur einen Host-Pfad für dieses Modellbudget zulassen oder Kapazität pro tatsächlich getrenntem Backend verwalten. Ein Modell darf die Permit-Gewichtung nicht selbst festlegen. Bei ungemessener GPU-Last mit einem Slot anfangen, nicht VRAM in theoretische Permits umrechnen.
@@ -89,6 +108,7 @@ Zähle also getrennt: vor der Ausführung abgewiesen, Gebühreneinheit beziehung
 ```bash
 dotnet restore beispiele/dotnet-inferenz-admission --locked-mode
 dotnet run --project beispiele/dotnet-inferenz-admission --no-restore -c Release
+python3 beispiele/dotnet-inferenz-admission/partitioned_capacity_probe.py
 ```
 
 - [Microsoft Learn: ConcurrencyLimiterOptions (.NET 10)](https://learn.microsoft.com/en-us/dotnet/api/system.threading.ratelimiting.concurrencylimiteroptions?view=aspnetcore-10.0): Kapazitätsparameter und Queue.
