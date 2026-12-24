@@ -1,7 +1,7 @@
 ---
 title: "Tool Calling mit kleinen lokalen Modellen: Werkzeugverträge und Fehlergrenzen"
 kind: guide
-updated: 2026-12-23
+updated: 2026-12-24
 tags: [agentic-ai, orchestration, tool-calling, json-schema, local-llm, ollama]
 ---
 
@@ -225,6 +225,8 @@ _ = utf8Strict.GetByteCount(decodedText); // prüft den Feldwert, nicht den JSON
 ```python
 decoded_text.encode("utf-8", errors="strict")  # bei ungültigem Feldwert: UnicodeEncodeError
 ```
+
+**Wiederholungsprobe mit Strict-Optionen (24.12.2026):** Je fünf Fälle zweimal unter Linux mit .NET SDK 10.0.404 und CPython 3.12.16 geprüft. Auch `JsonSerializerOptions.Strict` ersetzt beim Schreiben ein isoliertes oberes **oder unteres** Surrogat durch U+FFFD. In Python bleibt es beim ASCII-JSON-Roundtrip erhalten. Die explizite strikte Feldprüfung vor dem Schreiben und nach dem Lesen lehnt beides ab; gültige BMP-Zeichen, das vollständige Emoji und bewusst eingegebenes U+FFFD bleiben unverändert. Damit sind die Strict-Optionen für JSON-Struktur keine Zusicherung verlustfreier Unicode-Werte. Die vollständigen, eigenständig ausführbaren Gegenproben stehen im [Beispielordner in GitHub](https://github.com/MaikHo/AI-KnowledgeBase/tree/main/beispiele/json-unicode-vertrag) ([RFC 8259 § 8.2](https://www.rfc-editor.org/rfc/rfc8259#section-8.2), [RFC 9839](https://www.rfc-editor.org/rfc/rfc9839.html)).
 
 Die Probe umfasst weder ein Modell noch ein Tool-SDK oder eine Datenbank. Sie belegt keine automatische Unicode-Normalisierung, keine fachliche Feldvalidierung und keine Autorisierung.
 
