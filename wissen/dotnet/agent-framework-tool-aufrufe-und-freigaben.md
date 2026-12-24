@@ -1,7 +1,7 @@
 ---
 title: "Microsoft Agent Framework: Wer führt einen Tool-Aufruf aus?"
 kind: guide
-updated: 2026-12-20
+updated: 2026-12-24
 tags: [dotnet, agentic, tool-calling, skills, governance]
 description: "Wie sich Tool-Schleife, parallele Ausführung und fachliche Freigabe am .NET-Agenten voneinander trennen lassen."
 ---
@@ -63,3 +63,25 @@ Eine Wetterabfrage liefert ein Ergebnis, aber die nächste Modellanfrage schläg
 **Selbst ausgeführt am 20.12.2026:** Auf Linux x86_64 mit Python 3.12.16 und dem veröffentlichten Paket `agent-framework-core==1.28.0` bestanden sechs [Upstream-Regressionsfälle](https://github.com/microsoft/agent-framework/blob/6d73938f84f1e5ad0fee6fa404bee2e3956fdd35/python/packages/core/tests/core/test_function_invocation_recovery.py#L84-L119) mit synthetischem Modell und einem harmlosen Lookup-Tool. Streaming und Nicht-Streaming wurden jeweils geprüft: Beim JSON-Rundlauf der Session blieb es bei einem Lookup; der [lokale Verlauf](https://github.com/microsoft/agent-framework/blob/6d73938f84f1e5ad0fee6fa404bee2e3956fdd35/python/packages/core/tests/core/test_function_invocation_recovery.py#L1141-L1165) erzeugte keine zusätzliche Abgleichsanfrage; der [dienstverwaltete Verlauf](https://github.com/microsoft/agent-framework/blob/6d73938f84f1e5ad0fee6fa404bee2e3956fdd35/python/packages/core/tests/core/test_function_invocation_recovery.py#L751-L783) erzeugte eine. Kein echter Anbieter, kein Prozessabsturz, kein .NET-Lauf.
 
 **Grenze für Python und .NET:** Eine serialisierbare Session übersteht den Neustart nur, wenn der Host sie tatsächlich sichert. Wenn ein externes Ziel schon geschrieben hat, das Tool-Ergebnis aber noch nicht dauerhaft feststeht, weiß der nächste Run nicht, ob die Wirkung eingetreten ist. In beiden Sprachen an dieser Grenze dieselbe fachliche Operations-ID verwenden und den Status am Ziel prüfen. Das ist der separate Wiederanlauffall aus [Handbuch Kap. 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md), keine allgemeine Genau-einmal-Garantie des SDK.
+
+## .NET 1.29.0: Eine gespeicherte Auto-Freigabe gilt nicht für jede neue Tool-Liste
+
+**Quellenstand:** [.NET-Release 1.29.0](https://github.com/microsoft/agent-framework/releases/tag/dotnet-1.29.0), Commit `05e5fe82a560672d6a04d688e294f5d1732daefc`. Der Standardaufbau des `ChatClientAgent` behandelt eine gemischte Gruppe aus automatisch ausführbaren und freigabepflichtigen Funktionen über getrennte Decorators. Die Anwendung bekommt die tatsächlich freigabepflichtige Funktion zur Entscheidung angezeigt; die andere bleibt als ausstehender, automatisch freigegebener Vorschlag in der Session.
+
+Bei der nächsten Anfrage prüft der [Bypass-Decorator die gespeicherten Vorschläge gegen die aktuelle Tool-Auswahl](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI/ChatClient/ApprovalNotRequiredFunctionBypassingChatClient.cs#L230-L280). Ist der Name nicht mehr verfügbar oder verlangt er inzwischen eine menschliche Freigabe, wird die alte automatische Entscheidung verworfen. Ein gleichnamiger Ersatz, der weiterhin als freigabefrei registriert ist, wird dagegen nicht allein wegen der ausgetauschten Implementierung ausgeschlossen. Die [Agent-Optionen](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI/ChatClient/ChatClientAgentOptions.cs#L194-L235) dokumentieren, wann der Decorator überhaupt eingebaut wird. Das unterscheidet sich konkret vom oben besprochenen Python-1.27.0-Vertrag; es ist keine Aussage über spätere Python-Versionen oder einen selbst konfigurierten .NET-Client.
+
+### Praxisprobe: Fünf Fortsetzungen bei wechselnder Tool-Policy
+
+Am 24.12.2026 auf Linux x86_64 mit SDK 10.0.404, Runtime 10.0.15 und veröffentlichtem `Microsoft.Agents.AI` 1.29.0 ausgeführt; Paketlock bindet `Microsoft.Extensions.AI` 11.0.1. Der [vollständige Prüfling](../../beispiele/agent-framework-net-tool-policy/README.md) nutzt einen synthetischen `IChatClient`, der zunächst zwei Tool-Vorschläge liefert. Erst nach der Ablehnung der sichtbaren `human_gate`-Freigabe wird dieselbe Session fortgesetzt. Die Wirkung von `write_marker` ist nur ein lokaler Zähler. Die Variante mit Host-Widerruf lässt die Tool-Liste unverändert, aber der Funktionsadapter prüft sein aktuelles fachliches Recht.
+
+| Änderung vor der Fortsetzung | Wirkung des ursprünglichen Tools | Wirkung des Ersatztools | Host verweigert Wirkung |
+| --- | ---: | ---: | ---: |
+| Keine | 1 | 0 | 0 |
+| Gleichnamiges Tool erfordert nun Freigabe | 0 | 0 | 0 |
+| Tool aus Katalog entfernt | 0 | 0 | 0 |
+| Gleichnamiges weiterhin freigabefreies Ersatztool | 0 | 1 | 0 |
+| Fachliches Recht entzogen, Tool-Liste unverändert, Adapter prüft Recht | 0 | 0 | 1 |
+
+Alle fünf Fälle bestanden dreimal, davon zwei Läufe nach `dotnet restore --locked-mode`. Die ausdrücklich abgelehnte `human_gate`-Funktion wurde in keinem Fall ausgeführt. Die Testzählung betrifft tatsächlich aufgerufene synthetische Adapter und keine bloß ausgegebenen Tool-Metadaten. Der Test nutzt nur den nicht streamenden Standardaufbau, keine echte Modellinstanz, keine Netzwerkaktion des Prüflings, keine dauerhafte Session-Speicherung, keinen parallelen Worker und keine Messung von Tokenkosten. Für Wiederaufnahme nach einem Prozessabbruch oder einen anderen Middleware-Aufbau sind eigene Tests nötig.
+
+**Folgerung für den eigenen Host:** Die aktuelle Framework-Einstufung verhindert hier die Ausführung eines inzwischen freigabepflichtigen Werkzeugs. Sie ist aber kein Nachweis unveränderter Funktion oder aktueller fachlicher Berechtigung. Der Ersatz unter identischem Namen ist das Gegenbeispiel. Sichere fachliche Werkzeuge an stabiler Aktionsidentität, Ressource, Version und aktuellem Recht ab, bevor sie eine Wirkung auslösen. Der Adapter entscheidet über das Recht, nicht der Tool-Name oder die alte automatische Freigabe. Bei verteilten Systemen bleibt zusätzlich das Zeitfenster zwischen letzter Prüfung und tatsächlicher Wirkung; siehe [RAG-Widerruf und HTTP-Auslieferungsgrenze](../rag/widerruf-und-http-auslieferungsgrenze.md).
