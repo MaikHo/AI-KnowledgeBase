@@ -57,6 +57,21 @@ Für einen C#-Worker können deshalb zwei Aufgaben längst aus der Queue entnomm
 
 **.NET-Gegenstück, Quellenprüfung:** [Task.WhenAll im Runtime-Quellstand 10.0.0](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Private.CoreLib/src/System/Threading/Tasks/Task.cs#L6082-L6210) sammelt die Abschlüsse der übergebenen Tasks. Es fordert bei einem Fehler nicht selbst automatisch die Cancellation der Geschwister an. Ein Host muss eine solche Policy mit einem gemeinsamen CancellationToken und eigenem Abschlussvertrag umsetzen. Die [C#-Gegenprobe](#c-gegenprobe-wartende-tasks-und-fachlicher-abschluss) bestätigt dieses Verhalten in .NET 10.
 
+### .NET: Parallel.ForEachAsync wartet nur auf die ihm zugeordnete Arbeit
+
+Wer ein begrenztes Arbeitspaket in C# verarbeitet, kann `Parallel.ForEachAsync` statt einer selbst gebauten Task-Liste verwenden. Im gepinnten .NET-10.0.0-Quellstand holen Worker die nächste Eingabe ab, beachten die interne Cancellation und warten jeweils mit `await` auf den Schleifenrumpf. Ein Fehler im Rumpf wird gespeichert und löst Cancellation der Worker aus. Der letzte Worker schließt den übergeordneten Task ab. Anders als bei `Task.WhenAll` wird hier intern ein Abbruch der anderen Worker angefordert; das ist dennoch kein zwangsweiser Stopp.
+
+**Eigene Praxisprobe (Linux, .NET SDK 10.0.404, 24.12.2026):** Zwei synthetische Fälle jeweils zweimal erfolgreich, Release-Build ohne Warnungen oder Fehler. Die Ereignisse werden über `TaskCompletionSource` synchronisiert, nicht über angenommene Schlafzeiten.
+
+| Fall | Beobachtung |
+| --- | --- |
+| Vier Elemente, `MaxDegreeOfParallelism = 2`: erste Iteration wirft, zweite ignoriert das empfangene Cancellation-Signal bis zur kontrollierten Freigabe | Nur Elemente 0 und 1 gestartet. Schleifentask bleibt bis zur Rückkehr des zweiten Rumpfs offen; der zweite synthetische Effekt tritt noch ein, dann erhält der Aufrufer die ursprüngliche Exception. |
+| DOP 2, vier Rümpfe starten je eine Kindaufgabe, geben aber unmittelbar `ValueTask.CompletedTask` zurück | Schleifentask erfolgreich, obwohl alle vier Kindaufgaben noch aktiv sind. Bewusster Fehlgebrauch; erst das zusätzliche `Task.WhenAll` wartet auf die abgekoppelte Arbeit. |
+
+**Konsequenz:** DOP begrenzt die gleichzeitig verarbeiteten Schleifenrümpfe (bei korrekt erwarteter Arbeit), weder alle abgekoppelten Aufgaben noch die Zahl der insgesamt gestarteten Modellanfragen oder die Tokenkosten. Warte im Rumpf auf die tatsächlich zugehörige lokale Arbeit; Remote-Abbrüche brauchen einen eigenen Zielnachweis. Ein erfolgreich beendeter Schleifentask ist zudem keine dauerhafte fachliche Bestätigung. Für Auftrags-, Zeit- und Tokenbudgets muss der Host weiter eigene Reservierungs- und Abnahmegrenzen setzen.
+
+[Reproduzierbare Probe](../../beispiele/agentenparallelitaet/parallel-foreach/README.md) · [C#-Quellcode](../../beispiele/agentenparallelitaet/parallel-foreach/Program.cs) · [.NET 10.0.0: Worker-Schleife (Zeilen 268–328)](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Threading.Tasks.Parallel/src/System/Threading/Tasks/Parallel.ForEachAsync.cs#L268-L328) · [Fehlerspeicherung und Abschluss (Zeilen 612–665)](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Threading.Tasks.Parallel/src/System/Threading/Tasks/Parallel.ForEachAsync.cs#L612-L665). Die Python-TaskGroup-Gegenprobe steht oben; kein zweites Python-Beispiel für diese .NET-spezifische API und kein realer Modell-/Lastlauf.
+
 ## 4. Agenten-SDKs: Verbrauch zählen ist etwas anderes als Zulassung
 
 Zwei versionierte Quellenbeispiele zeigen, weshalb eine lokale Agentenlimitierung beim Delegieren nicht unbedingt ein globales Auftragsbudget darstellt.
