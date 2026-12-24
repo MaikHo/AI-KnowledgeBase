@@ -17,6 +17,8 @@ Keine Aufgabenliste für ein bestimmtes Produkt. Neue Fragen aufnehmen, wenn sie
 
 - [Synthetische .NET-PDF-Suche](wissen/rag/dotnet-pdf-inhaltssuche.md#kleinster-sinnvoller-folgeversuch): Text, Scan und Mischdokument mit echten Seitenankern, FTS-Baseline, explizit lokaler Vision-Route, gleichen PDF-Bytes mit geändertem Profil und Teilindex vergleichen. [OCR-Routing-Vorabtest](wissen/rag/dotnet-pdf-inhaltssuche.md#praxisprobe-eine-lange-textebene-kann-den-sichtbaren-inhalt-verfehlen) mit realer Rasterung, OCR und FTS5 durchgeführt; [PdfPig/.NET-Folgeprobe](wissen/rag/dotnet-pdf-inhaltssuche.md#net-folgeprobe-ein-logo-macht-eine-textseite-nicht-zum-scan) mit dekorativem Bild und physischen Seitenankern durchgeführt; Modell-Vision, seitengrenzenübergreifende Chunks und Indexwechsel offen.
 
+- RAG-Suchabdeckung: [Folgeprobe mit C# und Python](wissen/rag/dokumentgruppen-und-suchabdeckung.md#folgeprobe-eine-leere-seite-ist-nicht-zwingend-ein-globaler-nichttreffer) trennt fehlende Shards, übersprungene Cluster, leere Seiten, Zählmodus und exakte Nulltreffer. 24 synthetische JSON-Fälle je zweimal erfolgreich; echte Elasticsearch-/SDK-/Index- und Recall-Prüfung offen.
+
 ## Evals und Tracing
 
 - [vLLM/Aspire: Vision-Extraktion und Herkunft getrennt prüfen](wissen/dotnet/vllm-aspire-lokale-inferenz-und-pdf.md). Quellcode geprüft; synthetische PDF-Abnahme und lokale Mischlastmessung stehen aus.

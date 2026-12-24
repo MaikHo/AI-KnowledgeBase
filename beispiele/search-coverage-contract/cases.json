@@ -1,0 +1,290 @@
+[
+  {
+    "name": "complete_zero",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 0,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":0,\"relation\":\"eq\"},\"hits\":[]}}",
+    "expected": "complete_no_hit"
+  },
+  {
+    "name": "successful_skipped_shard",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 0,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":1,\"failed\":0},\"hits\":{\"total\":{\"value\":0,\"relation\":\"eq\"},\"hits\":[]}}",
+    "expected": "complete_no_hit"
+  },
+  {
+    "name": "hit",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 0,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":1,\"relation\":\"eq\"},\"hits\":[{\"_index\":\"docs\",\"_id\":\"A\"}]}}",
+    "expected": "hits"
+  },
+  {
+    "name": "zero_shards",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 0,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"total\":0,\"successful\":0,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":0,\"relation\":\"eq\"},\"hits\":[]}}",
+    "expected": "partial_or_unknown"
+  },
+  {
+    "name": "unallocated_shard",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 0,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"total\":2,\"successful\":1,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":0,\"relation\":\"eq\"},\"hits\":[]}}",
+    "expected": "partial_or_unknown"
+  },
+  {
+    "name": "failed_shard",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 0,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"total\":2,\"successful\":1,\"skipped\":0,\"failed\":1},\"hits\":{\"total\":{\"value\":0,\"relation\":\"eq\"},\"hits\":[]}}",
+    "expected": "partial_or_unknown"
+  },
+  {
+    "name": "timed_out",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 0,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\":true,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":0,\"relation\":\"eq\"},\"hits\":[]}}",
+    "expected": "partial_or_unknown"
+  },
+  {
+    "name": "terminated_early",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 0,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":0,\"relation\":\"eq\"},\"hits\":[]},\"terminated_early\":true}",
+    "expected": "partial_or_unknown"
+  },
+  {
+    "name": "unchecked_scope",
+    "plan": {
+      "scope_verified": false,
+      "expected_shards": 2,
+      "expected_clusters": 0,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":0,\"relation\":\"eq\"},\"hits\":[]}}",
+    "expected": "partial_or_unknown"
+  },
+  {
+    "name": "count_only",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 0,
+      "size": 0,
+      "from": 0
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":4,\"relation\":\"eq\"},\"hits\":[]}}",
+    "expected": "count_only"
+  },
+  {
+    "name": "empty_later_page",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 0,
+      "size": 10,
+      "from": 40
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":4,\"relation\":\"eq\"},\"hits\":[]}}",
+    "expected": "empty_page"
+  },
+  {
+    "name": "count_missing",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 0,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"hits\":{\"hits\":[]}}",
+    "expected": "no_exact_count"
+  },
+  {
+    "name": "count_lower_bound_zero",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 0,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":0,\"relation\":\"gte\"},\"hits\":[]}}",
+    "expected": "no_exact_count"
+  },
+  {
+    "name": "unexpected_empty_first_page",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 0,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":4,\"relation\":\"eq\"},\"hits\":[]}}",
+    "expected": "partial_or_unknown"
+  },
+  {
+    "name": "bool_as_integer",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 0,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":false},\"hits\":{\"total\":{\"value\":0,\"relation\":\"eq\"},\"hits\":[]}}",
+    "expected": "invalid"
+  },
+  {
+    "name": "hit_array_wrong_type",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 0,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":0,\"relation\":\"eq\"},\"hits\":{}}}",
+    "expected": "invalid"
+  },
+  {
+    "name": "missing_total_shards",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 0,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"successful\":2,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":0,\"relation\":\"eq\"},\"hits\":[]}}",
+    "expected": "invalid"
+  },
+  {
+    "name": "duplicate_failed",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 0,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\": false, \"_shards\": {\"total\": 2, \"successful\": 2, \"skipped\": 0, \"failed\": 1, \"failed\": 0}, \"hits\": {\"total\": {\"value\": 0, \"relation\": \"eq\"}, \"hits\": []}}",
+    "expected": "invalid"
+  },
+  {
+    "name": "remote_skipped",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 2,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":0,\"relation\":\"eq\"},\"hits\":[]},\"_clusters\":{\"total\":2,\"successful\":1,\"skipped\":1,\"running\":0,\"partial\":0,\"failed\":0}}",
+    "expected": "partial_or_unknown"
+  },
+  {
+    "name": "remote_metadata_missing",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 2,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":0,\"relation\":\"eq\"},\"hits\":[]}}",
+    "expected": "partial_or_unknown"
+  },
+  {
+    "name": "remote_complete",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 2,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":0,\"relation\":\"eq\"},\"hits\":[]},\"_clusters\":{\"total\":2,\"successful\":2,\"skipped\":0,\"running\":0,\"partial\":0,\"failed\":0}}",
+    "expected": "complete_no_hit"
+  },
+  {
+    "name": "impossible_exact_count",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 0,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":0,\"relation\":\"eq\"},\"hits\":[{\"_index\":\"docs\",\"_id\":\"A\"}]}}",
+    "expected": "invalid"
+  },
+  {
+    "name": "null_total",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 0,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":null,\"hits\":[]}}",
+    "expected": "invalid"
+  },
+  {
+    "name": "error_payload",
+    "plan": {
+      "scope_verified": true,
+      "expected_shards": 2,
+      "expected_clusters": 0,
+      "size": 10,
+      "from": 0
+    },
+    "response": "{\"timed_out\":false,\"_shards\":{\"total\":2,\"successful\":2,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":0,\"relation\":\"eq\"},\"hits\":[]},\"error\":{\"type\":\"synthetic\"}}",
+    "expected": "partial_or_unknown"
+  }
+]

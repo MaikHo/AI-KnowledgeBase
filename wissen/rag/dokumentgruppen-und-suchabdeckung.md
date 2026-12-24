@@ -1,7 +1,7 @@
 ---
 title: "RAG: Dokumentgruppen, Teilergebnisse und belegbare Suchabdeckung"
 kind: guide
-updated: 2026-12-22
+updated: 2026-12-24
 tags: [rag, hybrid-search, qdrant, elasticsearch, evaluation]
 description: "Warum Top-k-Ausschnitte keine Top-k-Dokumente sind und ein erfolgreiches Such-HTTP-Ergebnis keine vollständige Suche belegt."
 ---
@@ -145,6 +145,30 @@ if __name__ == "__main__":
 ### Dieselbe Abnahme in C# planen
 
 Der C#-Client sollte dieselben vier Fixtures mit xUnit prüfen: Filterung vor `GroupBy`, zusammengesetzter stabiler Schlüssel, eindeutige Reihenfolge und Elternprüfung gegen den aktuellen Freigabestand. Ein gemeinsames Testmanifest ermöglicht den Vergleich beider Clients, ohne dass die Semantik der Ergebniszustände von der jeweiligen SDK-Klasse abhängt. Bei einer komponenteninternen Vorschau muss ein statusbehaftetes Ergebnis den reinen `IReadOnlyList<Hit>`-Rückgabewert ersetzen oder zu diesem hinzukommen; eine Liste allein kann die Fehlerzustände nicht darstellen.
+
+## Folgeprobe: Eine leere Seite ist nicht zwingend ein globaler Nichttreffer
+
+**Quellenprüfung und eigener synthetischer Test am 24.12.2026.** Die vorherige Vier-Fälle-Probe modelliert eine vereinfachte Antwort. Für einen konkreten Adapter muss man zusätzlich die vereinbarte Request-Form und tatsächliche Antwortstruktur berücksichtigen. Dafür sind drei Grenzen besonders wichtig:
+
+- In der [Search API von Elasticsearch 8.19](https://www.elastic.co/guide/en/elasticsearch/reference/8.19/search-search.html#search-api-response-body) zählt `_shards.total` auch nicht zugeteilte Shards. Wenn `successful + failed < total` gilt, fehlen Shards, obwohl `failed` null sein kann. `skipped` auf Shard-Ebene bezeichnet dagegen eine Vorprüfung, die dort keine passenden Dokumente erwartet; ein übersprungener **Cluster** ist davon zu unterscheiden. Siehe [Cross-Cluster Search](https://www.elastic.co/docs/explore-analyze/cross-cluster-search#optional-remote-clusters).
+- Die [Search API (v9)](https://www.elastic.co/docs/api/elasticsearch/operation/operation-search) erlaubt standardmäßig Suchausdrücke ohne aufgelöste Indizes (`allow_no_indices: true`). Null Shards und leere Treffer können deshalb eine andere Bedeutung haben als ein geprüfter Nichttreffer in der vorgesehenen Quelle. `terminate_after` beendet die Sammlung pro Shard vorzeitig; `timed_out` und `terminated_early` separat betrachten.
+- `hits.hits` ist die zurückgegebene Seite, nicht die Gesamtzahl passender Dokumente. Bei `size: 0` wird keine Trefferliste angefordert, bei `from > 0` kann eine spätere Seite leer sein. `track_total_hits: false` lässt `hits.total` weg; `relation: gte` ist nur eine Untergrenze. Das Anfrageziel, die Seitenparameter und die exakte Gesamtzahl gehören daher in den Auswertungsvertrag. Eine Zählung mit exakten null Treffern kann natürlich aussagekräftig sein, auch wenn keine Trefferliste angefordert wurde; der hier getestete Host unterscheidet absichtlich Zähl- und Retrieval-Abläufe.
+
+**Ausgeführte Gegenprobe:** [Gemeinsames Testmanifest und zwei Implementierungen](../../beispiele/search-coverage-contract/README.md), Python 3.12.16 und .NET SDK 10.0.404 unter Linux. Alle 24 synthetischen Fälle je zweimal erfolgreich, die vier vollständigen Statusausgaben waren bytegleich. Die Beispiele prüfen reale JSON-Formen (Objekte, verschachtelte Trefferliste, numerische Statuszähler) ohne Elasticsearch-SDK oder laufenden Server.
+
+| Synthetischer Fall | Status im Beispiel |
+| --- | --- |
+| Erwartete Shards erfolgreich, echte erste Seite, Gesamtzahl exakt 0 | `complete_no_hit` |
+| `failed=0`, aber nicht alle erwarteten Shards erfolgreich; null Shards; unerwartet übersprungener Cluster | `partial_or_unknown` |
+| `timed_out` oder `terminated_early` wahr | `partial_or_unknown` |
+| `size=0` mit vier gezählten Treffern | `count_only` |
+| Leere spätere Seite bei vier Treffern | `empty_page` |
+| Leere Seite ohne exakte Gesamtzahl oder Relation `gte` | `no_exact_count` |
+| Doppelt vorkommender Zähler, Bool statt Integer, fehlender Zähler, Trefferliste mit falschem Datentyp | `invalid` |
+
+Python unterscheidet ausdrücklich `type(x) is int` von `bool` (sonst gilt beispielsweise `False == 0`). C# prüft `JsonValueKind.Number` und die ganzzahlige Grenze; `JsonDocumentOptions.AllowDuplicateProperties = false` verwirft doppelte Namen, Python benutzt `object_pairs_hook` dafür. Ein wiederholter JSON-Schlüssel wird nicht dadurch verlässlich, dass der Parser den letzten Wert zurückgibt.
+
+Die Probe ist **kein allgemeiner Elasticsearch-Validator**. Erwarteter Scope, Shard- und Clusterzahlen sind vorher vom Testhost festgelegte Daten, kein Autorisierungsnachweis aus der Antwort. Auch eine vollständige Suche mit null Treffern im gewählten Scope belegt weder vollständigen Indexbestand noch semantischen Recall oder dass die zugrunde liegende Fachinformation nicht existiert. Produktion: tatsächliche Index-/Aliasauflösung, konkrete Revisions-/Grant-Prüfung, Ausfall- und Paging-Verhalten sowie SDK-Deserialisierung am eingesetzten Versionsstand separat abnehmen. Keine echten Server-, Netzwerk-, Modell- oder Lastmessungen.
 
 ## Abnahmekriterien für die echte Suchpipeline
 
