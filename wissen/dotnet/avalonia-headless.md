@@ -1,7 +1,7 @@
 ---
 title: "AvaloniaUI: Headless-Tests als Feedback für Coding-Agenten"
 kind: guide
-updated: 2026-12-23
+updated: 2026-12-24
 tags: [avalonia, dotnet, xunit, testing]
 ---
 
@@ -186,3 +186,17 @@ Die Standardisolation in dieser Version ist `PerTest`. [EnsureIsolatedApplicatio
 | Alte einmalige Setup-Hilfe absichtlich verwenden, beide Tests ohne anderweitige Änderungen ausführen | Ermitteln, ob die zweite Testanwendung korrekt eingerichtet ist; bei Abweichung die Setup-Hilfe korrigieren, nicht die fachliche Assertion lockern. |
 
 Das präzisiert die unabhängigen Prüfkriterien aus [Handbuch Kap. 9.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/09_Professionelle_Softwareentwicklung/05_Tests.md). **Grenze:** Hier wurden ausschließlich öffentliche Quellen geprüft. Kein neuer .NET-Test, keine native GUI-Abnahme und kein Beweis, dass eine fehlende App-Registrierung einen konkreten `PushFrame`-Fehler verursacht. Initialisierungstreue, Dispatcher-Lebenszyklus und fachliche Assertions bleiben getrennte Fragen.
+
+### Gegenprobe: Der richtige Anwendungstyp muss in beiden Tests erhalten bleiben
+
+**Ausgeführt am 24.12.2026:** [Synthetische C#-Fixture mit Lockfile](../../beispiele/avalonia-headless-testapp/README.md), .NET SDK 10.0.404, Avalonia.Headless.XUnit 11.3.9 und xUnit 2.9.3 auf Linux x64. Zwei getrennte `AvaloniaFact`-Tests verwenden bewusst dieselbe Setup-Definition, aber je eine neue App-Instanz. Beide prüfen den tatsächlichen Anwendungstyp, eine Ressource, `SupportsRunLoops` und einen durch das reale ListBox-Layout erzeugten ersten Container mit eigenem Datenwert. Die Ressource wird im jeweiligen Test verändert; der andere Test muss sie im ursprünglichen Zustand vorfinden. Ein Referenzvergleich stellt sicher, dass nicht dieselbe App wiederverwendet wird.
+
+| Kontrollierter Aufbau | Ergebnis |
+| --- | --- |
+| Registrierung mit `AvaloniaTestApplication`, Standardisolation | 2/2 grün, zwei unterschiedliche App-Instanzen und ursprünglich gesetzte Ressource, gebundener Container mit erwartetem Inhalt. |
+| Nur Assembly-Registrierung beim Build weglassen (`-p:OmitTestApp=true`) | 0/2: beide Tests scheitern gezielt am Typ; erwartet `ProbeApp`, tatsächlich `Avalonia.Application`. |
+| Registrierung wieder aktivieren, unveränderte Assertions | 2/2 grün. |
+
+Die Negativkontrolle zeigt eine **andere Fehlerursache** als ein sporadischer `PushFrame`-Abbruch: Der falsche Anwendungstyp ist unmittelbar reproduzierbar. Ein fehlender grafischer Desktop ist für diese Headless-Tests kein Hindernis. Ein korrekter Anwendungstyp und ein grüner Einzeltest belegen dagegen nicht, dass die Test-Suite bei allen Ressourcen- und Dispatcher-Übergängen stabil ist. Das Ergebnis gilt für den gepinnten Testaufbau; keine native GUI-, Accessibility- oder Produktabnahme und keine Ursache für natürliche intermittierende Fehler nachgewiesen.
+
+Der [Quellcode der App-Auswahl](https://github.com/AvaloniaUI/Avalonia/blob/11.3.9/src/Headless/Avalonia.Headless/HeadlessUnitTestSession.cs#L266-L294) und [der isolierte Setup-/Cleanup-Pfad](https://github.com/AvaloniaUI/Avalonia/blob/11.3.9/src/Headless/Avalonia.Headless/HeadlessUnitTestSession.cs#L153-L176) erklären, warum die Test-App-Registrierung und ihr tatsächlicher Zustand als eigene Assertions sinnvoll sind.
