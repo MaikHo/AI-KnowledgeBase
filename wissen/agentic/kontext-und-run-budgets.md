@@ -1,7 +1,7 @@
 ---
 title: "Context Engineering: Kontext und Ressourcenverbrauch pro Agentenauftrag begrenzen"
 kind: guide
-updated: 2026-12-21
+updated: 2026-12-24
 tags: [context-engineering, budgets, opencode, local-inference, tools]
 description: "Warum ein Tokenlimit pro Request nicht genügt und wie ein Host Modell-, Werkzeug- und Auftragsbudgets getrennt durchsetzt."
 ---
@@ -278,5 +278,5 @@ if (!channel.Reader.TryRead(out string? kept) || kept != "A" ||
     throw new Exception("unexpected drop behavior");
 ```
 
-Der vorangehende Python-Versuch mit `asyncio.Queue.put_nowait` zeigt dagegen explizite Ablehnung über `QueueFull` bei voller Queue; ein selbst implementierter Drop-Adapter müsste eigene Regeln für verworfene Aufträge definieren. Für den Leistungsvergleich zählen abgelehnte und verworfene Aufträge getrennt von aufgenommenen, abgeschlossenen und fachlich abgenommenen Aufträgen. Die .NET-Aussagen sind hier durch Quellcode und Originaltests belegt, nicht durch einen neuen Lauf des C#-Beispiels oder eine Modellserver-Messung.
+Der vorangehende Python-Versuch mit `asyncio.Queue.put_nowait` zeigt dagegen explizite Ablehnung über `QueueFull` bei voller Queue; ein selbst implementierter Drop-Adapter müsste eigene Regeln für verworfene Aufträge definieren. Für den Leistungsvergleich zählen abgelehnte und verworfene Aufträge getrennt von aufgenommenen, abgeschlossenen und fachlich abgenommenen Aufträgen. Die ursprüngliche Quellprüfung wurde am 24.12.2026 durch den [ausgeführten Channel-Praxisnachweis](channel-trywrite-auftragsannahme.md#praxisnachweis-exception-und-bereitschaft-am-echten-channel) ergänzt: 16/16 Sollfälle zweimal, darunter Callback-Exceptions in drei Modi sowie zwei Producer mit positivem Bereitschaftssignal und nur einer erfolgreichen Aufnahme. Keine Modellserver-Messung.
 

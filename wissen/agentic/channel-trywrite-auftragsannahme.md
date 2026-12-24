@@ -1,7 +1,7 @@
 ---
 title: "C# Channels: TryWrite bestätigt keine Auftragsannahme"
 kind: guide
-updated: 2026-12-23
+updated: 2026-12-24
 tags: [dotnet, channel, queue, backpressure, orchestration]
 description: "Eine C#-Übung zu bounded Channels, verworfenen Nachrichten und verlässlicher Auftragsannahme."
 ---
@@ -29,19 +29,37 @@ Der [C#-Versuch](../../beispiele/channel-auftragsvertrag/ChannelContract.cs) bef
 | `DropOldest` | `true` | B, C | A |
 | `DropWrite` | `true` | A, B | C |
 
-**Wenn der Drop-Callback wirft:** In .NET 10.0.0 ruft `TryWrite` den Callback synchron nach Freigabe der internen Sperre, aber vor der Rückgabe auf. Bei `DropOldest` und `DropNewest` kann der Callback eine Exception auslösen, obwohl der Channel den Puffereintrag bereits ersetzt hat. Ein Fehler im Callback macht den Schreibvorgang also nicht rückgängig. Verwende den Callback für kurze, nicht werfende Telemetrie, nicht als Bestätigung oder als Anlass für einen blinden Wiederholungsversuch. [Quellcode in .NET 10.0.0](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Threading.Channels/src/System/Threading/Channels/BoundedChannel.cs#L412-L446), geprüft am 10.12.2026; der bestehende C#-Versuch testet keine werfenden Callbacks.
+**Wenn der Drop-Callback wirft:** In .NET 10.0.0 ruft `TryWrite` den Callback synchron nach Freigabe der internen Sperre, aber vor der Rückgabe auf. Bei `DropOldest` und `DropNewest` kann der Callback eine Exception auslösen, obwohl der Channel den Puffereintrag bereits ersetzt hat. Ein Fehler im Callback macht den Schreibvorgang also nicht rückgängig. Verwende den Callback für kurze, nicht werfende Telemetrie, nicht als Bestätigung oder als Anlass für einen blinden Wiederholungsversuch. [Quellcode in .NET 10.0.0](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Threading.Channels/src/System/Threading/Channels/BoundedChannel.cs#L412-L446), geprüft am 10.12.2026; damals noch ohne eigenen Lauf der Callback-Fehlerfälle. Der folgende Praxisnachweis hat diese Lücke inzwischen geschlossen.
 
 **Callback und asynchrone Fortsetzung nicht verwechseln:** `AllowSynchronousContinuations` ist standardmäßig `false` und steuert Fortsetzungen wartender asynchroner Channel-Operationen. Es macht den Drop-Callback nicht asynchron: Der Konstruktor erhält die Option und den Callback getrennt. Bei `true` kann ein Produzent zusätzlich Arbeit aus der Fortsetzung eines wartenden Lesers übernehmen. Für einen kurzen Anfragepfad den Standard beibehalten, bis eine Messung einen guten Grund zur Änderung zeigt. [Microsoft-Dokumentation](https://learn.microsoft.com/en-us/dotnet/api/system.threading.channels.channeloptions.allowsynchronouscontinuations?view=net-10.0) · [Channel-Factory in .NET 10.0.0](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Threading.Channels/src/System/Threading/Channels/Channel.cs#L49-L66). Quellenprüfung am 10.12.2026, keine Durchsatzmessung.
 
 **`WaitToWriteAsync` ist keine Platzreservierung.** Im Modus `Wait` können zwei wartende Produzenten nach dem Freigeben eines einzigen Platzes beide `true` erhalten. Der erste `TryWrite` füllt den Slot, der zweite liefert dann `false`. Für das Muster aus Warten und Schreiben muss der zweite Produzent erneut warten; alternativ übernimmt `WriteAsync` das Warten. In einem Drop-Modus kann `WaitToWriteAsync` sogar bei vollem Puffer `true` liefern. Keines dieser Signale ersetzt eine dauerhafte Auftragsquittung.
 
-Quellenprüfung am 14.12.2026: [.NET 10.0.0, Benachrichtigung wartender Produzenten](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Threading.Channels/src/System/Threading/Channels/BoundedChannel.cs#L255-L279), [Platz-/Modusprüfung](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Threading.Channels/src/System/Threading/Channels/BoundedChannel.cs#L467-L496) und [Microsofts Erklärung des Mehrproduzentenfalls](https://devblogs.microsoft.com/dotnet/an-introduction-to-system-threading-channels/). Reproduktionsidee: Einen `Wait`-Channel mit Kapazität eins vorbefüllen, zwei Schreibbereitschaften abwarten lassen, einen Eintrag lesen, die beiden `TryWrite`-Aufrufe anschließend nacheinander durchführen. Erwartung: beide Bereitschaftssignale `true`, Schreibresultate `true` und `false`. Diese Mehrproduzentenprobe wurde nicht ausgeführt; die sechs vorhandenen Sollfälle bleiben unverändert.
+Quellenprüfung am 14.12.2026: [.NET 10.0.0, Benachrichtigung wartender Produzenten](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Threading.Channels/src/System/Threading/Channels/BoundedChannel.cs#L255-L279), [Platz-/Modusprüfung](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Threading.Channels/src/System/Threading/Channels/BoundedChannel.cs#L467-L496) und [Microsofts Erklärung des Mehrproduzentenfalls](https://devblogs.microsoft.com/dotnet/an-introduction-to-system-threading-channels/). Reproduktionsidee: Einen `Wait`-Channel mit Kapazität eins vorbefüllen, zwei Schreibbereitschaften abwarten lassen, einen Eintrag lesen, die beiden `TryWrite`-Aufrufe anschließend nacheinander durchführen. Erwartung: beide Bereitschaftssignale `true`, Schreibresultate `true` und `false`. Diese Mehrproduzentenprobe wurde am 24.12.2026 ergänzt und ausgeführt; der nachfolgende Praxisnachweis enthält auch die drei Drop-Modi.
 
 Zwei weitere Fälle zeigen: `WriteAsync` wartet im Modus `Wait` auf freien Platz. Ein neu erstellter Channel enthält keinen alten Weckhinweis; der Test stellt ihn aus einer getrennten **In-Memory-Liste** offener Aufträge wieder her.
 
 **Gegenprobe:** Ändere in einer Kopie der Datei die Erwartung für `DropWrite` von `(true, "A,B", "C")` auf `(false, "A,B", "C")`. Starte die Kopie statt des Originals. Der Test bricht ab, weil das beobachtete `true` eben nicht bedeutet, dass C beim Leser ankommt.
 
 **Erneut ausgeführt am 09.12.2026:** Linux x64, .NET SDK 10.0.404. Sechs Sollfälle bestanden, die Gegenprobe schlug am erwarteten Vergleich fehl. Der neu erzeugte Channel simuliert den Verlust eines flüchtigen Hinweises. Kein Absturz eines realen Prozesses, keine Datenbankpersistenz, keine Aussage zu Durchsatz oder Fairness.
+
+## Praxisnachweis: Exception und Bereitschaft am echten Channel
+
+Am 24.12.2026 wurde der vorhandene [C#-Versuch](../../beispiele/channel-auftragsvertrag/ChannelContract.cs) von sechs auf 16 Sollfälle erweitert und zweimal mit SDK 10.0.404, Runtime 10.0.15, Linux x64 ausgeführt: jeweils 16/16 bestanden. Der neue Test verwendet die tatsächliche Channel-Implementierung, nicht einen Fake.
+
+Bei Kapazität zwei liegen A und B im Puffer. Der Drop-Callback registriert das verworfene Element und wirft absichtlich eine Exception. Die aufrufende Methode meldet einen Fehler, aber der bereits eingetretene Puffereffekt bleibt erhalten:
+
+| Voll-Modus | Ergebnis von TryWrite und WriteAsync | Danach gelesene Elemente | Callback hat erfasst |
+| --- | --- | --- | --- |
+| DropWrite | Exception | A, B | C |
+| DropOldest | Exception | B, C | A |
+| DropNewest | Exception | A, C | B |
+
+Ob `C` tatsächlich im Puffer liegt, hängt also vom Modus ab, nicht davon, ob die Methode eine Exception gemeldet hat. Ein erneuter Versuch mit derselben fachlichen ID ist nur bei einem ausdrücklich definierten Idempotenzvertrag sicher. Bei einer flüchtigen Hinweis-Queue kann ein nicht werfender Callback Verluste zählen; der Task Store entscheidet weiterhin über die Auftragsannahme.
+
+In einer separaten Probe warten zwei Producer auf denselben vollen `Wait`-Channel (ein Platz). Nach dem Lesen von A erhalten beide `WaitToWriteAsync`-Aufrufe `true`. Das erste `TryWrite(B)` gelingt, das zweite `TryWrite(C)` scheitert. Im jeweils vollen Channel mit `DropWrite`, `DropOldest` und `DropNewest` liefert die Bereitschaftsprüfung ebenfalls `true`, obwohl die Anzahl der Elemente weiterhin der Kapazität entspricht. Damit sind Bereitschaft, Aufnahme und Verlust eigenständige Messgrößen.
+
+Quellabgleich mit [.NET Runtime 10.0.15, TryWrite und Callback](https://github.com/dotnet/runtime/blob/a3788b71495457354b64ca8040b6ded5ff6ca4f9/src/libraries/System.Threading.Channels/src/System/Threading/Channels/BoundedChannel.cs#L412-L445), [WaitToWriteAsync](https://github.com/dotnet/runtime/blob/a3788b71495457354b64ca8040b6ded5ff6ca4f9/src/libraries/System.Threading.Channels/src/System/Threading/Channels/BoundedChannel.cs#L467-L496) und [WriteAsync](https://github.com/dotnet/runtime/blob/a3788b71495457354b64ca8040b6ded5ff6ca4f9/src/libraries/System.Threading.Channels/src/System/Threading/Channels/BoundedChannel.cs#L593-L618). Die Probe ordnet konkrete Zustandsübergänge ein, keine Performance-, Fairness-, Persistenz- oder Inferenzmessung. Für Python bleibt der separate ausgeführte Queue-Vergleich unten maßgeblich; die native Python-Queue besitzt nicht dieselben Drop-Modi.
 
 ## Ein Annahmevertrag für echte Aufträge
 
