@@ -170,6 +170,21 @@ Python unterscheidet ausdrücklich `type(x) is int` von `bool` (sonst gilt beisp
 
 Die Probe ist **kein allgemeiner Elasticsearch-Validator**. Erwarteter Scope, Shard- und Clusterzahlen sind vorher vom Testhost festgelegte Daten, kein Autorisierungsnachweis aus der Antwort. Auch eine vollständige Suche mit null Treffern im gewählten Scope belegt weder vollständigen Indexbestand noch semantischen Recall oder dass die zugrunde liegende Fachinformation nicht existiert. Produktion: tatsächliche Index-/Aliasauflösung, konkrete Revisions-/Grant-Prüfung, Ausfall- und Paging-Verhalten sowie SDK-Deserialisierung am eingesetzten Versionsstand separat abnehmen. Keine echten Server-, Netzwerk-, Modell- oder Lastmessungen.
 
+## .NET-Praxis: Kandidatenlimit, FTS-Rückfall und Widerruf unterscheiden
+
+**Quellenbefund (25.12.2026):** Im öffentlichen [MaiksB-Studio-Stand `baebc69b`](https://github.com/MaikHo/MaiksB-Studio/tree/baebc69b61b6976a89429034a1088950609ef5a3) sind drei Grenzen getrennt: Der [abgeleitete SQLite-Cache](https://github.com/MaikHo/MaiksB-Studio/blob/baebc69b61b6976a89429034a1088950609ef5a3/src/MaiksB.Studio.Infrastructure/Persistence/Roles/DerivedEmbeddingCacheStore.cs#L11-L16) speichert höchstens 128 Einträge; der [Cache-Ranker](https://github.com/MaikHo/MaiksB-Studio/blob/baebc69b61b6976a89429034a1088950609ef5a3/src/MaiksB.Studio.Core/Search/RankCachedSemanticDocuments.cs#L55-L89) akzeptiert höchstens 100 Quellen und insgesamt höchstens [100 Kandidaten](https://github.com/MaikHo/MaiksB-Studio/blob/baebc69b61b6976a89429034a1088950609ef5a3/src/MaiksB.Studio.Core/Search/RankTransientSemanticDocuments.cs#L53-L55). Die gewünschte Trefferzahl ist noch einmal ein eigenes Limit. Diese Zahlen sind Produktvorgaben, keine empfohlenen universellen Grenzwerte.
+
+Die [Hybrid-Suche](https://github.com/MaikHo/MaiksB-Studio/blob/baebc69b61b6976a89429034a1088950609ef5a3/src/MaiksB.Studio.Core/Search/SearchCachedHybridDocuments.cs#L42-L92) führt zuerst FTS aus und prüft die aktuelle Scope-Bindung vor Suchbeginn und vor Rückgabe. Der semantische Beitrag wird nur aus einer akzeptierten Cache-Rangliste übernommen. Der Unterschied zwischen einer verfügbaren Volltextsuche und einem ungültigen Zugriff ist entscheidend:
+
+| Synthetischer Prüffall | Beobachtetes Ergebnis am Produktstand |
+| --- | --- |
+| 101 zulässige Cache-Kandidaten für eine Anfrage | Ranking meldet InputLimitExceeded und liefert keine semantischen Treffer; der weiterhin autorisierte FTS-Treffer bleibt mit UsedSemanticCache=false erhalten. |
+| Freigabe während des zweiten semantischen Quellscans entzogen | Hybrid-Suche liefert Unavailable, keine Treffer; selbst der vorher ermittelte FTS-Beitrag wird verworfen. |
+
+Beide Fälle sind als [SQLite-/Stub-Integrationstests](https://github.com/MaikHo/MaiksB-Studio/blob/baebc69b61b6976a89429034a1088950609ef5a3/tests/MaiksB.Studio.Tests/WorkspaceEmbeddingCacheTests.cs#L317-L361) versioniert und Teil der [erfolgreichen CI am integrierten Commit](https://github.com/MaikHo/MaiksB-Studio/actions/runs/51761403064). Die Überlaufprobe verwendet synthetische feste Vektoren und löst keine Inferenz aus; die zweite Probe verwendet einen gezielten Widerruf im Scan. Es handelt sich nicht um eine Modell-, ANN-, Netzwerk- oder Lastmessung und nicht um eine Garantie atomarer Ausgabe bei konkurrierenden Änderungen.
+
+**Übertragbarer Entwurf:** Cache-Aufnahmegrenze, Ranking-Kandidatenobergrenze, gewünschtes Top-k und aktuelle Berechtigung als separate Zustände modellieren. Bei einer Ressourcen- oder Verfügbarkeitsgrenze darf ein unabhängig erfolgreicher und weiterhin autorisierter Suchzweig erhalten bleiben. Bei einem erkannten Zugriffsverlust oder ungültigen Workspace dagegen keine alte Trefferliste als Ersatz ausliefern. Einen vollständigen Ranking-Status nur für die tatsächlich geprüfte Kandidatenmenge verwenden, nicht als Aussage über die gesamte Wissensbasis. Teste beide Fehlerarten separat, auch wenn sie in der Oberfläche zunächst ähnlich aussehen.
+
 ## Abnahmekriterien für die echte Suchpipeline
 
 | Fall | Zu prüfen |
