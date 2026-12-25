@@ -1,14 +1,14 @@
 ---
 title: "MCP-Tool-Schemas und Serialisierung"
 kind: guide
-updated: 2026-12-20
+updated: 2026-12-25
 tags: [mcp, json-schema, dotnet, testing]
-description: "Zwei C#-Proben trennen Tool-Ankündigung, tatsächliches Wire-JSON und serverseitige Validierung."
+description: "C#-Proben trennen Tool-Ankündigung, tatsächliches Wire-JSON und serverseitige Validierung."
 ---
 
 # MCP-Tool-Schemas und Serialisierung
 
-Ein angekündigtes Schema ist erst dann belastbar, wenn der Server seine Ein- und Ausgabeverträge am tatsächlichen JSON überprüft. Die beiden Labore zeigen unterschiedliche Bruchstellen.
+Ein angekündigtes Schema ist erst dann belastbar, wenn der Server seine Ein- und Ausgabeverträge am tatsächlichen JSON überprüft. Die Labore und ein überprüfter Projektbefund zeigen unterschiedliche Bruchstellen.
 
 ## SDK-Regression: `required` und `null` sind unterschiedliche Aussagen
 
@@ -63,6 +63,22 @@ python3 probe.py "$(command -v dotnet)" > beobachtet.json
 diff -u erwartet.json beobachtet.json
 ```
 
+## Praxisbefund: Doppelte JSON-Namen vor der SDK-Bindung prüfen
+
+Der geschlossene Vertrag aus dem vorherigen Labor reicht nicht aus, wenn die deserialisierte Argumentliste bereits mehrdeutig war. Im öffentlichen [B-Studio-Integrationsstand vom 25.12.2026](https://github.com/MaikHo/MaiksB-Studio/pull/254) wurde das mit dem echten lokalen STDIO-Programm und dem fest gepinnten C# MCP SDK 2.4.1 nachgewiesen. Die Tests verwenden ausschließlich einen künstlichen Workspace und eine künstliche Quelle.
+
+| Rohe JSON-Argumente (Ausschnitt) | Vor der Korrektur | Nach der Korrektur |
+| --- | --- | --- |
+| `{"query":"first","query":"second","limit":1}` | Doppelte Query wurde im Bindepfad zusammengefasst; synthetisches Suchresultat. | Frame verworfen. |
+| `{"query":"first","qu\u0065ry":"second","limit":1}` | Äquivalenter Name trotz Escape-Schreibweise. | Frame verworfen. |
+| `{"query":"alpha","limit":51,"limit":1}` | Der gültige zweite Wert verdeckte den ersten. | Frame verworfen. |
+
+Die Beispiele illustrieren die Namenskonflikte; die exakten Roh-Testdaten stehen im [Child-Process-Test](https://github.com/MaikHo/MaiksB-Studio/blob/5182e95a9f1d7f78e1be47370313436f2234df0e/tests/MaiksB.Studio.Tests/LocalMcpHostTests.cs). Doppelte äußere `name`- und `arguments`-Eigenschaften wurden im ursprünglichen Host bereits durch sichere SDK-Fehler abgefangen. Ein tatsächlicher Zugriff auf eine fremde Quelle wurde nicht beobachtet.
+
+**Prüfgrenze:** Der [begrenzte STDIO-Stream](https://github.com/MaikHo/MaiksB-Studio/blob/5182e95a9f1d7f78e1be47370313436f2234df0e/src/MaiksB.Studio.Mcp/BoundedStdioInputStream.cs) prüft zuerst striktes UTF-8 und das vollständige LF-terminierte Frame, bevor Bytes an die SDK-Bindung gelangen. Mit .NET 10 lässt sich `JsonDocumentOptions.AllowDuplicateProperties = false` setzen. Schlägt das Parsen fehl, unterscheidet ein zweiter Parse mit identischen Syntax- und Tiefenregeln (Duplikate erlaubt) syntaktisch ungültige Daten von gültigem, aber mehrdeutigem JSON. Ersteres bleibt dem bisherigen SDK-Fehlerpfad überlassen; Letzteres beendet diesen begrenzten Forschungs-Host sicher (Exitcode 1, keine Suchantwort, keine Eingabedetails in stderr). Gleiche Eigenschaftsnamen in verschiedenen Objekten bleiben zulässig. Die Festlegung, den Prozess bei mehrdeutigem Frame zu beenden, ist eine Hostentscheidung und keine Vorschrift für alle MCP-Transporte.
+
+**Nachweis und Grenzen:** [Technischer Projektbefund](https://github.com/MaikHo/MaiksB-Studio/blob/5182e95a9f1d7f78e1be47370313436f2234df0e/docs/issue-115-mcp-json-eindeutigkeit.md), 61 gezielte kombinierte MCP-/Lernpfad-Tests am Integrationsstand sowie [PR-CI](https://github.com/MaikHo/MaiksB-Studio/actions/runs/51754385558) und [Main-CI](https://github.com/MaikHo/MaiksB-Studio/actions/runs/51756092596) jeweils 5/5 erfolgreich. Dies ist ein übernommener Projektnachweis, kein neuer Modell- oder KB-Laborlauf. Keine produktive Clientautorisierung, keine neue Grant-Freigabe, keine Aussage über andere SDKs. Für eigene Adapter die Eindeutigkeit vor der Dictionary-Bindung testen; anschließend weiterhin Argumenttypen, Grenzen und fachliche Autorisierung unabhängig durchsetzen. Ergänzend: [Tool Calling mit kleinen Modellen](../agentic/tool-calling-kleine-modelle.md) zur allgemeinen JSON- und Argumentvalidierung.
+
 ## Versionsgrenze: `structuredContent` muss nicht mehr ein Objekt sein
 
 **Quellenvergleich (20.12.2026):** In [MCP 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#structured-content) ist `structuredContent` ein JSON-Objekt. [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#structured-content) erlaubt auch Arrays, Strings, Zahlen, Booleans und `null`, sofern der Wert zum veröffentlichten `outputSchema` passt. Das betrifft den ganzen Ergebniswert, nicht nur optionale Felder in einem Objekt wie im SDK-Versuch oben.
@@ -76,3 +92,4 @@ Für einen Client sind drei Prüfungen getrennt:
 **Prüfumfang:** Quellen und eine kleine synthetische JSON-Gegenprobe zur Feldanwesenheit; kein neuer SDK-, Server-, Netzwerk- oder Modelllauf.
 
 [Zur Übersicht über MCP 2026-07-28](protokoll-2026-07-28.md).
+
