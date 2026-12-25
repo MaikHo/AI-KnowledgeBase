@@ -229,6 +229,26 @@ Das ist eine bewusst strikte Richtlinie für diesen Parser. Eine rückwärtskomp
 
 Der absichtlich permissive eigene Converter reicht seine äußeren Serializer-Optionen nicht an den öffentlichen DOM-Parse-Pfad weiter; der gelesene Modellname erscheint in allen vier mehrdeutigen Fällen als `wanted`. Das ist ein Befund zu diesem konkreten Konverter, **kein** pauschaler Fehler der Strict-Deserialisierung. Die geprüfte [Originalimplementierung .NET 10.0.15](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/System.Text.Json/src/System/Text/Json/Document/JsonDocument.Parse.cs#L434-L451) setzt bei der öffentlichen Überladung `allowDuplicateProperties: true`. Ein Host kann vor dem Converter die vollständigen, begrenzten Eingabebytes mit expliziter Duplikatablehnung prüfen und danach Schema, Werte, Scope und Zielwirkung getrennt behandeln. Bei Wiederholungsversuchen auch abgelehnte Aufrufe im Gesamtbudget dokumentieren. Keine Tool-Ausführung, keine Providerverbindung, keine Realmodell-/Kostenmessung; die Python-Mehrfachschlüsselprobe oben bleibt der sprachübergreifende Vergleich.
 
+### Folgeprobe: Verschiedene JSON-Namen können dieselbe DTO-Eigenschaft treffen
+
+Ein DOM kann zwei unterschiedlich geschriebene Namen wie `Model` und `model` als eindeutig akzeptieren. Ein typisierter Empfänger mit case-insensitiver Namensbindung kann sie dagegen derselben Eigenschaft zuordnen. Das ist eine eigene Vertragsgrenze nach der Prüfung exakter JSON-Duplikate.
+
+**Ausgeführte Gegenprobe am 25.12.2026:** [C#- und Python-Beispiele](../../beispiele/json-namensbindung/README.md), .NET SDK 10.0.404 / Runtime 10.0.15 und CPython 3.12.16 unter Linux x64; pro Sprache sechs Sollfälle in zwei getrennten Läufen mit byteidentischen Ausgaben. Der C#-Record besitzt genau eine Eigenschaft `Model`.
+
+| Eingabe | Strict-DOM | DTO Strict | DTO Strict, case-insensitiv | DTO Web-Defaults | DTO Web + Duplikat-/Unmapped-Ablehnung |
+| --- | --- | --- | --- | --- | --- |
+| Nur `Model` | OK | OK | OK | OK | OK |
+| Nur `model` | OK | Abgelehnt | OK | OK | OK |
+| Beide Schreibweisen, jede Reihenfolge | OK | Abgelehnt | Abgelehnt | Letzter Wert | Abgelehnt |
+| Exaktes Duplikat über Escape-Alias | Abgelehnt | Abgelehnt | Abgelehnt | Letzter Wert | Abgelehnt |
+| Eindeutiges unbekanntes Feld | OK | Abgelehnt | Abgelehnt | Ignoriert | Abgelehnt |
+
+Die [gepinnten Defaults](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/System.Text.Json/src/System/Text/Json/Serialization/JsonSerializerOptions.cs#L174-L186) unterscheiden Web (case-insensitive Bindung, camelCase) und Strict (unter anderem keine unbekannten oder doppelten Eigenschaften). Der geprüfte [Record-Bindungspfad](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/System.Text.Json/src/System/Text/Json/Serialization/Converters/Object/ObjectWithParameterizedConstructorConverter.cs#L623-L635) markiert die zugeordnete Eigenschaft als gelesen. [ReadStackFrame](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/System.Text.Json/src/System/Text/Json/Serialization/ReadStackFrame.cs#L131-L145) verfolgt dabei ihren Eigenschaftsindex. Deshalb ist die zweite Schreibweise beim explizit strikten case-insensitiven DTO kein zulässiges zweites Feld, obwohl das DOM beide Namen akzeptiert.
+
+Python lehnt mit dem exakten `object_pairs_hook` nur das Escape-Duplikat ab. Die danach getrennte Prüfung auf genau den Schlüssel `Model` und einen String akzeptiert nur den eindeutigen exakten Fall. Sie simuliert einen kleinen fest definierten Tool-Vertrag, keinen allgemeinen Schema-Validator.
+
+**Konsequenz:** Für Tool-Argumente die zulässigen Wire-Namen festlegen, Groß-/Kleinschreibung und Aliasbildung der tatsächlichen Binding-Schicht prüfen und exakte Roh-JSON-Duplikate weiterhin vor einer verlustbehafteten Konvertierung ablehnen. Web-Defaults allein sind nicht Strict. Auch wenn ein einzelner alternativer Name bindbar ist, muss der Host entscheiden, ob er zum Schema gehört. Die Ergebnisse beziehen sich auf die gezeigten Parserpfade; keine Aussage über eigene Converter, Provider, Modellantwortqualität oder fachliche Berechtigungen.
+
 ### Folgeprobe: Gültige JSON-Bytes garantieren keine gültigen Unicode-Textfelder
 
 `{"text":"A\uD800Z"}` besteht aus ASCII-Bytes und ist damit als Bytefolge gültiges UTF-8. Das Escape `\uD800` steht aber für ein einzelnes oberes Surrogat, nicht für ein vollständiges Unicode-Zeichen. Die JSON-Grammatik lässt diese Schreibweise zu; [RFC 8259 § 8.2](https://datatracker.ietf.org/doc/html/rfc8259#section-8.2) warnt vor unterschiedlichem Verhalten der Empfänger. Eine strikte UTF-8-Prüfung der **rohen** JSON-Bytes reicht deshalb für den **dekodierten** Feldwert nicht.
