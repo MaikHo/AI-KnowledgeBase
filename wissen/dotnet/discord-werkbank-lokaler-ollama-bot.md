@@ -1,7 +1,7 @@
 ---
 title: "Die Discord-Werkbank: Ein privater C#-Bot mit lokalem Ollama"
 kind: guide
-updated: 2026-12-09
+updated: 2026-12-25
 tags: [discord, dotnet, ollama, local-llm, gateway]
 ---
 
@@ -69,6 +69,25 @@ Der Bot nutzt das Gateway zum Empfang und Discords HTTP-API zur Antwort. **Kein 
 ## Was tatsächlich geprüft wurde
 
 Linux x64, .NET SDK 10.0.404: Locked Restore mit NuGet Audit und Release-Build **0 Fehler, 0 Warnungen**. Die mitgelieferte Probe `dotnet run --project beispiele/discord-werkbank/Probe -c Release` ruft die Hilfsfunktionen des kompilierten Beispiels auf; der HTTP-Handler ist synthetisch und baut keine Verbindung auf. **8/8 Prüfungen:** korrekter Request und fertige Antwort, HTTP 503, ungültiges JSON, `done=false`, leerer Text, fehlender Abschlussstatus, zu große HTTP-Antwort sowie UTF-16-sicheres Kürzen einer langen Antwort. Keine echte Bot-Anmeldung, kein tatsächliches Discord-Defer, keine Ollama-Inferenz und kein Deployment durchgeführt. Die manuelle Discord-Abnahme aus Schritt 4 bleibt offen.
+
+## Python: derselbe Chat-Vertrag ohne zusätzliche Agentenrechte
+
+Wer Python statt C# verwendet, benötigt für einen reinen Chat weder MCP noch RAG, eine Datenbank oder ein Agenten-Framework. Die [isolierte Python-Probe](../../beispiele/discord-werkbank/python/chat_contract.py) prüft Nutzer, Server und Kanal vor dem ersten Transportaufruf. Der fest konfigurierte Modellname und genau eine Benutzerfrage werden in den Request geschrieben; keine Historie, Dateien, Benutzer-ID, Secrets oder Tool-Definitionen. Das Modell darf keine zusätzlichen Aktionen auslösen.
+
+Der Discord-Adapter kann mit [discord.py](https://discordpy.readthedocs.io/en/stable/interactions/api.html) aufgebaut werden. Ein Slash-Command prüft zunächst die IDs und Eingabelänge, reserviert einen Inferenz-Slot ohne Warteschlange und quittiert dann sofort mit `await interaction.response.defer(ephemeral=True, thinking=True)`. Erst anschließend startet er die Modellanfrage. Ein blockierender HTTP-Aufruf gehört nicht in den asyncio-Eventloop; bei einem Thread-Adapter muss dessen tatsächliches Ende separat vom Timeout der wartenden Coroutine betrachtet werden. Die Antwort wird mit `interaction.followup.send(..., ephemeral=True, allowed_mentions=discord.AllowedMentions.none())` zurückgegeben. Bei einem Fehler nur eine allgemeine Fehlermeldung senden, keine Request-Inhalte. Das ist eine Adapter-Skizze, kein ausgeführter Bot.
+
+Die hier getestete Transport-Schnittstelle erhält ausschließlich den JSON-Body. Eine spätere HTTP-Implementierung muss ihre Zieladresse unabhängig vom Prompt fest konfigurieren, Redirects und unbeabsichtigte Proxys unterbinden, endliche Timeouts und ein Byte-Limit bereits beim Lesen erzwingen. Im Beispiel wird das Limit zusätzlich beim Parsen geprüft; das ersetzt keinen begrenzten HTTP-Leser. Die Antwort wird nur bei `done: true`, normalem Abschluss (wenn ein Grund geliefert wird), einer Assistant-Nachricht ohne Tool-Aufrufe und nichtleerem Text akzeptiert. `done_reason: length` wird bewusst nicht als vollständiger Erfolg gewertet. Auch die Ausgabegrenze von 1.800 UTF-16-Codeeinheiten wird geprüft. Diese strengere Antwortvalidierung ist in dieser Python-Probe umgesetzt; sie ist kein Nachweis einer identischen C#-Implementierung.
+
+**Datengrenze:** Selbst ohne MCP, Dateien und Verlauf verlassen der eingegebene Text und die Modellantwort beim Discord-Chat den lokalen Rechner. Ephemeral begrenzt die Sichtbarkeit in Discord, ist aber keine Ende-zu-Ende-Verschlüsselung. Wer keinerlei Daten an einen externen Dienst übermitteln darf, braucht einen ausschließlich lokal bzw. privat erreichbaren Client statt Discord.
+
+**Reproduzieren** (Python 3.10 oder neuer, keine Zusatzpakete):
+
+```bash
+cd beispiele/discord-werkbank/python
+python3 -m unittest -v
+```
+
+Acht synthetische Tests prüfen den Payload, abgewiesene Identitäten und Eingaben ohne Transportaufruf, unvollständige Antworten, Längenabbruch, unzulässige Nachrichten, Byte-Limit/ungültiges JSON und Unicode-sicheres Kürzen. Kein Discord-Token, kein Netztransport, keine tatsächliche Modellinferenz und kein Deployment sind Teil dieses Prüfsatzes. Die Discord-Antwortfristen folgen der [offiziellen Interactions-Dokumentation](https://docs.discord.com/developers/interactions/receiving-and-responding); die Request-Felder folgen der [Ollama Chat-API](https://docs.ollama.com/api/chat).
 
 ## Grundlagen im Technischen Handbuch
 
