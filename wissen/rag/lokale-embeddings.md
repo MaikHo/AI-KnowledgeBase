@@ -1,7 +1,7 @@
 ---
 title: "Lokale Embeddings mit Ollama und LM Studio wechseln"
 kind: guide
-updated: 2026-12-13
+updated: 2026-12-25
 tags: [rag, embeddings, ollama, lm-studio, postgresql, pgvector]
 ---
 
@@ -259,3 +259,24 @@ Für durchsuchbare PDFs und andere mehrsprachige Quellen ist die Tokenisierung T
 **Geprüft mit CPython 3.12.16 und SQLite 3.55.0:** Neun Prüfungen an künstlichen FTS5-Tabellen im Arbeitsspeicher. `Muller` findet `Müller` bei Einstellung `1` und `2`, aber nicht bei `0`. Bei `2` bleiben `Müller` und `Mueller` verschiedene Suchwörter; `STRASSE` trifft `Strasse`, nicht `Straße`. `Ho` trifft die vorkomponierte Form `Hộ` bei `2`, nicht bei `1`; die kanonisch zerlegte Form trifft schon bei `1`. Das gespeicherte Textfeld blieb unverändert. Kein PDF-Parser, Embedding-Modell oder produktiver Index war beteiligt.
 
 Lege die Suchvarianten ausdrücklich fest und teste dazu erwartete Treffer **und** Nichttreffer. Wenn eine Anwendung `Mueller` auch als `Müller` finden soll, sind explizite Varianten eine separate Produktentscheidung. Originaltext und Seitenherkunft der Fundstelle bleiben erhalten; technisch exakte Kennungen weiterhin als Feldgleichheit prüfen.
+
+## Praxisprobe: Ähnlichkeitsgrenze ist kein Vollständigkeitsnachweis
+
+**Quellenprüfung am 25.12.2026:** [Cormack, Clarke und Büttcher, SIGIR 2009, Abschnitt 1](https://cormack.uwaterloo.ca/cormack/cormacksigir09-rrf.pdf) definiert Reciprocal Rank Fusion (RRF) anhand der Rangpositionen, nicht der ursprünglichen Ähnlichkeitswerte. Der dort gewählte Parameter 60 beeinflusst die Ranggewichtung, ist aber keine kalibrierte Qualitäts- oder Ähnlichkeitsschwelle. Die [Elasticsearch-RRF-Referenz](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion) verdeutlicht zusätzlich die vorgelagerten begrenzten Kandidatenlisten und den Beitrag eines Dokuments aus nur einer Rangliste. Ein RRF-Score von 0,016 ist weder eine Cosine Similarity von 0,016 noch eine Wahrscheinlichkeit für eine richtige Antwort. Das [Handbuch Kap. 8.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/08_Memory_RAG_und_Domain_Knowledge/05_Hybrid_Search_und_Reranking.md) trennt Rangfusion, Kandidatengenerierung und Reranking entsprechend.
+
+**Praktische Gegenprobe:** Fünf künstliche Dokument-IDs, vorgegebene lexikalische Rangliste C/A, Relevanz A/B/D, feste zweidimensionale Vektoren für A, B, C und E; D besitzt keinen Vektor. C ist lexikalisch gefunden, aber irrelevant. Cosine Similarity zu (1,0) liegt für A und B oberhalb 0,75, für C und E darunter. Das sind bewusst konstruierte Werte; die Grenze ist keine Empfehlung für ein tatsächliches Modell. In beiden Programmen gilt als ausdrücklich gewählte Fehlerpolitik: Ein erkannter ungültiger Eintrag macht den semantischen Beitrag unbrauchbar; ein lediglich fehlender oder gültiger, zu niedrig bewerteter Eintrag nicht. RRF fusioniert nur die zugelassenen semantischen Ränge mit der vorgegebenen lexikalischen Liste.
+
+| Fall | Fehlend / ungültig / unter Grenze | Ausgegebene Reihenfolge | Relevante Treffer / Referenz | Fehlertreffer |
+| --- | --- | --- | --- | --- |
+| Ohne Ähnlichkeitsgrenze | 1 / 0 / 0 | A, C, B, E | 2/3 | 2 |
+| Grenze 0,75 | 1 / 0 / 2 | A, C, B | 2/3 | 1 |
+| Grenze 0,99 | 1 / 0 / 4 | C, A | 1/3 | 1 |
+| B veraltet, Grenze 0,75 | 1 / 1 / 2 | C, A | 1/3 | 1 |
+| B Nullvektor, Grenze 0,75 | 1 / 1 / 2 | C, A | 1/3 | 1 |
+| Kein Vektorbestand | 5 / 0 / 0 | C, A | 1/3 | 1 |
+
+**Ausgeführt:** Python 3.12.16 und .NET 10.0.404 (Runtime 10.0.15), Linux x86_64. Sechs Fälle plus zwei Gegenproben mit NaN bzw. ungültigem Grenzwert pro Sprache, jeweils zweimal bytegleich. [Ausführbare Rechenprobe und feste Ausgangsdaten](../../beispiele/rag-ranking-grenzen/README.md). Kein echtes FTS, kein ANN, kein Modell, keine Last- oder Laufzeitmessung. Es handelt sich nicht um eine produktive Zugriffs- oder Revisionsprüfung.
+
+**Folgerung:** Die Grenze entfernt hier E, aber C bleibt über die lexikalische Rangliste vorhanden. Weil D in keiner Kandidatenliste vorkommt, kann RRF D nicht auffinden. Eine vollständige Rangliste der vorhandenen Vektoren ist deshalb kein Nachweis der Abdeckung aller Dokumente. Auch der [geprüfte pgvector-Stand 1.0.0](https://github.com/pgvector/pgvector/blob/5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc/README.md#L889-L919) unterscheidet fehlende und bei Cosine nicht indizierte Nullvektoren; eine erweiterte ANN-Kandidatensuche kann solche Einträge nicht wiederherstellen. Gültige Einträge unter einer gewählten Grenze dagegen wurden in der Probe tatsächlich bewertet und bewusst ausgeschlossen.
+
+**Abnahme für eine Anwendung:** Vorab zulässige Referenzbelege und den Korpusstand festlegen; Indexabdeckung, fehlgeschlagene oder veraltete Vektoren, gültige Treffer unter der modellbezogenen Grenze und RRF-Resultate separat zählen. Für Fragen ohne zulässigen Beleg begründeten Belegverzicht statt eines erfundenen Recall-Werts prüfen. An denselben Fragen die unabhängige FTS-Basis und den Hybridmodus vergleichen, einschließlich Kandidatenbudget, Latenz und Zugriffskontrolle. Eine niedrige Ähnlichkeit nicht als Index- oder Integritätsfehler zählen. Die Indexfrische und der Rechtefilter bleiben getrennte Fail-Kriterien.
