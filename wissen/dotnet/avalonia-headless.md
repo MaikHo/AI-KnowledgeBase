@@ -1,7 +1,7 @@
 ---
 title: "AvaloniaUI: Headless-Tests als Feedback für Coding-Agenten"
 kind: guide
-updated: 2026-12-24
+updated: 2026-12-25
 tags: [avalonia, dotnet, xunit, testing]
 ---
 
@@ -232,3 +232,17 @@ Auch Diagnosebudgets müssen zum beobachteten Umfang passen: Ein auf die ersten 
 Beide neuen Pfade und die beiden bisherigen Kontrollen wurden auf Linux x64 mit SDK 10.0.404 und Locked Restore je zweimal in getrennten Prozessen ausgeführt: acht erwartete Resultate. Der bewusst vorgezogene Scheduler-Aufruf ist kein Beweis, dass eine bestimmte natürliche Testsuite genau diesen Fehlerpfad nimmt.
 
 **Prüfregel:** Bei asynchronen ReactiveUI-Commands den fachlichen Zustand und die ausstehende Command-Zustellung getrennt prüfen. Wenn eine UI-Aktion automatisch weitere Commands startet, deren Abschluss für den Test relevant ist, vor dem erwarteten Start den Übergang von `IsExecuting=true` nach `false` beobachten und die tatsächliche fachliche Arbeit mit ihrem Abschlussvertrag abgleichen. Ein bereits sichtbarer Eintrag oder eine als beendet gemeldete Geschäftsoperation beweist nicht automatisch, dass die ReactiveUI-Ausgabe und der gesamte Test-Lifecycle beendet sind. [ReactiveCommand-Ausgabeweg 20.1.1](https://github.com/reactiveui/ReactiveUI/blob/20.1.1/src/ReactiveUI/ReactiveCommand/ReactiveCommand.cs#L820-L845). Keine pauschale Wartezeit, kein Unterdrücken von Exceptions und kein Wechsel des Isolationsmodus allein zur Herstellung eines grünen Tests.
+
+### Folgeprobe: Der globale Dispatcher kann nach einem Scope-Wechsel ein anderer sein
+
+**Ausgeführt am 25.12.2026**, [reproduzierbare Probe `scope-owner`](../../beispiele/avalonia-dispatcher-initialisierung/README.md), Avalonia.Headless 11.3.9, .NET SDK 10.0.404 unter Linux x64. Zwei aufeinanderfolgende isolierte Dispatches derselben Headless-Testsitzung erhalten unterschiedliche Dispatcher-Instanzen. Im zweiten Dispatch simuliert die Probe zwei verspätete Callbacks, die zum ersten Scope gehören. Ein dritter Callback des aktuellen Scopes ist die Positivkontrolle.
+
+| Zustellweg | Beobachtung nach `RunJobs()` im zweiten Scope |
+| --- | --- |
+| Erst bei Zustellung `Dispatcher.UIThread` auflösen und `Post` aufrufen | Der verspätete Callback läuft im neuen Scope. |
+| Den ursprünglich erfassten Dispatcher für `Post` verwenden | Der verspätete Callback läuft nicht im neuen Scope. |
+| Aktuelles Dispatcherobjekt für einen legitimen neuen Callback verwenden | Der Callback läuft im neuen Scope. |
+
+Zwei getrennte Probeprozesse lieferten alle vier erwarteten booleschen Werte einschließlich des Identitätsvergleichs; Locked Restore und Release-Build waren erfolgreich. **Erklärung aus dem Quellcode:** [`EnsureIsolatedApplication`](https://github.com/AvaloniaUI/Avalonia/blob/4e302560fc9f84de1fe64360e29165574cf2ea65/src/Headless/Avalonia.Headless/HeadlessUnitTestSession.cs#L153-L176) ersetzt den App-/Dispatcher-Scope; [`ResetBeforeUnitTests` und `ResetForUnitTests`](https://github.com/AvaloniaUI/Avalonia/blob/4e302560fc9f84de1fe64360e29165574cf2ea65/src/Avalonia.Base/Threading/Dispatcher.Queue.cs#L102-L130) setzen die statische Dispatcher-Referenz zurück. [`UIThread`](https://github.com/AvaloniaUI/Avalonia/blob/4e302560fc9f84de1fe64360e29165574cf2ea65/src/Avalonia.Base/Threading/Dispatcher.cs#L47-L59) löst sie erneut auf; [`Post`](https://github.com/AvaloniaUI/Avalonia/blob/4e302560fc9f84de1fe64360e29165574cf2ea65/src/Avalonia.Base/Threading/Dispatcher.Invoke.cs#L545-L549) erzeugt eine Operation auf der konkreten Instanz.
+
+**Prüfregel:** Einen UI-Dispatcher dort erfassen, wo der UI-Owner tatsächlich entsteht. Späte Zustellung zusätzlich mit Owner-/Aktivierungsidentität, Cancellation und Ressourcenabbau begrenzen. Ein gespeicherter Dispatcher ist *keine* Erlaubnis, nach seinem Ende weiterzuarbeiten. In der Probe wird nur `Post` beobachtet; keine Aussage über spätere Verarbeitung des alten Callbacks, synchrones `Invoke`, native GUI oder die natürliche Ursache eines sporadischen `PushFrame`-Fehlers. Nicht jeden Testfehler pauschal auf den Dispatcher zurückführen.

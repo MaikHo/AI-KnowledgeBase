@@ -29,3 +29,20 @@ Quellen: [Dispatcher.cs](https://github.com/AvaloniaUI/Avalonia/blob/11.3.9/src/
 Zusätzliche Primärquelle: [AvaloniaScheduler 11.3.9](https://github.com/AvaloniaUI/Avalonia/blob/11.3.9/src/Avalonia.ReactiveUI/AvaloniaScheduler.cs#L36-L72).
 
 Die NuGet-Manifeste der neu hinzukommenden, im Lockfile aufgelösten Pakete Avalonia.ReactiveUI 11.3.9, ReactiveUI 20.1.1, DynamicData 8.4.1, Splat 15.1.1, System.Reactive 6.0.1 und System.ComponentModel.Annotations 5.0.0 deklarieren jeweils MIT. Das betrifft die Paketlizenzen des Labors, nicht eine allgemeine Freigabe fremder Anwendungen.
+
+## Zwei isolierte Dispatches: Callback-Besitz
+
+```bash
+dotnet run -c Release --no-build -- scope-owner
+```
+
+Die Probe speichert den Dispatcher des ersten isolierten Dispatches. Im darauf folgenden Dispatch derselben Sitzung wird ein verspäteter Callback simuliert: einmal durch erneutes Auflösen von `Dispatcher.UIThread`, einmal über das gespeicherte Dispatcherobjekt. Der aktuelle Dispatcher wird mit einem dritten Callback als Positivkontrolle verarbeitet. Erwartet:
+
+```text
+distinct_dispatchers=True
+late_global_ran_in_new_scope=True
+late_bound_ran_in_new_scope=False
+current_control_ran=True
+```
+
+Am 25.12.2026 unter Linux x64 mit den unveränderten Paketversionen und SDK 10.0.404 zweimal exakt beobachtet, Exitcode 0. Die Probe belegt nur die Zustellung von `Post` in den kontrolliert folgenden Scope; sie macht keine Aussage über spätere Verarbeitung des alten Callbacks, synchrones `Invoke`, das Verhalten echter Fenster oder den Auslöser eines natürlichen Testfehlers. Die Session wird außerhalb des Dispatcherthreads entsorgt, da ihre Dispose-Methode auf den Dispatch-Task wartet. Ein eigener Prozess mit Zeitlimit verhindert, dass ein Probeproblem die übrigen Testläufe blockiert.

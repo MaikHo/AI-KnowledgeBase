@@ -45,6 +45,9 @@ public static class Program
 {
     public static async Task<int> Main(string[] args)
     {
+        if (args.Contains("scope-owner"))
+            return await ProbeDispatcherOwnershipAsync();
+
         ProbeEntry.EarlyRead = args.Contains("early");
         ProbeEntry.EarlyScheduler = args.Contains("early-scheduler");
         ProbeEntry.ReadyScheduler = args.Contains("ready-scheduler");
@@ -79,4 +82,44 @@ public static class Program
             return 2;
         }
     }
+
+    private static async Task<int> ProbeDispatcherOwnershipAsync()
+    {
+        var session = HeadlessUnitTestSession.StartNew(typeof(ProbeEntry));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        try
+        {
+            // Capture the dispatcher in the first isolated application scope.
+            var owner = await session.Dispatch(() => Dispatcher.UIThread, timeout.Token);
+            var outcome = await session.Dispatch(() =>
+            {
+                var current = Dispatcher.UIThread;
+                bool distinct = !ReferenceEquals(owner, current);
+                bool lateGlobal = false;
+                bool lateBound = false;
+                bool currentControl = false;
+
+                // Both delayed callbacks represent work created in the first scope.
+                // The first resolves the global property only at delivery time.
+                Dispatcher.UIThread.Post(() => lateGlobal = true);
+                owner.Post(() => lateBound = true);
+                current.Post(() => currentControl = true);
+                current.RunJobs();
+
+                Console.WriteLine($"distinct_dispatchers={distinct}");
+                Console.WriteLine($"late_global_ran_in_new_scope={lateGlobal}");
+                Console.WriteLine($"late_bound_ran_in_new_scope={lateBound}");
+                Console.WriteLine($"current_control_ran={currentControl}");
+                return distinct && lateGlobal && !lateBound && currentControl;
+            }, timeout.Token);
+            return outcome ? 0 : 1;
+        }
+        finally
+        {
+            // Dispatch continuations can execute on the dispatcher itself.
+            // Dispose joins that dispatcher, so move disposal off its thread.
+            await Task.Run(session.Dispose);
+        }
+    }
+
 }
