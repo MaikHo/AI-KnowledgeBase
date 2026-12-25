@@ -1,0 +1,1 @@
+{"name":"openwiki-retrieval-probe","private":true,"type":"module","dependencies":{"jsonc-parser":"3.3.1","marked":"18.4.0","yaml":"2.9.1","zod":"4.6.7"}}

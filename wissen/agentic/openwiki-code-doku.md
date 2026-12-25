@@ -1,7 +1,7 @@
 ---
 title: "OpenWiki lokal: Codebelege, Aktualisierung und Schreibfläche"
 kind: guide
-updated: 2026-12-19
+updated: 2026-12-25
 tags: [agentic, dokumentation, openwiki, eval, lokale-llms]
 ---
 
@@ -93,3 +93,19 @@ Der [Git-Vorabcheck](https://github.com/langchain-ai/openwiki/blob/c25e4ad06bded
 Mit einem im Test ausdrücklich vorgegebenen neuen Pfad blieb dieselbe Claim-ID erhalten und verwies auf `NewCounter`. Ein unabhängiger Claim und das manuelle ADR blieben unverändert. Die [Claim-Finalisierung](https://github.com/langchain-ai/openwiki/blob/c25e4ad06bded72ab273fb2d9934e00472e5fe1d/src/claims/brains/code/session.ts#L301-L340) revalidierte die Belege und speicherte den Hash der vorhandenen Seitenbytes. Der nächste Belegcheck meldete keinen Fehler. Der absichtlich unverändert gelassene sichtbare Text nannte aber weiterhin `OldCounter`. Ein übereinstimmender Hash sagt nur, dass die geprüften Textbytes dieselben sind; er belegt nicht, dass die Aussage im Text zum Claim passt.
 
 **Für die eigene Abnahme:** Bei einer Umbenennung getrennt prüfen: Alter Beleg nicht mehr gültig, neuer Beleg tatsächlich auflösbar, sichtbarer Text nennt das richtige Symbol, unbeteiligte Inhalte bleiben unverändert. [Prüfnachweis und Grenzen](https://github.com/MaikHo/AI-KnowledgeBase/issues/9#issuecomment-7867279320): Node 24.24.0, kein CLI- oder Modelllauf. Der Test gab den Ersatzpfad vor und belegt weder automatische Belegsuche noch das Ergebnis eines vollständigen OpenWiki-Updates.
+
+
+## Retrieval-Probe 0.11.0: Ein lesbarer Wiki-Treffer ist noch kein aktueller Quellbeleg
+
+**Eigener Komponententest, 25.12.2026.** [OpenWiki 0.11.0](https://github.com/langchain-ai/openwiki/tree/777fd9f70eb0aa11ffaee519167b99a3d2d34419), Node 24.24.0, Linux x64; vier minimale npm-Abhängigkeiten versions- und integritätsgleich zum ursprünglichen Lockfile. Zweimal den tatsächlichen Retrieval-Code mit einem jeweils frischen synthetischen C#-Git-Repo ausgeführt. Die Wiki-Seite und ihr Claim-Sidecar wurden von Hand vorbereitet, nicht von einem Modell generiert. Der manuelle ADR liegt neben dem konfigurierten generierten Verzeichnis `docs/generated-wiki/`.
+
+| Prüfschritt | Beobachtung |
+| --- | --- |
+| Vor Umbenennung | Suche nach `OldLimit` findet den Abschnitt. Der lesbare Abschnitt und Claim nennen `OldLimit`, die nachgewiesene Quelldatei existiert, der gespeicherte Digest entspricht ihren ursprünglichen Bytes. |
+| Linearer Git-Commit | `OldLimit.cs` ist entfernt; `NewLimit.cs` enthält den neuen Symbolnamen und einen anderen Wert bzw. Digest. |
+| Abruf nach Umbenennung, ohne Wiki-Update | Suche, Abschnittstext und gespeicherte Provenienz liefern exakt dieselbe Antwort wie davor, obwohl der alte Quellpfad fehlt. |
+| Unbeteiligte Dateien | Das manuelle ADR und die vorbereitete Wiki-Seite bleiben bytegleich; Git-Status nach dem Commit sauber. |
+
+Der [Retrieval-Quellpfad](https://github.com/langchain-ai/openwiki/blob/777fd9f70eb0aa11ffaee519167b99a3d2d34419/src/retrieval/wiki.ts#L545-L565) durchsucht vorhandene Wiki-Seiten; [readPageProvenance](https://github.com/langchain-ai/openwiki/blob/777fd9f70eb0aa11ffaee519167b99a3d2d34419/src/retrieval/wiki.ts#L748-L795) liest die gespeicherten Angaben. Ein Treffer oder ein lesbarer Abschnitt bestätigt damit nicht, dass die referenzierte Quelle in der aktuellen Revision noch vorhanden ist oder die Aussage noch trägt. Für die spätere Modellabnahme getrennt nachweisen: alte Referenz und altes Symbol entfernt, neuer Claim und sichtbarer Text gegen neue Quelle geprüft, unveränderter ADR, anschließend kein fachlicher No-op-Diff.
+
+**Nachvollziehen:** [Vollständige synthetische Probe, Startbefehl und gelockte Abhängigkeiten](../../beispiele/openwiki-retrieval-beleg/README.md). Zwei Läufe mit identischer fachlicher Ausgabe; kein Anbieteraufruf, kein Modell, kein OpenWiki-Init oder Update. Instrumentierte Node-Sockets und Fetch ohne Verbindungsversuch; das ist keine Betriebssystem-Netzsperre. Diese Probe testet die Lesegrenze und ist ausdrücklich **kein Nachweis** eines erfolgreichen Rename-Updates. [#9](https://github.com/MaikHo/AI-KnowledgeBase/issues/9) bleibt für den vollständigen lokalen Modelllauf offen.
