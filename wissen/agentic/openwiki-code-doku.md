@@ -1,7 +1,7 @@
 ---
 title: "OpenWiki lokal: Codebelege, Aktualisierung und Schreibfläche"
 kind: guide
-updated: 2026-12-25
+updated: 2026-12-26
 tags: [agentic, dokumentation, openwiki, eval, lokale-llms]
 ---
 
@@ -109,3 +109,21 @@ Mit einem im Test ausdrücklich vorgegebenen neuen Pfad blieb dieselbe Claim-ID 
 Der [Retrieval-Quellpfad](https://github.com/langchain-ai/openwiki/blob/777fd9f70eb0aa11ffaee519167b99a3d2d34419/src/retrieval/wiki.ts#L545-L565) durchsucht vorhandene Wiki-Seiten; [readPageProvenance](https://github.com/langchain-ai/openwiki/blob/777fd9f70eb0aa11ffaee519167b99a3d2d34419/src/retrieval/wiki.ts#L748-L795) liest die gespeicherten Angaben. Ein Treffer oder ein lesbarer Abschnitt bestätigt damit nicht, dass die referenzierte Quelle in der aktuellen Revision noch vorhanden ist oder die Aussage noch trägt. Für die spätere Modellabnahme getrennt nachweisen: alte Referenz und altes Symbol entfernt, neuer Claim und sichtbarer Text gegen neue Quelle geprüft, unveränderter ADR, anschließend kein fachlicher No-op-Diff.
 
 **Nachvollziehen:** [Vollständige synthetische Probe, Startbefehl und gelockte Abhängigkeiten](../../beispiele/openwiki-retrieval-beleg/README.md). Zwei Läufe mit identischer fachlicher Ausgabe; kein Anbieteraufruf, kein Modell, kein OpenWiki-Init oder Update. Instrumentierte Node-Sockets und Fetch ohne Verbindungsversuch; das ist keine Betriebssystem-Netzsperre. Diese Probe testet die Lesegrenze und ist ausdrücklich **kein Nachweis** eines erfolgreichen Rename-Updates. [#9](https://github.com/MaikHo/AI-KnowledgeBase/issues/9) bleibt für den vollständigen lokalen Modelllauf offen.
+
+
+## Realer 14B-Lauf: Erreichbarkeit, Kontext und Auftragsabschluss sind getrennte Nachweise
+
+**Eigener CLI-Versuch am 26.12.2026.** [OpenWiki 0.11.0 (MIT)](https://github.com/langchain-ai/openwiki/tree/777fd9f70eb0aa11ffaee519167b99a3d2d34419), Node 24.24.0, [Ollama 0.40.25](https://github.com/ollama/ollama/releases/tag/v0.40.25), Qwen2.5 14B Instruct Q3_K_M (7.339.204.448 Byte Gewichte, SHA-256 `ab276aaec8a716b37167d63977c10db5e29807e6a2a8b9ebfa3ba8bb20602796`). Linux CPU, 9,7 GiB RAM, ein Modell-Slot, privater synthetischer C#-Git-Checkout (`ShipmentPolicy.CanShip`, Grenze zwölf, manuelles ADR). CLI `openwiki code --init --print`; OpenAI-kompatibler Endpoint `http://127.0.0.1:11445/v1`, Ollama ohne Cloud, Runner offline, leeres separates Tool-Profil ohne optionale Connector-Konfiguration, keine Cloud-Anmeldung. Die instrumentierten Node-Sockets durften nur den numerischen Loopback-Modellport kontaktieren. Das ist keine Betriebssystem-Netzisolation.
+
+| Konfiguration beziehungsweise Schritt | Tatsächlicher Befund |
+| --- | --- |
+| 8192 Kontext, Standard-KV-Cache | Zwei HTTP 500 beim Laden des Modell-Runners; Prozess endete mit `signal: killed`. Kein Kernel-OOM-Nachweis. |
+| 4096 Kontext, quantisierter KV-Cache `q8_0`, Flash Attention | Runner geladen (7,4 GiB laut Ollama), zwei echte Chat-Completions-POSTs HTTP 200: 4:20 min und 3:00 min. Erster Prompt 2322 Token, 519 generierte Token; zweiter 1175 neu berechnete Prompttoken nach Cache-Wiederverwendung, 403 generierte Token. Beide ohne protokollierte Kürzung. |
+| Dritter Request (3983 Prompttoken) | Tatsächlicher Runner-Kontextshift: 2045 Token verworfen; HTTP 500 nach 5:00 min und Runner-Flag `truncated=1`. Die genaue Ursache der 5-Minuten-Grenze ist nicht belegt. |
+| Vierter Request / Gesamtgrenze | Bei 900 s begrenztem CLI-Lauf abgebrochen, Exit 124. Ollama/Runner anschließend beendet. |
+
+**Abnahme und Kosten des Fehlers:** Die zwei HTTP-200-Antworten waren echte Inferenz, aber `.run.json` blieb in `planning`. Es gab keine generierte Wiki-Fachseite und keinen Init-Abschluss. Der manuelle ADR, README und C#-Code waren im Git-Diff unverändert; die CLI hatte jedoch `AGENTS.md`, `.github/workflows/openwiki-update.yml` und Wiki-Laufmetadaten angelegt, ohne den Workflow auszuführen oder zu veröffentlichen. Die unabhängige exakte Code-Suche fand Regel und Symbol im Checkout ohne Modell; kein fairer Vergleich des Pflege- oder Reviewaufwands möglich, kein Rename-/Update-/No-op-Nachweis.
+
+**Praktische Folgerung:** Lokale Inferenz zuerst am realen Empfänger nachweisen. Dann Inputbudget, tatsächliche Slot-Kontextgröße, Kontextshift/Abbruch, Modellrunden und abgeschlossene Arbeitsphasen separat protokollieren. Ein kleineres Kontextfenster kann einen Runner ladbar machen, gleichzeitig aber den Auftrag durch verworfenen Kontext erschweren. Beim nächsten begrenzten Versuch Streaming und ein tragfähiges Kontext-/Latenzprofil prüfen; nicht dieselbe fehlgeschlagene Konfiguration ohne neuen Grund wiederholen. Die gemessenen Zeiten gelten nur für diesen CPU-Versuch; keine Aussage über schnellere Hardware, andere Modelle oder generelle OpenWiki-Qualität.
+
+[Konkretes Prüfprotokoll und Status der vier Kriterien in #9](https://github.com/MaikHo/AI-KnowledgeBase/issues/9#issuecomment-8098554828) · [OpenWiki: lokale OpenAI-kompatible Endpoints und Eingabe-Budget](https://github.com/langchain-ai/openwiki/blob/777fd9f70eb0aa11ffaee519167b99a3d2d34419/README.md#model-providers). Der vollständige Init-Rename-Update-No-op-Versuch bleibt offen.
