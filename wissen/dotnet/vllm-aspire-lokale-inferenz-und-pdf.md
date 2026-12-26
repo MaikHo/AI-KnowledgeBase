@@ -1,7 +1,7 @@
 ---
 title: "vLLM und Aspire: lokales Modellserving und PDF-Extraktion trennen"
 kind: guide
-updated: 2026-12-24
+updated: 2026-12-26
 tags: [vllm, aspire, dotnet, lokalinferenz, rag, dokumentextraktion]
 ---
 
@@ -30,16 +30,9 @@ Aspire ist der Start- und Verdrahtungsrahmen, vLLM der Inferenzserver. Weder Asp
 
 Das folgende Diagramm beschreibt den **eigenen Entwurf**, nicht den Ablauf des oben untersuchten Aspire-Beispiels. Das Beispiel rendert alle PDF-Seiten; die Auswahl nach der Qualität der Textebene ist eine zusätzliche Entscheidung.
 
-```mermaid
-flowchart TD
-    A["PDF-Seite"] --> B{"Textebene brauchbar?"}
-    B -->|Ja| C["Text direkt lesen"]
-    B -->|Nein oder unsicher| D["OCR oder Vision"]
-    C --> E{"Ergebnis geprüft?"}
-    D --> E
-    E -->|Ja| F["Chunk mit Seite und Revision"]
-    E -->|Nein| G["Fehler vermerken"]
-```
+![PDF-Seite: Textebene oder OCR/Vision, Ergebnisprüfung, Index oder Fehlervermerk](assets/pdf-entscheidungsfluss.png)
+
+Statische, kompakte Darstellung für GitHub und GitHub Pages. [Mermaid-Quelle](../../beispiele/diagramme-65/pdf-entscheidungsfluss.mmd) · [Grafikquelle und Reproduktion](../../beispiele/diagramme-65/README.md).
 
 **Textalternative:** Eine geeignete Textebene direkt lesen, sonst gezielt OCR oder Vision verwenden. Beide Wege brauchen eine Ergebnisprüfung. Nur das geprüfte Ergebnis mit physischer PDF-Seite, Dokumentrevision und Extraktionsweg in den Index schreiben. Unsichere beziehungsweise fehlgeschlagene Seiten als solche erfassen, nicht als verifizierte Fundstelle ausgeben. Die [synthetischen PDF-Fixtures](../rag/dotnet-pdf-inhaltssuche.md#praxisprobe-eine-lange-textebene-kann-den-sichtbaren-inhalt-verfehlen) zeigen, weshalb die Anzahl der Zeichen allein kein hinreichendes Qualitätsmerkmal ist.
 

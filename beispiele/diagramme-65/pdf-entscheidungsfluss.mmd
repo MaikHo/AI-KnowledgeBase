@@ -1,0 +1,8 @@
+flowchart TD
+    A["PDF-Seite"] --> B{"Textebene brauchbar?"}
+    B -->|Ja| C["Text direkt lesen"]
+    B -->|Nein oder unsicher| D["OCR oder Vision"]
+    C --> E{"Ergebnis geprüft?"}
+    D --> E
+    E -->|Ja| F["Chunk mit Seite und Revision"]
+    E -->|Nein| G["Fehler vermerken"]

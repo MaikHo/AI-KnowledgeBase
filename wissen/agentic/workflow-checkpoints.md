@@ -1,7 +1,7 @@
 ---
 title: "Agent Loop oder Workflow? Checkpoints in .NET"
 kind: guide
-updated: 2026-12-24
+updated: 2026-12-26
 tags: [agentic-ai, orchestration, dotnet, microsoft-agent-framework]
 ---
 
@@ -46,24 +46,9 @@ Für die Grenze vor dem Seiteneffekt siehe [Tool Calling mit kleinen lokalen Mod
 
 Die Sequenz zeigt ein mögliches Wiederanlauf-Protokoll, keinen universellen Framework-Vertrag. Der Worker verwendet dieselbe stabile Operations-ID beim Zielabgleich.
 
-```mermaid
-sequenceDiagram
-    participant A as Auftragsakte
-    participant W as Worker
-    participant Z as Ziel
-    W->>A: Auftrag übernehmen
-    W->>Z: Aktion mit ID
-    Note over W,Z: Antwort fehlt
-    W->>Z: Wirkung zur ID prüfen
-    alt Wirkung belegt
-        Z-->>W: Nachweis
-        W->>A: Abschluss speichern
-    else Wirkung ungeklärt
-        W->>A: Unklar vermerken
-    end
-```
+![Sequenz zwischen Auftragsakte, Worker und Ziel: fehlende Antwort, Wirkung prüfen, Abschluss oder Unklarheit](assets/workflow-wirkungsnachweis.png)
 
-Auf kleinen Bildschirmen lässt sich das Diagramm horizontal verschieben; mit Tastaturfokus auf dem Diagramm auch über die Pfeiltasten.
+Statische, kompakte Darstellung für GitHub und GitHub Pages. [Mermaid-Quelle](../../beispiele/diagramme-65/workflow-wirkungsnachweis.mmd) · [Grafikquelle und Reproduktion](../../beispiele/diagramme-65/README.md).
 
 **Textalternative:** Der Worker übernimmt den Auftrag unter einer gültigen Lease, sendet eine Aktion mit stabiler ID und erhält keine Antwort. Vor einer Wiederholung prüft er das zuständige Ziel anhand dieser ID. Nur bei bestätigter Wirkung darf die Auftragsakte den Abschluss festhalten; bei ungeklärter Wirkung bleiben Status und Nachweis offen. Ein erneuter Versuch ist nur zulässig, wenn der konkrete Zielvertrag die fachliche Wirkung sicher idempotent macht oder der ausgebliebene Effekt belegt und spätes Eintreffen ausgeschlossen ist. Eine Lease allein verhindert keine Wirkung im Ziel.
 
