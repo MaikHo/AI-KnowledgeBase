@@ -1,0 +1,761 @@
+{
+  "model": "qwen2.5:14b-instruct-q3_K_M",
+  "model_weight_sha256": "ab276aaec8a716b37167d63977c10db5e29807e6a2a8b9ebfa3ba8bb20602796",
+  "server_version": "0.40.25",
+  "options": {
+    "temperature": 0,
+    "seed": 42,
+    "num_ctx": 1024,
+    "num_predict": 64,
+    "num_thread": 4
+  },
+  "local_only": true,
+  "server_parallel_setting": 2,
+  "quality_rule": "Exact unique JSON answer, done=true, done_reason=stop; both work answers required",
+  "schedule": "short chat independently submitted 250ms after trial start; independent work serial or both submitted; dependent work starts B only once A validated, in both modes",
+  "runs": [
+    {
+      "rep": 0,
+      "topology": "independent",
+      "mode": "serial",
+      "work_quality_pass": true,
+      "time_to_quality_ms": 9534.64,
+      "total_wall_ms": 9534.64,
+      "requests": 3,
+      "retries": 0,
+      "aggregate_reported_tokens_including_short_chat": {
+        "prompt_eval_count": 267,
+        "eval_count": 32
+      },
+      "short_chat_ttft_ms": 3818.781,
+      "short_chat_pass": true,
+      "calls": [
+        {
+          "name": "A",
+          "request_started_ms": 5.767,
+          "first_visible_content_ms": 2271.07,
+          "elapsed_ms": 6780.195,
+          "response_finished_ms": 6785.962,
+          "finish_reason": "stop",
+          "expected": "CERULEAN-37",
+          "answer": {
+            "answer": "CERULEAN-37"
+          },
+          "raw_text": "{\"answer\": \"CERULEAN-37\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 6777204079,
+            "load_duration": 6784595,
+            "prompt_eval_count": 109,
+            "prompt_eval_duration": 2252964000,
+            "eval_count": 13,
+            "eval_duration": 4513573000
+          }
+        },
+        {
+          "name": "B",
+          "request_started_ms": 6786.005,
+          "first_visible_content_ms": 7762.149,
+          "elapsed_ms": 2748.635,
+          "response_finished_ms": 9534.64,
+          "finish_reason": "stop",
+          "expected": "MAGENTA-99",
+          "answer": {
+            "answer": "MAGENTA-99"
+          },
+          "raw_text": "{\"answer\": \"MAGENTA-99\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 2741089943,
+            "load_duration": 3975556,
+            "prompt_eval_count": 109,
+            "prompt_eval_duration": 946670000,
+            "eval_count": 12,
+            "eval_duration": 1774531000
+          }
+        },
+        {
+          "name": "short_chat",
+          "request_started_ms": 255.857,
+          "first_visible_content_ms": 4074.638,
+          "elapsed_ms": 5640.886,
+          "response_finished_ms": 5896.744,
+          "finish_reason": "stop",
+          "expected": "READY",
+          "answer": {
+            "answer": "READY"
+          },
+          "raw_text": "{\"answer\": \"READY\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 5638382197,
+            "load_duration": 1469676,
+            "prompt_eval_count": 49,
+            "prompt_eval_duration": 1803555000,
+            "eval_count": 7,
+            "eval_duration": 1822105000
+          }
+        }
+      ]
+    },
+    {
+      "rep": 0,
+      "topology": "independent",
+      "mode": "parallel2",
+      "work_quality_pass": true,
+      "time_to_quality_ms": 6469.483,
+      "total_wall_ms": 7513.569,
+      "requests": 3,
+      "retries": 0,
+      "aggregate_reported_tokens_including_short_chat": {
+        "prompt_eval_count": 267,
+        "eval_count": 32
+      },
+      "short_chat_ttft_ms": 6217.105,
+      "short_chat_pass": true,
+      "calls": [
+        {
+          "name": "A",
+          "request_started_ms": 0.783,
+          "first_visible_content_ms": 2752.282,
+          "elapsed_ms": 6468.699,
+          "response_finished_ms": 6469.483,
+          "finish_reason": "stop",
+          "expected": "CERULEAN-37",
+          "answer": {
+            "answer": "CERULEAN-37"
+          },
+          "raw_text": "{\"answer\": \"CERULEAN-37\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 6465495087,
+            "load_duration": 1238268,
+            "prompt_eval_count": 109,
+            "prompt_eval_duration": 2591698000,
+            "eval_count": 13,
+            "eval_duration": 3719170000
+          }
+        },
+        {
+          "name": "B",
+          "request_started_ms": 1.461,
+          "first_visible_content_ms": 156.727,
+          "elapsed_ms": 5827.663,
+          "response_finished_ms": 5829.124,
+          "finish_reason": "stop",
+          "expected": "MAGENTA-99",
+          "answer": {
+            "answer": "MAGENTA-99"
+          },
+          "raw_text": "{\"answer\": \"MAGENTA-99\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 5826034680,
+            "load_duration": 1775515,
+            "prompt_eval_count": 109,
+            "prompt_eval_duration": 148730000,
+            "eval_count": 12,
+            "eval_duration": 5672427000
+          }
+        },
+        {
+          "name": "short_chat",
+          "request_started_ms": 250.571,
+          "first_visible_content_ms": 6467.676,
+          "elapsed_ms": 7262.998,
+          "response_finished_ms": 7513.569,
+          "finish_reason": "stop",
+          "expected": "READY",
+          "answer": {
+            "answer": "READY"
+          },
+          "raw_text": "{\"answer\": \"READY\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 7260963626,
+            "load_duration": 2536095,
+            "prompt_eval_count": 49,
+            "prompt_eval_duration": 384097000,
+            "eval_count": 7,
+            "eval_duration": 1043571999
+          }
+        }
+      ]
+    },
+    {
+      "rep": 0,
+      "topology": "dependent",
+      "mode": "serial",
+      "work_quality_pass": true,
+      "time_to_quality_ms": 6425.86,
+      "total_wall_ms": 6425.86,
+      "requests": 3,
+      "retries": 0,
+      "aggregate_reported_tokens_including_short_chat": {
+        "prompt_eval_count": 276,
+        "eval_count": 31
+      },
+      "short_chat_ttft_ms": 589.949,
+      "short_chat_pass": true,
+      "calls": [
+        {
+          "name": "A",
+          "request_started_ms": 0.371,
+          "first_visible_content_ms": 230.785,
+          "elapsed_ms": 3613.616,
+          "response_finished_ms": 3613.986,
+          "finish_reason": "stop",
+          "expected": "CERULEAN-37",
+          "answer": {
+            "answer": "CERULEAN-37"
+          },
+          "raw_text": "{\"answer\": \"CERULEAN-37\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 3610509798,
+            "load_duration": 1666582,
+            "prompt_eval_count": 109,
+            "prompt_eval_duration": 221723000,
+            "eval_count": 13,
+            "eval_duration": 3382508000
+          }
+        },
+        {
+          "name": "B",
+          "request_started_ms": 3614.012,
+          "first_visible_content_ms": 4846.306,
+          "elapsed_ms": 2811.848,
+          "response_finished_ms": 6425.86,
+          "finish_reason": "stop",
+          "expected": "KIWI-52",
+          "answer": {
+            "answer": "KIWI-52"
+          },
+          "raw_text": "{\"answer\": \"KIWI-52\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 2809572904,
+            "load_duration": 2096891,
+            "prompt_eval_count": 118,
+            "prompt_eval_duration": 1223797000,
+            "eval_count": 11,
+            "eval_duration": 1579590000
+          }
+        },
+        {
+          "name": "short_chat",
+          "request_started_ms": 250.598,
+          "first_visible_content_ms": 840.547,
+          "elapsed_ms": 2674.094,
+          "response_finished_ms": 2924.691,
+          "finish_reason": "stop",
+          "expected": "READY",
+          "answer": {
+            "answer": "READY"
+          },
+          "raw_text": "{\"answer\": \"READY\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 2670668061,
+            "load_duration": 1995595,
+            "prompt_eval_count": 49,
+            "prompt_eval_duration": 418574000,
+            "eval_count": 7,
+            "eval_duration": 2081886000
+          }
+        }
+      ]
+    },
+    {
+      "rep": 0,
+      "topology": "dependent",
+      "mode": "parallel2",
+      "work_quality_pass": true,
+      "time_to_quality_ms": 5802.922,
+      "total_wall_ms": 5802.922,
+      "requests": 3,
+      "retries": 0,
+      "aggregate_reported_tokens_including_short_chat": {
+        "prompt_eval_count": 276,
+        "eval_count": 31
+      },
+      "short_chat_ttft_ms": 865.089,
+      "short_chat_pass": true,
+      "calls": [
+        {
+          "name": "A",
+          "request_started_ms": 0.552,
+          "first_visible_content_ms": 820.317,
+          "elapsed_ms": 4022.948,
+          "response_finished_ms": 4023.5,
+          "finish_reason": "stop",
+          "expected": "CERULEAN-37",
+          "answer": {
+            "answer": "CERULEAN-37"
+          },
+          "raw_text": "{\"answer\": \"CERULEAN-37\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 4020247914,
+            "load_duration": 1061182,
+            "prompt_eval_count": 109,
+            "prompt_eval_duration": 741156000,
+            "eval_count": 13,
+            "eval_duration": 3202150000
+          }
+        },
+        {
+          "name": "B",
+          "request_started_ms": 4023.528,
+          "first_visible_content_ms": 4213.067,
+          "elapsed_ms": 1779.394,
+          "response_finished_ms": 5802.922,
+          "finish_reason": "stop",
+          "expected": "KIWI-52",
+          "answer": {
+            "answer": "KIWI-52"
+          },
+          "raw_text": "{\"answer\": \"KIWI-52\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 1776296578,
+            "load_duration": 1623397,
+            "prompt_eval_count": 118,
+            "prompt_eval_duration": 147268000,
+            "eval_count": 11,
+            "eval_duration": 1589885000
+          }
+        },
+        {
+          "name": "short_chat",
+          "request_started_ms": 250.62,
+          "first_visible_content_ms": 1115.709,
+          "elapsed_ms": 2924.251,
+          "response_finished_ms": 3174.871,
+          "finish_reason": "stop",
+          "expected": "READY",
+          "answer": {
+            "answer": "READY"
+          },
+          "raw_text": "{\"answer\": \"READY\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 2921708686,
+            "load_duration": 2187433,
+            "prompt_eval_count": 49,
+            "prompt_eval_duration": 295173000,
+            "eval_count": 7,
+            "eval_duration": 2056051000
+          }
+        }
+      ]
+    },
+    {
+      "rep": 1,
+      "topology": "independent",
+      "mode": "parallel2",
+      "work_quality_pass": true,
+      "time_to_quality_ms": 8402.238,
+      "total_wall_ms": 9844.359,
+      "requests": 3,
+      "retries": 0,
+      "aggregate_reported_tokens_including_short_chat": {
+        "prompt_eval_count": 263,
+        "eval_count": 30
+      },
+      "short_chat_ttft_ms": 8354.177,
+      "short_chat_pass": true,
+      "calls": [
+        {
+          "name": "A",
+          "request_started_ms": 25.52,
+          "first_visible_content_ms": 4817.416,
+          "elapsed_ms": 8376.718,
+          "response_finished_ms": 8402.238,
+          "finish_reason": "stop",
+          "expected": "COBALT-61",
+          "answer": {
+            "answer": "COBALT-61"
+          },
+          "raw_text": "{\"answer\": \"COBALT-61\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 8374571784,
+            "load_duration": 1538639,
+            "prompt_eval_count": 107,
+            "prompt_eval_duration": 4764214000,
+            "eval_count": 12,
+            "eval_duration": 3584286000
+          }
+        },
+        {
+          "name": "B",
+          "request_started_ms": 26.193,
+          "first_visible_content_ms": 4811.761,
+          "elapsed_ms": 8190.645,
+          "response_finished_ms": 8216.838,
+          "finish_reason": "stop",
+          "expected": "AMBER-17",
+          "answer": {
+            "answer": "AMBER-17"
+          },
+          "raw_text": "{\"answer\": \"AMBER-17\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 8189029118,
+            "load_duration": 3023749,
+            "prompt_eval_count": 107,
+            "prompt_eval_duration": 4758434000,
+            "eval_count": 11,
+            "eval_duration": 3404508000
+          }
+        },
+        {
+          "name": "short_chat",
+          "request_started_ms": 275.519,
+          "first_visible_content_ms": 8629.696,
+          "elapsed_ms": 9568.841,
+          "response_finished_ms": 9844.359,
+          "finish_reason": "stop",
+          "expected": "READY",
+          "answer": {
+            "answer": "READY"
+          },
+          "raw_text": "{\"answer\": \"READY\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 9565963417,
+            "load_duration": 1851118,
+            "prompt_eval_count": 49,
+            "prompt_eval_duration": 157406000,
+            "eval_count": 7,
+            "eval_duration": 1214182000
+          }
+        }
+      ]
+    },
+    {
+      "rep": 1,
+      "topology": "independent",
+      "mode": "serial",
+      "work_quality_pass": true,
+      "time_to_quality_ms": 5961.031,
+      "total_wall_ms": 5961.031,
+      "requests": 3,
+      "retries": 0,
+      "aggregate_reported_tokens_including_short_chat": {
+        "prompt_eval_count": 263,
+        "eval_count": 30
+      },
+      "short_chat_ttft_ms": 575.552,
+      "short_chat_pass": true,
+      "calls": [
+        {
+          "name": "A",
+          "request_started_ms": 0.657,
+          "first_visible_content_ms": 221.404,
+          "elapsed_ms": 3713.699,
+          "response_finished_ms": 3714.356,
+          "finish_reason": "stop",
+          "expected": "COBALT-61",
+          "answer": {
+            "answer": "COBALT-61"
+          },
+          "raw_text": "{\"answer\": \"COBALT-61\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 3711062684,
+            "load_duration": 1294390,
+            "prompt_eval_count": 107,
+            "prompt_eval_duration": 212886000,
+            "eval_count": 12,
+            "eval_duration": 3492011000
+          }
+        },
+        {
+          "name": "B",
+          "request_started_ms": 3714.377,
+          "first_visible_content_ms": 3930.254,
+          "elapsed_ms": 2246.654,
+          "response_finished_ms": 5961.031,
+          "finish_reason": "stop",
+          "expected": "AMBER-17",
+          "answer": {
+            "answer": "AMBER-17"
+          },
+          "raw_text": "{\"answer\": \"AMBER-17\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 2244686868,
+            "load_duration": 1077778,
+            "prompt_eval_count": 107,
+            "prompt_eval_duration": 202273000,
+            "eval_count": 11,
+            "eval_duration": 2030460000
+          }
+        },
+        {
+          "name": "short_chat",
+          "request_started_ms": 250.752,
+          "first_visible_content_ms": 826.304,
+          "elapsed_ms": 2850.893,
+          "response_finished_ms": 3101.645,
+          "finish_reason": "stop",
+          "expected": "READY",
+          "answer": {
+            "answer": "READY"
+          },
+          "raw_text": "{\"answer\": \"READY\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 2848648704,
+            "load_duration": 2461403,
+            "prompt_eval_count": 49,
+            "prompt_eval_duration": 402422000,
+            "eval_count": 7,
+            "eval_duration": 2274647000
+          }
+        }
+      ]
+    },
+    {
+      "rep": 1,
+      "topology": "dependent",
+      "mode": "parallel2",
+      "work_quality_pass": true,
+      "time_to_quality_ms": 6942.932,
+      "total_wall_ms": 6942.932,
+      "requests": 3,
+      "retries": 0,
+      "aggregate_reported_tokens_including_short_chat": {
+        "prompt_eval_count": 271,
+        "eval_count": 30
+      },
+      "short_chat_ttft_ms": 593.619,
+      "short_chat_pass": true,
+      "calls": [
+        {
+          "name": "A",
+          "request_started_ms": 0.426,
+          "first_visible_content_ms": 216.352,
+          "elapsed_ms": 3708.297,
+          "response_finished_ms": 3708.723,
+          "finish_reason": "stop",
+          "expected": "COBALT-61",
+          "answer": {
+            "answer": "COBALT-61"
+          },
+          "raw_text": "{\"answer\": \"COBALT-61\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 3706115145,
+            "load_duration": 1146240,
+            "prompt_eval_count": 107,
+            "prompt_eval_duration": 205406000,
+            "eval_count": 12,
+            "eval_duration": 3492672000
+          }
+        },
+        {
+          "name": "B",
+          "request_started_ms": 3708.747,
+          "first_visible_content_ms": 4880.084,
+          "elapsed_ms": 3234.185,
+          "response_finished_ms": 6942.932,
+          "finish_reason": "stop",
+          "expected": "LIME-43",
+          "answer": {
+            "answer": "LIME-43"
+          },
+          "raw_text": "{\"answer\": \"LIME-43\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 3231748511,
+            "load_duration": 1152779,
+            "prompt_eval_count": 115,
+            "prompt_eval_duration": 1165824000,
+            "eval_count": 11,
+            "eval_duration": 2062123999
+          }
+        },
+        {
+          "name": "short_chat",
+          "request_started_ms": 250.459,
+          "first_visible_content_ms": 844.078,
+          "elapsed_ms": 2852.381,
+          "response_finished_ms": 3102.84,
+          "finish_reason": "stop",
+          "expected": "READY",
+          "answer": {
+            "answer": "READY"
+          },
+          "raw_text": "{\"answer\": \"READY\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 2848399865,
+            "load_duration": 5032394,
+            "prompt_eval_count": 49,
+            "prompt_eval_duration": 412309000,
+            "eval_count": 7,
+            "eval_duration": 2258513000
+          }
+        }
+      ]
+    },
+    {
+      "rep": 1,
+      "topology": "dependent",
+      "mode": "serial",
+      "work_quality_pass": true,
+      "time_to_quality_ms": 6575.028,
+      "total_wall_ms": 6575.028,
+      "requests": 3,
+      "retries": 0,
+      "aggregate_reported_tokens_including_short_chat": {
+        "prompt_eval_count": 271,
+        "eval_count": 30
+      },
+      "short_chat_ttft_ms": 1091.876,
+      "short_chat_pass": true,
+      "calls": [
+        {
+          "name": "A",
+          "request_started_ms": 0.345,
+          "first_visible_content_ms": 945.962,
+          "elapsed_ms": 4311.129,
+          "response_finished_ms": 4311.474,
+          "finish_reason": "stop",
+          "expected": "COBALT-61",
+          "answer": {
+            "answer": "COBALT-61"
+          },
+          "raw_text": "{\"answer\": \"COBALT-61\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 4309438591,
+            "load_duration": 1529866,
+            "prompt_eval_count": 107,
+            "prompt_eval_duration": 932169000,
+            "eval_count": 12,
+            "eval_duration": 3365413000
+          }
+        },
+        {
+          "name": "B",
+          "request_started_ms": 4311.497,
+          "first_visible_content_ms": 4569.26,
+          "elapsed_ms": 2263.532,
+          "response_finished_ms": 6575.028,
+          "finish_reason": "stop",
+          "expected": "LIME-43",
+          "answer": {
+            "answer": "LIME-43"
+          },
+          "raw_text": "{\"answer\": \"LIME-43\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 2261007045,
+            "load_duration": 1735134,
+            "prompt_eval_count": 115,
+            "prompt_eval_duration": 202715000,
+            "eval_count": 11,
+            "eval_duration": 2005383000
+          }
+        },
+        {
+          "name": "short_chat",
+          "request_started_ms": 250.378,
+          "first_visible_content_ms": 1342.254,
+          "elapsed_ms": 3264.674,
+          "response_finished_ms": 3515.052,
+          "finish_reason": "stop",
+          "expected": "READY",
+          "answer": {
+            "answer": "READY"
+          },
+          "raw_text": "{\"answer\": \"READY\"}",
+          "quality_pass": true,
+          "error": null,
+          "provider_metrics": {
+            "total_duration": 3262314545,
+            "load_duration": 1854603,
+            "prompt_eval_count": 49,
+            "prompt_eval_duration": 396435000,
+            "eval_count": 7,
+            "eval_duration": 2172140000
+          }
+        }
+      ]
+    }
+  ],
+  "warmup": {
+    "name": "warmup",
+    "request_started_ms": 0.001,
+    "first_visible_content_ms": 7790.518,
+    "elapsed_ms": 9040.078,
+    "response_finished_ms": 9040.079,
+    "finish_reason": "stop",
+    "expected": "READY",
+    "answer": {
+      "answer": "READY"
+    },
+    "raw_text": "{\"answer\": \"READY\"}",
+    "quality_pass": true,
+    "error": null,
+    "provider_metrics": {
+      "total_duration": 9030427587,
+      "load_duration": 5904041461,
+      "prompt_eval_count": 50,
+      "prompt_eval_duration": 1871169000,
+      "eval_count": 7,
+      "eval_duration": 1251754000
+    }
+  },
+  "environment_evidence": {
+    "os": "Linux x86_64",
+    "logical_cpus": 9,
+    "ram_gib": 9.7,
+    "swap_gib": 0,
+    "processor": "100% CPU",
+    "context_per_slot": 1024,
+    "runner_slots": 2,
+    "runner_context_total": 2048,
+    "ollama_host": "127.0.0.1:11445",
+    "runner_host": "127.0.0.1",
+    "runner_offline_flag": true,
+    "ollama_no_cloud": true,
+    "os_network_namespace_enforced": false,
+    "release_archive_sha256": "48dae470e2cf4a5d42d36dcf8a9364facef4bd277bf2a7a5e7518a9991d4ef99",
+    "model_manifest_digest": "4d8dbee0507f80e83623a47984bef247a67dea5249c928fff1b3955cfa580cae",
+    "weight_bytes": 7339204448,
+    "model_license_layer": "Apache-2.0",
+    "warmup_excluded_from_comparison": true,
+    "cache_not_reset_between_trials": true,
+    "retrieval_calls": 0,
+    "tool_calls": 0,
+    "provider_reported_token_counts_not_billing": true
+  }
+}

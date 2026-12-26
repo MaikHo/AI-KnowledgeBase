@@ -1,7 +1,7 @@
 ---
 title: "Agentenparallelität: Warteschlange, Abbruch und fachlicher Abschluss"
 kind: guide
-updated: 2026-12-24
+updated: 2026-12-26
 tags: [agentic-ai, orchestration, context-engineering, budgets, python, dotnet, testing]
 description: "Warum ein freier Slot, Queue-Abschluss oder Task-Fehler noch keinen erledigten Auftrag beweist."
 ---
@@ -385,8 +385,32 @@ dotnet build Probe.csproj -c Release --no-restore
 dotnet run --project Probe.csproj -c Release --no-build --no-restore
 ```
 
-Der [README](../../beispiele/agentenparallelitaet/dotnet/README.md) nennt die erwartete Ausgabe und den Umfang. Als zusätzliche Primärquelle: [SemaphoreSlim.WaitAsync, Runtime 10.0.0](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Private.CoreLib/src/System/Threading/SemaphoreSlim.cs#L657-L714) und [Release](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Private.CoreLib/src/System/Threading/SemaphoreSlim.cs#L842-L913). Channel- und Task-Quellen siehe oben. Kein externer Dienst, kein tatsächlicher Modellaufruf, kein dauerhafter Publikations- oder Durchsatznachweis. Der Vergleich von Zeit, Qualität und Gesamtbudget in [#99](https://github.com/MaikHo/AI-KnowledgeBase/issues/99) mit realen Modellprofilen bleibt offen.
+Der [README](../../beispiele/agentenparallelitaet/dotnet/README.md) nennt die erwartete Ausgabe und den Umfang. Als zusätzliche Primärquelle: [SemaphoreSlim.WaitAsync, Runtime 10.0.0](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Private.CoreLib/src/System/Threading/SemaphoreSlim.cs#L657-L714) und [Release](https://github.com/dotnet/runtime/blob/60629d14374c56f1cb51819049ad1fa529307f8d/src/libraries/System.Private.CoreLib/src/System/Threading/SemaphoreSlim.cs#L842-L913). Channel- und Task-Quellen siehe oben. Kein externer Dienst, kein tatsächlicher Modellaufruf, kein dauerhafter Publikations- oder Durchsatznachweis. Dieser damalige Versuch enthält keine Modellmessung. Der später ausgeführte begrenzte Realmodellvergleich zu [#99](https://github.com/MaikHo/AI-KnowledgeBase/issues/99) folgt unten.
 
 ### C#-Gegenprobe zum Weiterführen (Entwurf, nicht ausgeführt)
 
 Historischer Verweis auf den früheren Entwurf. Die beschriebene Gegenprobe wurde am 24.12.2026 ausgeführt; die aktuellen Ergebnisse und der vollständige Quellcode stehen im unmittelbar vorangehenden Abschnitt.
+
+
+## Reale Modellprobe: dieselbe Qualitätsgrenze, unterschiedliche Wartezeit
+
+**Eigener begrenzter Versuch vom 26.12.2026:** Auf einem isolierten Linux-x64-Rechner (9 logische CPUs, 9,7 GiB RAM, kein Swap, 100 % CPU) lief Ollama **0.40.25** mit Qwen2.5 14B Instruct `Q3_K_M`, Modell-ID `4d8dbee0507f…`, 7.339.204.448 Byte Gewichte. Zwei tatsächlich bestätigte Runner-Slots mit jeweils 1024 Tokens Kontext, vier Threads, Temperatur 0, Seed 42 und maximal 64 Ausgabetokens pro Aufruf. Der Server und der Runner waren an Loopback gebunden, Cloud deaktiviert, Runner mit `--offline`; keine nachgewiesene OS-weite Netzsperre. Keine echten Projekt- oder Nutzerdaten. Der [Release](https://github.com/ollama/ollama/releases/tag/v0.40.25), die [Modellvariante](https://ollama.com/library/qwen2.5:14b-instruct-q3_K_M) und der [API-Vertrag](https://docs.ollama.com/api/chat) sind Primärquellen; das tatsächliche Modellgewicht und Archiv wurden per SHA-256 geprüft. Gewichte mit Apache-2.0-Lizenzlayer, Beispielcode und synthetische Fixtures unter der Repo-Lizenz.
+
+**Prüfdesign:** Zwei synthetische Register enthalten je zwei eindeutige Kennungen und Zuordnungen. Der Host akzeptiert eine Antwort nur, wenn der tatsächliche Stream mit `done=true`, `done_reason=stop` abschließt, das JSON keine doppelten Schlüssel enthält und das Ergebnis exakt dem erwarteten Ein-Feld-Objekt entspricht. Zeit bis zur Qualitätsgrenze endet erst, wenn beide Arbeitsantworten geprüft und gültig vorliegen. Bei unabhängigen Aufgaben darf die parallele Variante beide Anfragen gleichzeitig absenden, der serielle Host startet B erst nach A. Im abhängigen Fall wird B **in beiden Varianten** erst nach gültigem A aus dessen tatsächlicher Antwort gebildet. Eine künstliche parallele Ausführung des abhängigen B würde den Auftrag verändern. Der separate Kurzchat wird jeweils etwa 250 ms nach Versuchsbeginn eingereicht. Der Server hat durchgehend zwei Slots; nur die Zulassung der Arbeitsanfragen ändert sich. Ein Warm-up ist separat, die Reihenfolge der Varianten wurde beim zweiten Register umgekehrt. Der Cache wurde nicht geleert.
+
+| Register / Modus | Arbeitsablauf | Zeit bis fachlich abgenommen (s) | Gesamtlauf inkl. Kurzchat (s) | Kurzchat: erstes nichtleeres Fragment (s ab seiner Anfrage) | Modell-Input / Output inkl. Chat | Abrufe / Retries |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 unabhängig | Seriell | 9,535 | 9,535 | 3,819 | 267 / 32 | 3 / 0 |
+| 1 unabhängig | Parallel 2 | 6,469 | 7,514 | 6,217 | 267 / 32 | 3 / 0 |
+| 2 unabhängig | Seriell | 5,961 | 5,961 | 0,576 | 263 / 30 | 3 / 0 |
+| 2 unabhängig | Parallel 2 | 8,402 | 9,844 | 8,354 | 263 / 30 | 3 / 0 |
+| 1 abhängig | Seriell | 6,426 | 6,426 | 0,590 | 276 / 31 | 3 / 0 |
+| 1 abhängig | Parallel-Limit 2, B wartet | 5,803 | 5,803 | 0,865 | 276 / 31 | 3 / 0 |
+| 2 abhängig | Seriell | 6,575 | 6,575 | 1,092 | 271 / 30 | 3 / 0 |
+| 2 abhängig | Parallel-Limit 2, B wartet | 6,943 | 6,943 | 0,594 | 271 / 30 | 3 / 0 |
+
+**Ergebnis:** 8/8 Versuche, 24/24 geprüfte Modellantworten, Warm-up zusätzlich gültig. Im ersten unabhängigen Paar war die Arbeit parallel schneller (6,469 statt 9,535 s), im zweiten langsamer (8,402 statt 5,961 s). Der gleichzeitig eingereichte Kurzchat wartete in **beiden** unabhängigen Parallelvarianten länger auf sein erstes Antwortfragment (6,217 statt 3,819 s; 8,354 statt 0,576 s). Für abhängige Schritte wurde B nicht vorgezogen; Zeitabweichungen zwischen den beiden ansonsten gleichen Abläufen sind keine nachgewiesene parallele Beschleunigung. Die vom Server gemeldeten `prompt_eval_count`/`eval_count` waren innerhalb jeder Paarung gleich; der Kurzchat trug jeweils 49/7 Tokens bei, die pro Anfrage getrennten Werte stehen in der Messdatei. Pro Versuch drei Modellabrufe, davon zwei Arbeitsschritte und ein Kurzchat, keine Retrieval-/Werkzeugaufrufe und keine Retries. Die serverseitigen Tokenzähler sind keine Abrechnung und keine Messung der tatsächlichen Cache-Arbeit. Das erste Textfragment kann bereits JSON-Syntax sein, noch keine fachlich fertige Antwort; es wurde am HTTP-Client gemessen, nicht in der UI. Die vollständige Chat-Latenz steht separat in den Rohdaten.
+
+**Einordnung:** Ein gleiches Tokenbudget und eine gleiche Qualitätsgrenze garantieren weder Geschwindigkeitsgewinn noch kurze Chat-Wartezeit. Die zwei Paarungen demonstrieren einen konkreten möglichen Zielkonflikt, keine statistisch belastbare Beschleunigung oder Kapazitätsgrenze. Ein Produktionsvergleich sollte dieselben Aufgaben über mehr Wiederholungen und kontrollierte Cache-Zustände testen, kurze interaktive Anfragen separat zulassen und die tatsächlich erreichte Qualität, Fehlversuche, Retrieval und Tokens aufzeichnen. Auf getrennte Slots oder priorisierte Zulassung kann man sich erst verlassen, wenn der eigene Server dies messbar einhält. Abhängige Schritte bleiben auf dem kritischen Pfad. Keine Übertragung auf GPU, 64k, ein anderes Modell oder eine Belegschaft; keine Kostenmessung und kein allgemeiner Coding-Agent-Qualitätsnachweis.
+
+**Wiederholen und prüfen:** [Anleitung und Voraussetzungen](../../beispiele/agentenparallelitaet/ollama-lab/README.md), [ausgeführte Python-Probe](../../beispiele/agentenparallelitaet/ollama-lab/probe.py), [vollständige synthetische Messdaten](../../beispiele/agentenparallelitaet/ollama-lab/report-2026-12-26.json), [Offline-Prüfer](../../beispiele/agentenparallelitaet/ollama-lab/verify_report.py). Die Offline-Prüfung kontrolliert die gespeicherten acht Versuche, alle 24 Antworten, Summen, Zeitgrenze und Abhängigkeitsreihenfolge, führt aber selbst kein Modell aus. Dieselbe Host-Grenze lässt sich in C# mit `HttpClient` (Streaming), einer begrenzten Zahl zugelassener Tasks und einem getrennten Ergebnisprüfer umsetzen; hierfür wurde in dieser Messung kein zusätzlicher C#-Modellclient ausgeführt. Die bisherigen .NET-Semaphor-/Abschluss-Gegenproben bleiben getrennt.
