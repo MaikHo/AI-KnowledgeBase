@@ -1,7 +1,7 @@
 ---
 title: "OpenWiki lokal: Codebelege, Aktualisierung und Schreibfläche"
 kind: guide
-updated: 2026-12-26
+updated: 2026-12-27
 tags: [agentic, dokumentation, openwiki, eval, lokale-llms]
 ---
 
@@ -127,3 +127,11 @@ Der [Retrieval-Quellpfad](https://github.com/langchain-ai/openwiki/blob/777fd9f7
 **Praktische Folgerung:** Lokale Inferenz zuerst am realen Empfänger nachweisen. Dann Inputbudget, tatsächliche Slot-Kontextgröße, Kontextshift/Abbruch, Modellrunden und abgeschlossene Arbeitsphasen separat protokollieren. Ein kleineres Kontextfenster kann einen Runner ladbar machen, gleichzeitig aber den Auftrag durch verworfenen Kontext erschweren. Beim nächsten begrenzten Versuch Streaming und ein tragfähiges Kontext-/Latenzprofil prüfen; nicht dieselbe fehlgeschlagene Konfiguration ohne neuen Grund wiederholen. Die gemessenen Zeiten gelten nur für diesen CPU-Versuch; keine Aussage über schnellere Hardware, andere Modelle oder generelle OpenWiki-Qualität.
 
 [Konkretes Prüfprotokoll und Status der vier Kriterien in #9](https://github.com/MaikHo/AI-KnowledgeBase/issues/9#issuecomment-8098554828) · [OpenWiki: lokale OpenAI-kompatible Endpoints und Eingabe-Budget](https://github.com/langchain-ai/openwiki/blob/777fd9f70eb0aa11ffaee519167b99a3d2d34419/README.md#model-providers). Der vollständige Init-Rename-Update-No-op-Versuch bleibt offen.
+
+### Warum das Inputbudget keine harte Kontextgrenze ist
+
+**Quellenprüfung am 27.12.2026, 0.11.0:** Die [Budgetlogik im Repository-Runner](https://github.com/langchain-ai/openwiki/blob/777fd9f70eb0aa11ffaee519167b99a3d2d34419/src/agent/repository-runner.ts#L336-L512) ist in der tatsächlich getesteten Version und im [später geprüften Main-Commit](https://github.com/langchain-ai/openwiki/blob/a4c3d673659239fa8a77f7022b3bd153d7e712b5/src/agent/repository-runner.ts#L336-L512) bytegleich (Git-Blob `7de661c4b38af57ee9741c066adfb400ebeb3c1a`). Ohne `OPENWIKI_MAX_INPUT_TOKENS` wird die Begrenzung nicht eingeschaltet. Mit der Einstellung schätzt sie vier Zeichen pro Token; bei Überschreitung kürzt sie ältere, mehr als 2.000 Zeichen lange Tool-Ergebnisse auf die ersten 2.000 Zeichen plus Auslassungshinweis. Systemprompt und Tool-Argumente zählen in die Schätzung, werden aber auf diesem Pfad nicht gekürzt. Ergebnisse der aktuellen Tool-Runde bleiben vollständig. Der gespeicherte Agentenzustand enthält weiterhin die ungekürzten Ergebnisse.
+
+**Folgerung aus dem Code, kein Modelltest:** Bei einem Budget von 2.048 Tokens beträgt die interne Zeichenschwelle 8.192. Ein aktuelles Tool-Ergebnis mit 9.000 Zeichen allein liegt darüber und ist auf diesem Pfad nicht kürzbar. Auch viele kurze alte Ergebnisse können das Budget überschreiten. Sind keine kürzbaren älteren Ergebnisse mehr vorhanden, wird das verbleibende Transkript dennoch an den Provider übergeben. Weder das Erreichen der halben Zielschwelle noch ein passender Kontext beim Modell sind garantiert; die Zeichenrechnung ist kein echter Tokenizer.
+
+Für einen erneuten lokalen Versuch daher getrennt einstellen und messen: tatsächlich verfügbarer Modellkontext, ausreichende Reserve für Antwort und Protokollrahmen, Größe einzelner Tool-Ergebnisse, Kontextverschiebungen sowie abgeschlossene Arbeitsphasen. Die [optionale Streaming-Einstellung](https://github.com/langchain-ai/openwiki/blob/777fd9f70eb0aa11ffaee519167b99a3d2d34419/README.md#model-providers) beeinflusst den Transport, nicht die Kontextkapazität. Damit ist eine konkrete Grenze für die nächste Versuchsplanung belegt; sie ersetzt weder einen neuen Init-Lauf noch die offenen Rename-/Update-/No-op-Nachweise aus #9.
