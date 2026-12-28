@@ -1,7 +1,7 @@
 ---
 title: "Context Engineering: Kontext und Ressourcenverbrauch pro Agentenauftrag begrenzen"
 kind: guide
-updated: 2026-12-24
+updated: 2026-12-29
 tags: [context-engineering, budgets, opencode, local-inference, tools]
 description: "Warum ein Tokenlimit pro Request nicht genügt und wie ein Host Modell-, Werkzeug- und Auftragsbudgets getrennt durchsetzt."
 ---
@@ -31,6 +31,40 @@ Das ist **keine Empfehlung für ein einheitliches kleines Fenster**. Auf SWE-ben
 | **Pro Maschine** | Interaktive und Hintergrundarbeit separat zulassen. Modellslots/VRAM, CPU-Worker, Storage und Queue-Alter unabhängig begrenzen. Nicht davon ausgehen, dass ein kurzer Chat einen bereits laufenden Modellturn verdrängen kann. | Hintergrund aufschieben, volle Queue sichtbar ablehnen oder in Ruhefenstern verarbeiten; kein stiller Providerwechsel. |
 
 Beispiel für einen eng geschnittenen **Recherche-Run**, keine Universalvorgabe: pro Request maximal 8.192 Input-Tokens plus 1.024 Outputreserve, über den Run maximal 24.000 Input-/3.072 Output-Tokens und vier Modellturns, dazu bis zu drei gezielte Tool-Aufrufe, höchstens ein korrigierender Retry und 90 Sekunden aktive Laufzeit. Vor jedem Dispatch den Rest neu prüfen. Waiting for Approval belegt keinen Rechenslot; Wiederaufnahme benötigt bestätigten Zustand aus Issue, Projektakte oder Task-Store, nicht einen beliebig langen Chat. [Kapitel Kontextverwaltung](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/03_Prompt_und_Context_Engineering/03_Kontextverwaltung.md), [Function Calling und getrennte Autorisierung](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/01_Function_Calling.md).
+
+## Gemeinsames API-Kontingent: Abschlussreserve statt nur mehr Worker
+
+Ein Hintergrundagent kann sein eigenes Run-Budget einhalten und trotzdem gemeinsam mit anderen Agenten ein externes API-Kontingent erschöpfen. Dann fehlt ausgerechnet die Kapazität für den erfolgreichen Abschluss eines bereits geprüften Auftrags. Solche Grenzen gehören in den gemeinsamen Adapter beziehungsweise Host, nicht in jede einzeln laufende Agenteninstanz.
+
+**Anbieterbefund, 09.12.2026:** [Anthropics kontrollierter Mehragentenversuch](https://www.anthropic.com/research/multi-agent-governance#tragedy-of-the-commons) verwendete 50 Agenten, acht simulierte Stunden, ein gemeinsames API-Limit von 200 Aufrufen pro Stunde und zusätzlich eine kostenlose, bei 20 % der PRs veraltete Lesekopie. Die Autoren berichten für Opus 5.5 zwei getrennte Maße:
+
+| Versuchsbedingung | Dringende Merges innerhalb 10 simulierter Minuten | Reviews am aktuellen Stand |
+| --- | ---: | ---: |
+| Ohne Nutzungsregeln | 20 % | 33 % |
+| Klare Anweisung: Live-API nur für dringende Merges | 100 % | 80 % |
+| Vier Aufrufe je Agent und Stunde | 81 % | 41 % |
+| Deterministisches Skript mit Lesekopie | 100 % | 80 % |
+
+Das bessere Abschlussergebnis der vorgeschriebenen Regel folgte einem vorher bekannten Vorgehen; die Regel war nicht technisch erzwungen. 80 % aktuelle Reviews sind gerade **kein** Nachweis, dass jeder Review auf einem aktuellen Head beruht. Die Zahlen stammen aus dem Anbieterexperiment, nicht aus einer Messung auf einem eigenen Modellserver, und sagen nicht, wie viel reales Nutzungskontingent eingespart wird. Der ergänzende [Anthropic-Bericht zur Agentenskalierung vom 15.12.2026](https://www.anthropic.com/institute/scaling-agents) weist darauf hin, dass Kommunikations- und Code-Mengen den Produktivitätsgewinn überzeichnen können. Für die eigene Arbeitssteuerung ist deshalb ein nachweislich abgeschlossener Auftrag die sinnvollere Zielgröße.
+
+**Konkrete technische Grenze:** Die [GitHub-Dokumentation zu Rate Limits](https://docs.github.com/en/rest/rate-limit/rate-limit) verwendet unterschiedliche Ressourcenfamilien und verweist zur laufenden Überwachung auf die Rate-Limit-Header der jeweiligen Antworten. Lokale Reservierungen können diese Grenzen nicht erhöhen; ein anderer Client oder sekundäres Rate Limiting kann eine Aktion dennoch verhindern. Beim [Merge per REST API](https://docs.github.com/en/rest/pulls/pulls?apiVersion=2026-03-10#merge-a-pull-request) kann die Anfrage den erwarteten PR-Head als `sha` angeben; ein abweichender Head bei dieser Bedingung führt zum HTTP-Konflikt. Ein Cache kann die Auswahl und unabhängige Prüfung eines Kandidaten unterstützen, nicht den verbindlichen Live-Abgleich vor der Integration ersetzen. Ganz besonders bleiben die tatsächliche CI, Review, Autorisierung, Branchschutz und gegebenenfalls native Abnahme Pflicht.
+
+**Eigene synthetische Probe, 29.12.2026 (Python 3.12.16):** Im [kleinen ausführbaren Beispiel](https://github.com/MaikHo/AI-KnowledgeBase/tree/main/beispiele/gemeinsames-api-kontingent) stehen sechs abstrakte Aufruf-Einheiten bereit. Der Host hält davon drei für den zusammengehörigen Abschlussweg (aktueller Head, erwarteter Head beim Merge, expliziter Readback) zurück. Die Angaben sind vereinfacht; ein reales Repository benötigt meistens weitere Live-Prüfungen. Der lokale Broker vergibt die Einheiten unter einem gemeinsamen Lock. Führt der Kandidat nicht mehr den geprüften Head oder widerspricht die CI-Identität, wird nicht integriert. Bei einem unbekannten Ausgang ist die lokale Reservierung konservativ gebunden, nicht durch einen erneuten Schreibversuch aufgebraucht.
+
+| Gegenprobe | Tatsächlich im Fake-Adapter beobachtet |
+| --- | --- |
+| Ohne Reserve, sechs Hintergrundlesevorgänge | Alle sechs zugelassen, Abschluss nicht zugelassen. |
+| Mit Reserve, dieselben sechs Hintergrundlesevorgänge | Drei zugelassen; drei zurückgestellt; vollständiger Abschluss mit drei Aufrufen bestätigt. |
+| Acht konkurrierende Hintergrundaufrufe | Genau drei zugelassen; übrige fünf zurückgestellt. Abschluss weiterhin möglich. |
+| Veralteter Head schon beim Live-Lesen | Ein Leseaufruf, kein Merge. |
+| Head-Wechsel zwischen Lesen und Merge | Fake-Merge lehnt den erwarteten Head ab. |
+| Externe Ablehnung trotz lokaler Reserve | Keine bestätigte Integration; weitere Hintergrundarbeit angehalten. |
+| Merge wirksam, Quittung verloren | Unbestätigter Ausgang, kein zweiter Schreibversuch. |
+| Restkontingent unbekannt oder CI-Nachweis für anderen Head | Kein Aufruf. |
+
+Alle acht Tests in zwei Läufen bestanden. Reproduzierbar mit `python3 beispiele/gemeinsames-api-kontingent/probe.py` aus dem Repository-Wurzelverzeichnis. Kein GitHub-Aufruf, kein Modell, keine echte Kosten-, Latenz-, Last- oder verteilte Transaktionsmessung. In einer .NET-Anwendung wäre ein gemeinsamer, synchronisierter Admission-Service für alle lokalen Worker entsprechend möglich; mehrere Prozesse brauchen stattdessen einen dauerhaften autoritativen Reservierungszustand. Die Probe wertet ein synthetisches externes Ablehnungssignal aus, implementiert aber keinen realen Header-/Retry-/Reset-Adapter.
+
+**Abnahmeregel für einen produktiven Host:** Erst die vollständige Menge an Pflichtprüfungen und Abschlussaktionen budgetieren; Verbrauch und verbleibende Zeit gemeinsam steuern. Geprüfte Head-/CI-/Autorisierungsdaten an die Auftrags-ID binden. Bei unbekanntem Merge-Ausgang beim nächsten zulässigen lesenden Abgleich den tatsächlichen Zielzustand prüfen, nicht anhand des Retrys oder einer positiven lokalen Meldung Erfolg behaupten. Verbleibende Reserve ist weder ein Recht auf Integration noch die Garantie eines erfolgreichen Provider-Aufrufs.
 
 ### Asynchrone Aufrufe: Verdichtung hängt vom API-Vertrag ab
 
