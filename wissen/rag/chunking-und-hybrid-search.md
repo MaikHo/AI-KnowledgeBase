@@ -1,7 +1,7 @@
 ---
 title: "RAG: Chunking und Hybrid Search mit überprüfbaren Fundstellen"
 kind: guide
-updated: 2026-12-15
+updated: 2026-12-29
 tags: [rag, chunking, hybrid-search, postgresql, pgvector, evaluation]
 description: "Textabschnitte so indexieren und Stichwort- und Vektorsuche so zusammenführen, dass Fundstellen überprüfbar bleiben."
 ---
@@ -50,6 +50,32 @@ Für beide Clients dasselbe Testmanifest nutzen: Frage, berechtigte Dokument-IDs
 **Synthetische Gegenprobe am 15.12.2026 (Python `sqlite3`, SQLite 3.55.0):** Eine Inhaltstabelle enthielt bereits die Testzeile `orchid`, als der FTS5-Index angelegt wurde. Normales `SELECT` sah die Zeile, `MATCH` fand sie nicht und `integrity-check` mit `rank=1` meldete `SQLITE_CORRUPT_VTAB`. Nach `rebuild` fand `MATCH` dieselbe Zeilen-ID und der Quellenabgleich bestand. Geprüft wurde nur eine In-Memory-Datenbank ohne Trigger und ohne Bestandsdaten.
 
 **Änderung eines bestehenden Texts:** Der [FTS5-Trigger im SQLite-Handbuch](https://www.sqlite.org/fts5.html#external_content_tables) entfernt beim UPDATE die Token der alten Zeile mit dem `delete`-Kommando und fügt dann die neue Fassung ein. Dabei verwendet der erste Schritt `old`, der zweite `new`. Der `delete`-Befehl erwartet die ursprünglich indexierten Inhalte, nicht den Ersatztext. Bei einer Suchabnahme deshalb dieselbe Zeile vor und nach einem Update prüfen: altes eindeutiges Wort nicht mehr auffindbar, neues Wort mit derselben Zeilen-ID auffindbar. Ein Test nur auf neue Treffer kann stehengebliebene alte Treffer übersehen. Quellenprüfung, kein Datenbanklauf.
+
+### Praxisprobe: REPLACE ist kein UPDATE am FTS5-Index
+
+Die Inhaltstabelle wird aktualisiert, der Schreibbefehl meldet Erfolg, und dennoch liefert die Volltextsuche einen falschen Treffer. Bei SQLite kann schon die Wahl des Schreibbefehls dafür verantwortlich sein. Das ist besonders wichtig, wenn ein Indexer vorhandene Dokumente beim erneuten Einlesen ersetzt.
+
+**Quellenbefund (29.12.2026):** Bei einem Eindeutigkeitskonflikt entfernt die SQLite-Konfliktstrategie [REPLACE](https://sqlite.org/lang_conflict.html) die kollidierende Zeile vor dem Einfügen. Der zugehörige Delete-Trigger wird dabei nur mit aktivierten [rekursiven Triggern](https://www.sqlite.org/pragma.html#pragma_recursive_triggers) ausgeführt. `INSERT ... ON CONFLICT(id) DO UPDATE` ist dagegen ein [UPSERT](https://sqlite.org/lang_upsert.html), der bei diesem Konflikt den Update-Pfad der gewöhnlichen Inhaltstabelle nimmt. Nicht mit einem UPSERT direkt auf einer virtuellen FTS5-Tabelle verwechseln, den die Dokumentation nicht unterstützt.
+
+**Ausgeführt:** Python 3.12.16 / SQLite 3.55.0 auf Linux, acht Tests in zwei vollständigen Läufen; Unterfälle setzen den PRAGMA-Wert ausdrücklich auf 0 oder 1 und lesen ihn zurück. Eine neue externe Inhaltstabelle mit ID 1 und Text `orchid`, ein FTS5-Index sowie Insert-, Update- und Delete-Trigger werden pro Fall eingerichtet. Die Trigger schreiben zusätzlich jeweils ein Ereignis in ein eigenes Audit der Testdatenbank. Der Zieltext ist `cedar`.
+
+| Schreibfall | Trigger-Audit | MATCH orchid | MATCH cedar | Quellenabgleich rank=1 |
+| --- | --- | --- | --- | --- |
+| UPDATE, beide Einstellungen | update | leer | (1, cedar) | OK |
+| UPSERT, beide Einstellungen | update | leer | (1, cedar) | OK |
+| REPLACE, recursive_triggers=0 | insert | **(1, cedar)** | (1, cedar) | SQLITE_CORRUPT_VTAB |
+| REPLACE, recursive_triggers=1 | delete, insert | leer | (1, cedar) | OK |
+| Explizites DELETE, beide Einstellungen | delete | leer | leer | OK |
+
+Der fehlerhafte REPLACE ist die entscheidende Negativkontrolle: Ein normales SELECT und die Suche nach dem **neuen** Wort sehen korrekt aus. Der interne FTS5-Integritätscheck mit rank=0 besteht ebenfalls. Trotzdem liefert die Suche nach dem **alten** Wort dieselbe ID und den neuen Text aus der Inhaltstabelle. Der alte Match ist also kein Beleg dafür, dass der übernommene Text die Suchanfrage beantwortet. Erst der zusätzliche Quellenabgleich und die Prüfung auf das verschwundene Wort erkennen diesen Fehler in der Probe.
+
+- Zwei echte Verbindungen zu derselben temporären Datenbank: Der erste Leser ist auf recursive_triggers=1 eingestellt, der zweite Schreiber auf 0. Der korrekt eingestellte Leser findet nach der bestätigten Änderung trotzdem den alten Match. Die Einstellung eines Lesers beweist nicht den Schreibvertrag anderer Verbindungen.
+- Ein explizites ROLLBACK nach UPDATE oder dem fehlerhaften REPLACE stellte im Labor Inhalt, beide Suchergebnisse und das Trigger-Audit wieder auf den Ausgangszustand zurück.
+- Der dokumentierte [FTS5-Rebuild](https://www.sqlite.org/fts5.html#the_rebuild_command) reparierte den synthetischen inkonsistenten Index. Er änderte aber nicht die falsche Schreiber-Einstellung. Ein Rebuild allein ist daher keine dauerhafte Korrektur der Ursache.
+
+**Praxis:** Wenn eine echte External-Content-Tabelle im Produkt genutzt wird, die konkrete Insert-/Update-/Delete- und Konfliktstrategie der Inhaltstabelle sowie die Initialisierung jeder schreibenden Verbindung prüfen. Vorzugsweise den expliziten UPDATE-/UPSERT-Pfad mit den tatsächlichen Triggern testen. Bei Migrationen und Fehlerbehebung Quellenabgleich (rank=1), alte und neue Suchbegriffe, Row-ID und Revision gemeinsam abnehmen. Nur den kontrollierten abgeleiteten Index neu aufbauen, nie automatisch die maßgebliche Datenquelle verändern. Zugriff/Freigabe, Zitatfrische und Suchabdeckung bleiben eigene Prüfungen.
+
+[Reproduktionsprobe mit Standardbibliothek](../../beispiele/fts5-external-content/test_write_contract.py): `python3 beispiele/fts5-external-content/test_write_contract.py -v` vom Repository-Stamm. Die Messung betrifft genau diese SQLite-Version und das synthetische Schema. Kein C#-Treiber, ORM, echter Benutzerbestand, native RAG-Anwendung, Modell oder konkurrierender Schreiblasttest wurde geprüft. Die SQL-Prüfungen lassen sich auf den tatsächlich eingesetzten .NET-Adapter übertragen; dessen Verbindungsinitialisierung und Transaktionsverhalten sind separat zu testen.
 
 **Nicht mehr als Treffer sichtbar ist nicht physisch gelöscht.** Die [FTS5-Spezifikation](https://www.sqlite.org/fts5.html#the_secure_delete_configuration_option) unterscheidet den persistenten FTS5-Schalter `secure-delete` vom SQLite-Kernschalter [`PRAGMA secure_delete`](https://www.sqlite.org/pragma.html#pragma_secure_delete). Der erste betrifft alte Volltext-Indexeinträge, nicht automatisch andere Kopien. Nach einem Update oder Delete mit aktivem FTS5-Schalter kann laut Doku ein FTS5 vor SQLite 3.42.0 den Index nicht mehr lesen oder schreiben. Bei einer Migration die tatsächlich geladene SQLite-Version aller vorgesehenen Leser prüfen. Suchtreffer, Dateiformat und Aufbewahrung von Backups getrennt abnehmen: `MATCH` beweist keine Löschung aus WAL, Backups oder Exporten. Quellenprüfung, kein Datenbanklauf.
 
