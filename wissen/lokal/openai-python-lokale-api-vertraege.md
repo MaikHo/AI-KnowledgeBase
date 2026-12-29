@@ -1,7 +1,7 @@
 ---
 title: "OpenAI Python SDK: Was bei Ollama und LM Studio wirklich kompatibel ist"
 kind: guide
-updated: 2026-12-28
+updated: 2026-12-29
 tags: [openai, python, ollama, lm-studio, streaming, dotnet]
 ---
 
@@ -73,6 +73,27 @@ Die [Reasoning-Ereignisse](https://github.com/ollama/ollama/blob/e26e8ad74e547a8
 **Praktischer Adapter-Vertrag:** Je Response und Item/Teil einen separaten Puffer führen, nicht den gesamten Stream blind zusammenhängen. In Python eignen sich Listen mit abschließendem `''.join(...)`, in C# etwa ein `Dictionary` mit typisiertem Schlüssel aus Item-ID, Output-Index, Kanal und Teilindex sowie ein `StringBuilder` pro offenem Teil. Bei `done` eine eigene unveränderliche Zeichenkette festhalten; Tool-Calls getrennt korrelieren. Bei `response.completed` die finalen Items mit den bereits bestätigten Teilen abgleichen. Eine unbekannte oder unvollständige Folge ist keine geprüfte Antwort. Das ist eine empfohlene Host-Regel, keine Garantie über das Verhalten aller Server oder SDKs.
 
 **Ausgeführte synthetische Probe:** [Python-Prüfsatz](../../beispiele/responses-item-probe/probe.py), Python 3.12.16; aus dem Repository-Stamm `python3 beispiele/responses-item-probe/probe.py` starten. Sechs Fälle: verschachtelte Item-/Kanalfolge mit Unicode und unabhängiger alter Ausgabe; abweichendes `done`; Item-Ende ohne Response-Ende; verspätetes Delta nach `done`; offener Teil beim Terminalereignis; abweichende finale Projektion. Die Probe verarbeitet bereits normalisierte Ereignisse und eine absichtlich vereinfachte finale Projektion, kein SSE, keine vollständige JSON-Schema-Validierung, keine tatsächlichen Tool-Aufrufe und keine Modellinferenz. Die .NET-Übertragung ist ein Architekturvorschlag, kein ausgeführter C#-Test. Der Upstream-Test wurde gelesen, nicht selbst ausgeführt.
+
+## Ollama v0.40.26: Leere Argumente im Verlauf sind kein validierter Tool-Aufruf
+
+**Quellen und ausgeführte Komponentenprobe am 29.12.2026.** [PR #20595](https://github.com/ollama/ollama/pull/20595) korrigiert die Behandlung früherer `tool_calls` im Chat-Completions-Verlauf. Die [0.40.25-ToolCall-Struktur](https://github.com/ollama/ollama/blob/8a71c43b48a2f3adc89651b62d0ee95060f08cea/openai/openai.go#L219-L227) speichert `arguments` als String. In [0.40.26](https://github.com/ollama/ollama/blob/e26e8ad74e547a85e3c723c7410cee2ffe87cedf/openai/openai.go#L219-L249) wandelt der neue Deserialisierer einen tatsächlich vorhandenen leeren oder ausschließlich aus Leerzeichen bestehenden String in `{}` um. Ein fehlender oder JSON-`null`-Wert wird dagegen nicht auf diesem Weg normalisiert. Der [nachgeschaltete Konverter](https://github.com/ollama/ollama/blob/e26e8ad74e547a85e3c723c7410cee2ffe87cedf/openai/openai.go#L898-L911) parst die Argumente und übernimmt ID und Namen; er entscheidet nicht, ob die historische Aktion fachlich gültig war. Der [Upstream-Middleware-Test](https://github.com/ollama/ollama/blob/e26e8ad74e547a85e3c723c7410cee2ffe87cedf/middleware/openai_test.go#L1405-L1466) prüft HTTP 200 bzw. 400 und die korrelierte Tool-Antwort ohne echte Inferenz; er wurde hier gelesen, nicht selbst als HTTP-Middleware-Test ausgeführt.
+
+**Eigener tatsächlicher Check:** Go 1.26.12/Linux x64, zwei frische gepinnte Git-Quellbäume, `FromChatRequest` aus `openai` in beiden Versionen, synthetischer Verlauf und Werkzeugdefinitionen. 12 Fälle je Version dreimal bestanden. Die eigentliche Probe ruft keine Serverroute und kein Modell auf; sie prüft die reale JSON-Deserialisierung und Konvertierung im Originalpaket. In der Tabelle bedeutet „angenommen“ nur, dass der Konverter den Verlauf übernimmt und die synthetische Tool-Antwort dem Tool-Namen und der ID zuordnet.
+
+| Historischer Call | 0.40.25 | 0.40.26 |
+| --- | --- | --- |
+| `arguments: ""` oder nur Whitespace | Abgewiesen | Als `{}` angenommen |
+| `arguments: "{}"` oder gültiges Objekt mit `limit` | Angenommen | Angenommen |
+| Fehlendes/JSON-`null`-Arguments, fehlende/`null`-Function, kaputter JSON-String | Alle fünf abgewiesen | Alle fünf abgewiesen |
+| `set_status`: blanker String, obwohl `status` Pflichtfeld ist | Abgewiesen | Als `{}` angenommen; Pflichtfeld fehlt |
+| `set_status`: explizites `{}` ohne Pflichtfeld | Angenommen; Pflichtfeld fehlt | Angenommen; Pflichtfeld fehlt |
+| `set_status`: `{"status":"ready"}` | Angenommen; Feld vorhanden | Angenommen; Feld vorhanden |
+
+Die Gegenprobe mit einem erforderlichen Feld macht den Unterschied sichtbar: 0.40.26 toleriert den historischen leeren String unabhängig davon, ob die Funktion tatsächlich parameterlos ist. Auch 0.40.25 hat das explizite leere JSON-Objekt angenommen. Eine syntaktisch akzeptierte Historie ist damit **kein Beweis für einen gültigen oder ausgeführten Tool Call**. Es wurde keine Mutation versucht und kein fachlicher Status verändert. Der Versuch beantwortet weder, wie ein Modell neue Argumente erzeugt, noch ob LM Studio oder ein anderes SDK dieselbe Normalisierung hat.
+
+**Praktischer Vertrag für Python und C#:** Trenne die Ebene, die historische Nachrichten für den Provider serialisiert, vom Dispatcher neuer Werkzeuganforderungen. Ein Host kann für eine nachweislich parameterlose Leseoperation ein dokumentiertes Kompatibilitätsprofil anwenden; für eine neue Mutation dürfen fehlende Argumente nicht als implizite Defaults, Freigaben oder aktuelle Revisionen eingesetzt werden. In beiden Sprachen nach dem Parser Pflichtfelder, Typen, Scope/Freigabe und eindeutige Call-/Operations-ID prüfen. Aus einem wieder eingespielten Tool-Ergebnis darf der Host keinen zweiten Tool-Aufruf erzeugen. Das ist eine Architekturregel, keine nachgewiesene Eigenschaft einer bestimmten Python- oder C#-Integration.
+
+[Reproduzierbarer Go-Komponententest gegen die zwei Originalversionen](../../beispiele/ollama-history-tool-arguments/README.md). [Weiterführende Host- und Werkzeugverträge](../agentic/tool-calling-kleine-modelle.md).
 
 ## Abnahme vor dem Einsatz
 
