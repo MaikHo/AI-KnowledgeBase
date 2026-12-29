@@ -1,0 +1,9 @@
+control/initial: loader=11, pool=11/11
+control/valid-M2: loader=22, pool=22/22
+control/valid-M3: loader=33, pool=33/33
+failure/initial: loader=11, pool=11/11
+failure/invalid: loader=11, pool=11/11
+failure/valid-M2: loader=22, pool=11/11
+failure/valid-M3: loader=33, pool=11/11
+failure/rebuilt-from-M3: pool=33
+PASS profile 5
