@@ -1,7 +1,7 @@
 ---
 title: "Timeout ist kein Worker-Stopp: C# und asyncio im Vergleich"
 kind: guide
-updated: 2026-12-23
+updated: 2026-12-29
 tags: [dotnet, python, timeout, cancellation, agent-host]
 ---
 
@@ -158,3 +158,24 @@ asyncio.run(main())
 **Quellenprüfung: Polly 8.6.5.** Anders als `Task.WaitAsync` gibt Polly `AddTimeout` dem Callback ein eigenes Abbruchsignal. Die Pipeline wartet trotzdem auf den Callback. Liefert er nach dem Signal einen Wert statt einer `OperationCanceledException`, kann die Pipeline diesen Wert zurückgeben. Eine `TimeoutRejectedException` erzeugt diese Version erst, wenn das Abbruchsignal der Strategie ausgelöst wurde, der Callback eine `OperationCanceledException` zurückliefert und der ursprüngliche Token nicht abgebrochen ist. [Gepinnter Quellcode](https://github.com/App-vNext/Polly/blob/74bf31fff0e0907034994be4df22424aa71818f1/src/Polly.Core/Timeout/TimeoutResilienceStrategy.cs#L40-L85) · [Polly-Dokumentation](https://www.pollydocs.org/strategies/timeout.html#ignoring-cancellation-token).
 
 **Folge für den Agent Host:** Reiche den von Polly gelieferten Token bis zum eigentlichen IO-Aufruf durch, nicht bloß den äußeren Token. Bei einer festen Antwortfrist den Wartepfad separat begrenzen und den Ausführungsslot erst nach bestätigtem Ende freigeben. Ein regulärer Rückgabewert allein belegt nicht, dass die Frist eingehalten wurde. Der Vergleich mit `asyncio.wait_for` betrifft den oben gezeigten Fall, in dem der Worker den Abbruch abfängt und trotzdem einen Wert liefert. Hier wurde der Polly-Quellcode geprüft, aber keine Polly-Pipeline und kein HTTP- oder Modellserver ausgeführt.
+
+## Praxisprobe: .NET 10 BackgroundService ist noch kein bereiter Worker
+
+**Quellenvergleich vom 29.12.2026:** Im [.NET-9.0.0-Stand](https://github.com/dotnet/runtime/blob/v9.0.0/src/libraries/Microsoft.Extensions.Hosting.Abstractions/src/BackgroundService.cs#L40-L55) ruft die Basisklasse `ExecuteAsync` unmittelbar in `StartAsync` auf. Der synchrone Teil vor dem ersten nicht abgeschlossenen Await kann deshalb den Start aufhalten. Im [.NET-10.0.15-Stand](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/Microsoft.Extensions.Hosting.Abstractions/src/BackgroundService.cs#L40-L49) plant sie die gesamte Ausführung mit `Task.Run` ein, speichert die ExecuteTask und gibt eine bereits abgeschlossene StartTask zurück. Der [Generic Host](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/Microsoft.Extensions.Hosting/src/Internal/Host.cs#L110-L147) erwartet die registrierten Start-/Lifecycle-Aufgaben und meldet anschließend ApplicationStarted. Daraus folgt nicht, dass die in ExecuteAsync eingeplante Arbeit bereits ihren fachlichen Initialisierungspunkt erreicht hat.
+
+Ein Beispiel: Ein Worker soll zunächst Schema, Aufgabenakte und lokale Provider-Konfiguration prüfen. Ein erfolgreicher Host-Start beantwortet nicht automatisch die Frage, ob schon Aufträge angenommen werden dürfen. Definiere die Initialisierungsgrenze: entweder einen tatsächlich erwarteten und abbrechbaren Startschritt oder einen separaten Readiness-Zustand, vor dem keine Arbeit angenommen wird. Nicht jeden Fehler pauschal als Startfehler verbuchen: [der Host beobachtet die gespeicherte BackgroundService-Task separat](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/Microsoft.Extensions.Hosting/src/Internal/Host.cs#L174-L203).
+
+Auch beim Ende ist die Unterscheidung wichtig. [.NET 10.0.15 BackgroundService.StopAsync](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/Microsoft.Extensions.Hosting.Abstractions/src/BackgroundService.cs#L57-L83) signalisiert zuerst Cancellation über `Cancel()` und wartet danach mit `ExecuteTask.WaitAsync(cancellationToken)` und unterdrücktem Wurfergebnis auf Abschluss oder den Abbruch dieser Wartephase. Der Stop-Token beendet weder fremde Arbeit noch einen synchron blockierenden Cancellation-Callback. `Cancel()` führt registrierte Callbacks synchron aus; die spätere Wartefrist ist deshalb **keine harte obere Zeitgrenze für den gesamten Stop-Aufruf**. Das äußerste Shutdown-Budget setzt der [Host separat](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/Microsoft.Extensions.Hosting/src/Internal/Host.cs#L216-L260).
+
+**Ausgeführt:** [vollständiges C#-Labor](../../beispiele/backgroundservice-lebenszyklus/README.md), Linux x64, SDK 10.0.404 / Runtime 10.0.15, Release-Build 0 Warnungen und 0 Fehler. Vier Prüfungen jeweils dreimal erfolgreich:
+
+| Fall | Beobachtung |
+| --- | --- |
+| Generic Host, synchroner Initialisierungsschritt blockiert vor erstem Await | StartAsync des Hosts beendet, ApplicationStarted gesetzt, Worker noch nicht bereit. Nach Freigabe beendet kooperativer Stop die ExecuteTask. |
+| Generic Host, bewusst erwartete Initialisierung in überschriebener StartAsync-Methode | StartTask und ApplicationStarted bleiben offen bis zur Freigabe; danach startet der Host. |
+| BackgroundService direkt, StopAsync mit bereits abgebrochenem Wartetoken | StopAsync kehrt erfolgreich zurück und Cancellation wurde beobachtet; ExecuteTask bleibt bis zur getrennten Freigabe offen. |
+| BackgroundService direkt mit blockiertem synchronen Cancellation-Callback | Trotz bereits abgebrochenem Wartetoken bleibt StopAsync am Callback hängen. Nach dessen Freigabe kann StopAsync zurückkehren, während die separate ExecuteTask weiter offen ist. |
+
+Die Gates setzen die Reihenfolge; 10-Sekunden-Timeouts verhindern lediglich einen hängenden Labortest. Die beiden letzten Fälle prüfen die Basisklasse direkt, **nicht** den vollständigen Prozess-Shutdown. Der .NET-9-Stand wurde nur gelesen, nicht ausgeführt. Es handelt sich nicht um ein Modellserver-Experiment oder eine Messung harter Shutdown-Latenz.
+
+Für einen Agent Host: Aufnahme neuer Aufgaben von fachlicher Bereitschaft abhängig machen, beim Shutdown neue Aufnahme beenden, Cancellation an die tatsächlichen Owner senden und den Abschluss erst aus bestätigten Worker-/Zielzuständen ableiten. Bleibt ein Run unbestätigt, muss dessen persistenter Zustand eine spätere Reconciliation erlauben. Keine neue Aufgabe allein deshalb freigeben, weil ein Stop-Wait beendet ist. Das konkretisiert den [Orchestrator-Entwurf des Handbuchs, Kapitel 12.3](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/12_Praxisprojekte_und_fortgeschrittene_Systeme/03_Agent-Orchestrator.md), der die Arbeitseinheiten und ihre Leases ohnehin separat verwaltet; es ist keine pauschale Abnahme dieses Kapitels.
