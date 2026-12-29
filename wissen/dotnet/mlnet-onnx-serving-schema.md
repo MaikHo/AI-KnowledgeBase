@@ -1,7 +1,7 @@
 ---
 title: "ML.NET nach ONNX: Was darf das fertige Modell als Eingabe verlangen?"
 kind: guide
-updated: 2026-12-13
+updated: 2026-12-29
 tags: [dotnet, mlnet, onnx, serving, testing]
 description: "Ein C#-Labor trennt Trainingsschema, tatsächliche Ein- und Ausgaben des ONNX-Graphs und numerische Prüfung."
 ---
@@ -46,7 +46,24 @@ Nicht jeder ML.NET-Trainer oder Transformer ist nach ONNX exportierbar. Der Befu
 
 **Quellenstand 13.12.2026, Microsoft.Extensions.ML 5.0.0:** Ein einzelner `PredictionEngine` ist [nicht threadsicher](https://learn.microsoft.com/en-us/dotnet/machine-learning/how-to-guides/serve-model-web-api-ml-net). Beim Dateireload baut [PoolLoader](https://github.com/dotnet/machinelearning/blob/v5.0.0/src/Microsoft.Extensions.ML/PoolLoader.cs) einen neuen Pool. [ReturnPredictionEngine](https://github.com/dotnet/machinelearning/blob/v5.0.0/src/Microsoft.Extensions.ML/PredictionEnginePool.cs) ermittelt den Pool jedoch bei der Rückgabe erneut, und die [Rückgabepolicy](https://github.com/dotnet/machinelearning/blob/v5.0.0/src/Microsoft.Extensions.ML/PredictionEnginePoolPolicy.cs) vergleicht keine Modellgeneration. Daraus ergibt sich ein mögliches Überlappen: Eine vor dem Reload ausgeliehene Engine kann nach dem Wechsel in den neuen Pool zurückgegeben werden. Auch der [komfortable Predict-Aufruf](https://github.com/dotnet/machinelearning/blob/v5.0.0/src/Microsoft.Extensions.ML/PredictionEnginePoolExtensions.cs) nutzt diese Rückgabe. Das ist eine Ableitung aus dem Quellcode, kein beobachteter Laufzeitfehler und keine Aussage über spätere Versionen.
 
-**Eigener Abnahmetest, nicht ausgeführt:** Zwei synthetische Modelle M1 und M2 liefern für dieselbe Eingabe unterscheidbare Werte. Eine M1-Engine ausleihen, bis zum nachgewiesenen M2-Poolwechsel halten und erst dann zurückgeben. Prüfen, ob anschließende Aufrufe noch M1 liefern. Eine nicht ladbare Datei darf die zuletzt freigegebene Generation nicht ablösen. Wenn ein strikter Versionswechsel gefordert ist, Empfehlung: Modell, Vorverarbeitung und Schwelle als validierten Satz aktivieren; pro Anfrage genau eine Generation binden und protokollieren. Alte Aufrufe dürfen auf ihrer Generation fertig werden, aber ihre Engine nicht in die neue zurückgeben. Das ist ein Betriebsvertrag für native ML.NET-Modelle; das obige ONNX-Schemalabor prüft ihn nicht.
+**Ursprünglicher Abnahmeplan (13.12.2026):** Zwei synthetische Modelle M1 und M2 liefern für dieselbe Eingabe unterscheidbare Werte. Eine M1-Engine ausleihen, bis zum nachgewiesenen M2-Poolwechsel halten und erst dann zurückgeben. Prüfen, ob anschließende Aufrufe noch M1 liefern. Eine nicht ladbare Datei darf die zuletzt freigegebene Generation nicht ablösen. Wenn ein strikter Versionswechsel gefordert ist, Empfehlung: Modell, Vorverarbeitung und Schwelle als validierten Satz aktivieren; pro Anfrage genau eine Generation binden und protokollieren. Alte Aufrufe dürfen auf ihrer Generation fertig werden, aber ihre Engine nicht in die neue zurückgeben. Das ist ein Betriebsvertrag für native ML.NET-Modelle; das obige ONNX-Schemalabor prüft ihn nicht.
+
+## Praxisprobe: ML.NET 6 gibt Engines an ihre Ursprungsgeneration zurück
+
+**Geprüft am 29.12.2026:** Die oben beschriebene Überlappung wurde am ausgeführten Paket Microsoft.Extensions.ML 5.0.0 und 6.0.0 mit .NET SDK 10.0.404 unter Linux x64 untersucht. Die endgültigen Locked-Release-Profile liefen je dreimal mit identischem Ergebnis. Beide Modelle besitzen dieselbe Eingabeklasse; eine reine CopyColumns-Transformation liefert für dieselbe Eingabe entweder A=11 (M1) oder B=22 (M2). Der eigene [reproduzierbare Versuch](../../beispiele/mlnet-pool-generation/README.md) nutzt den echten PredictionEnginePool über DI, einen kontrollierten ModelLoader und einen synchron ausgelösten Change Token. Kein Training, keine Annahme über reale Modellgüte.
+
+| Schritt | Paket 5.0.0 | Paket 6.0.0 |
+| --- | --- | --- |
+| M1-Engine ausleihen | 11 | 11 |
+| Wechsel auf M2 auslösen, neue Engine ausleihen und behalten | 22 | 22 |
+| M1-Engine zurückgeben, weitere Engine ausleihen | 11 | 22 |
+| Weitere Engine ist exakt dasselbe Objekt wie die alte M1-Engine | ja | nein |
+
+Die neue Engine wird während der Rückgabe bewusst nicht zurückgelegt, damit sie den Effekt im Pool nicht verdeckt. In Version 5 ist damit eine alte Vorhersage **nach bestätigtem Wechsel** tatsächlich wieder aufgetreten. In Version 6 wurde im gleichen Ablauf keine alte Engine erneut ausgeliehen. Die Paketversionen sind durch die Projekt-/Lockdateien und die Wiederherstellung festgelegt; beide Assemblies melden die AssemblyVersion 1.0.0.0 und sind darüber allein nicht unterscheidbar.
+
+**Originalcode:** [5.0.0: PoolLoader](https://github.com/dotnet/machinelearning/blob/efefa92f4486a43047c5b47618885a71bf7f0967/src/Microsoft.Extensions.ML/PoolLoader.cs) tauscht den Pool, [ReturnPredictionEngine](https://github.com/dotnet/machinelearning/blob/efefa92f4486a43047c5b47618885a71bf7f0967/src/Microsoft.Extensions.ML/PredictionEnginePool.cs) greift bei der Rückgabe auf den aktuellen Pool zu. [6.0.0: PoolLoader](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.Extensions.ML/PoolLoader.cs) erfasst beim Ausleihen den Ursprung in einer ConditionalWeakTable; Return nutzt diesen Pool, nicht den gerade aktuellen. Der alte Pool wird beim Wechsel entsorgt; auch das alte ITransformer-Modell wird entsorgt, falls es IDisposable implementiert und nicht identisch mit dem neuen Modell ist. [PredictionEnginePool 6](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.Extensions.ML/PredictionEnginePool.cs) verwendet diese Methoden.
+
+**Grenze:** Der Test löst den Wechsel deterministisch aus; er testet keine realen Dateiwächterereignisse, kein fehlerhaftes ZIP, keine parallele echte Vorhersage während der Entsorgung eines IDisposable-Modells und keine Zielplattform außer Linux x64. Der [Dateilader 6.0.0](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.Extensions.ML/ModelLoaders/FileModelLoader.cs) tauscht im Quellcode weiterhin den Token vor LoadModel und signalisiert ihn nur nach erfolgreichem Laden. Die alte Fehlerhypothese beim anschließenden gültigen Reload bleibt deshalb getrennt zu prüfen. Ein fachlich abgenommener Wechsel erfordert weiterhin Modellidentität, Vorverarbeitung, Schwelle und getestete Lebensdauer laufender Anfragen. Ein Upgrade allein ist keine solche Abnahme.
 
 ## Quellen
 
