@@ -1,0 +1,206 @@
+[
+  {
+    "name": "http_200_starting",
+    "target": "B",
+    "response_status": 200,
+    "startup_state": "starting",
+    "models": [
+      {
+        "id": "B",
+        "status": {
+          "value": "starting"
+        }
+      }
+    ],
+    "expected": "registration_pending"
+  },
+  {
+    "name": "global_ready_target_failed",
+    "target": "B",
+    "response_status": 200,
+    "startup_state": "ready",
+    "models": [
+      {
+        "id": "A",
+        "status": {
+          "value": "loaded"
+        },
+        "asleep": false
+      },
+      {
+        "id": "B",
+        "status": {
+          "value": "failed"
+        }
+      }
+    ],
+    "expected": "failed"
+  },
+  {
+    "name": "global_starting_target_loaded",
+    "target": "B",
+    "response_status": 200,
+    "startup_state": "starting",
+    "models": [
+      {
+        "id": "A",
+        "status": {
+          "value": "starting"
+        }
+      },
+      {
+        "id": "B",
+        "status": {
+          "value": "loaded"
+        },
+        "asleep": false
+      }
+    ],
+    "expected": "warm_candidate"
+  },
+  {
+    "name": "loaded_but_asleep",
+    "target": "B",
+    "response_status": 200,
+    "startup_state": "ready",
+    "models": [
+      {
+        "id": "B",
+        "status": {
+          "value": "loaded"
+        },
+        "asleep": true
+      }
+    ],
+    "expected": "asleep_candidate"
+  },
+  {
+    "name": "registered_unloaded",
+    "target": "B",
+    "response_status": 200,
+    "startup_state": "ready",
+    "models": [
+      {
+        "id": "B",
+        "status": {
+          "value": "unloaded"
+        },
+        "asleep": false
+      }
+    ],
+    "expected": "cold_candidate"
+  },
+  {
+    "name": "weight_loading",
+    "target": "B",
+    "response_status": 200,
+    "startup_state": "starting",
+    "models": [
+      {
+        "id": "B",
+        "status": {
+          "value": "loading"
+        },
+        "asleep": false
+      }
+    ],
+    "expected": "weight_loading"
+  },
+  {
+    "name": "target_missing",
+    "target": "B",
+    "response_status": 200,
+    "startup_state": "starting",
+    "models": [
+      {
+        "id": "A",
+        "status": {
+          "value": "loaded"
+        },
+        "asleep": false
+      }
+    ],
+    "expected": "unknown_target"
+  },
+  {
+    "name": "duplicate_target",
+    "target": "B",
+    "response_status": 200,
+    "startup_state": "starting",
+    "models": [
+      {
+        "id": "B",
+        "status": {
+          "value": "starting"
+        }
+      },
+      {
+        "id": "B",
+        "status": {
+          "value": "loaded"
+        },
+        "asleep": false
+      }
+    ],
+    "expected": "invalid_catalog"
+  },
+  {
+    "name": "http_503",
+    "target": "B",
+    "response_status": 503,
+    "startup_state": "starting",
+    "models": [
+      {
+        "id": "B",
+        "status": {
+          "value": "loaded"
+        },
+        "asleep": false
+      }
+    ],
+    "expected": "catalog_unavailable"
+  },
+  {
+    "name": "generic_model_row",
+    "target": "B",
+    "response_status": 200,
+    "startup_state": "starting",
+    "models": [
+      {
+        "id": "B"
+      }
+    ],
+    "expected": "unknown_state"
+  },
+  {
+    "name": "loaded_without_sleep_flag",
+    "target": "B",
+    "response_status": 200,
+    "startup_state": "starting",
+    "models": [
+      {
+        "id": "B",
+        "status": {
+          "value": "loaded"
+        }
+      }
+    ],
+    "expected": "unknown_state"
+  },
+  {
+    "name": "unexpected_state",
+    "target": "B",
+    "response_status": 200,
+    "startup_state": "ready",
+    "models": [
+      {
+        "id": "B",
+        "status": {
+          "value": "ready"
+        },
+        "asleep": false
+      }
+    ],
+    "expected": "unknown_state"
+  }
+]
