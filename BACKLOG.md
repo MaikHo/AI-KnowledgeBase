@@ -4,6 +4,8 @@ Keine Aufgabenliste für ein bestimmtes Produkt. Neue Fragen aufnehmen, wenn sie
 
 ## Coding-Agenten
 
+- [OpenCode 2.6.7: Interrupt und tatsächliches Ende](wissen/agentic/coding-harness-erinnerung-nachweis-freigabe.md#opencode-267-interrupt-ist-noch-kein-ende): gepinnter API-/Execution-/Coordinator-/Doorbell-Quellvertrag; vier synthetische Async-Fälle in C# und Python je zweimal. Kein eigener OpenCode-API-/CLI-/Prozess- oder Ressourcenfreigabenachweis. Bei konkreter Integration das genaue Terminalereignis, neue Auftragsgeneration und tatsächliche Prozess-/Job-Ressourcen getrennt testen.
+
 - [OpenCode: Wire-Index und Tool-Call-ID](wissen/agentic/tool-calling-kleine-modelle.md#opencode-267-streamindex-ist-keine-dauerhafte-tool-call-id): 2.6.6/2.6.7 Originalquellen, echter Ollama-0.40.26-Go-Konverter 6/6 zweimal und abstraktes Python-Zuordnungsorakel 5/5 zweimal. Echte Provider-Fragmentfolge und OpenCode-Parser-/CLI-Lauf bleiben getrennt offen.
 
 - [Ollama: historische Tool-Argumente](wissen/lokal/openai-python-lokale-api-vertraege.md#ollama-v04026-leere-argumente-im-verlauf-sind-kein-validierter-tool-aufruf): 12 Fälle je Originalversion 0.40.25/0.40.26 dreimal am echten Go-Konverter; leere Replay-Argumente und fehlendes Pflichtfeld getrennt. Keine Tool-Ausführung, kein Modell. Bei Bedarf tatsächlichen Python-/C#-Host-Dispatcher und Wiederanlauf separat prüfen.

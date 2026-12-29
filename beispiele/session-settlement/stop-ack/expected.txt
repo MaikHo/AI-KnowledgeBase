@@ -1,0 +1,4 @@
+none: ack=1; cleanup-blocks-idle=true; first=cancelled; drains=1; idle=success
+before-stop: ack=1; cleanup-blocks-idle=true; first=cancelled; drains=1; idle=success
+during-cleanup: ack=1; cleanup-blocks-idle=true; first=cancelled; drains=2; idle=success
+repeated-stop: ack=1; cleanup-blocks-idle=true; first=cancelled; drains=1; idle=success
