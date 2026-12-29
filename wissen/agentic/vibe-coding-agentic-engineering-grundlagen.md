@@ -1,7 +1,7 @@
 ---
 title: "Technische Grundlagen: Was beim Arbeiten mit einem Coding-Agenten passiert"
 kind: guide
-updated: 2026-12-12
+updated: 2026-12-29
 tags: [agentic-ai, coding-agents, orchestration, evaluation, software-engineering]
 ---
 
@@ -132,6 +132,38 @@ Im [Praxisbericht des Anthropic-Deployment-Teams vom 7. Dezember 2026](https://c
 | Produktive Wirkung | Separate Freigabe mit fester Abnahmegrenze, benanntem Betriebsverantwortlichen und geübtem Rückfall. Gute mittlere Qualität verrechnet keine verbotene Aktion. |
 
 Das ist ein Entwurf, kein hier ausgeführter Pilot. Für den getrennten Zustands- und Wirkungsnachweis siehe [Auftragsquittung und Checkpoints](workflow-checkpoints.md); für Replays und feste Prüforakel [das .NET-Eval-Labor](agenten-evals-tracing-dotnet.md).
+
+### Durchlaufzeit und Review-Kapazität getrennt betrachten
+
+**Quellenextrakt, 29.12.2026:** [Florian Bader, Lunaris Digital Solutions, 25.12.2026](https://lunaris.digital/blog/articles/2026-12-25-der-engpass-wandert) behandelt die Arbeit zwischen Anforderungen, Architektur, Umsetzung, Prüfung und Betrieb. Der vollständig gelesene Praxisbeitrag liefert ein Prozessmodell und ein hypothetisches Rechenbeispiel, keine Messreihe einer eingesetzten Software Factory. Die relevante Erkenntnis für die Wissensbasis: Mehr Implementierungskapazität muss nicht zu mehr abgenommenen Änderungen pro Zeitraum führen.
+
+| Aus dem Beitrag abgeleitete Arbeitsfrage | Übertragbare Konsequenz |
+| --- | --- |
+| Welche Tätigkeit begrenzt die Lieferung? | Zeit für Fachklärung, Ausführung, Wartezeiten vor Reviews, Nacharbeit und Freigabe separat erfassen. Nur einen belegten Engpass zuerst verbessern. |
+| Wann lohnt sich Orchestrierung? | Wiederkehrende Aufgaben und Übergaben standardisieren. Für Einzeländerungen reicht oft ein abgegrenzter Coding-Auftrag. Feste, ausführbare Regeln gehören in bestehende CI-Checks, nicht in eine weitere Modellabfrage. |
+| Wo endet die technische Prüfung? | Verifikation prüft die vereinbarten Anforderungen; fachlich verantwortete Validierung klärt, ob diese Anforderungen das gewünschte Verhalten beschreiben. Beides kann auseinanderfallen. |
+| Was muss vor dem Coden geklärt sein? | Zielgruppe, gewünschter Effekt, Systemgrenzen und abhängige Fähigkeiten vor der Aufwandsschätzung benennen. Ungeklärte fachliche Randfälle zurückgeben, statt sie in Code *und* Tests zu erraten. |
+| Wie wird Wissen wiederverwendbar? | Bestätigte Regeln und Architekturentscheidungen versionieren; wiederkehrende Ausführungsanleitungen als Skill pflegen. Nicht jede Korrektur ist eine dauerhafte Regel. Bei wiederholten gleichartigen Fehlern die Wissens- oder Prüflücke untersuchen, statt nur den nächsten Diff zu reparieren. |
+| Wann darf eine Änderung weiterlaufen? | Risiko, Rücknehmbarkeit und Autorität bestimmen die nächste Freigabe. Technisch rückgängig zu machender Code bedeutet nicht, dass bereits ausgelöste fachliche Wirkungen zurückgenommen sind. Für Betrieb und Fehlerreaktion einen Verantwortlichen benennen. |
+
+**Einordnung und Originalquellen:** Der [DORA-Bericht 2025](https://dora.dev/research/2025/dora-report/) formuliert KI als Verstärker des vorhandenen Entwicklungssystems; daraus folgt keine garantierte Produktivitätssteigerung. [Cucumber beschreibt BDD](https://cucumber.io/docs/bdd/) als gemeinsame Konkretisierung des erwarteten Verhaltens anhand von Beispielen. Das unterstützt einen vorab fachlich bestätigten Prüfsatz, aber nicht die Behauptung, BDD allein verhindere Fehler. [Spec Kit](https://github.com/github/spec-kit/blob/571736d35db0f0611f2faf90bc0703f2eb632670/.specify/memory/constitution.md) enthält in seinem eigenen Repository versionierte Projektgrundsätze, und der [Agent-Skills-Standard](https://agentskills.io/what-are-skills) beschreibt wiederverwendbare Anleitungen mit optionalen Ressourcen. Weder eine Constitution noch eine Skill-Datei erzwingt alleine den Schutz einer CI-Prüfung oder Tool-Berechtigung.
+
+**Gemeinsame Fehlannahme als Gegenfall:** Zwei Clients wollen dieselbe knappe Ressource reservieren. Wenn beide Umsetzungs- und Review-Agenten fälschlich nur UI-Bestätigungen testen, kann der fachlich unzulässige doppelte Zuschlag trotzdem bestehen bleiben. Die Fachseite muss die Invariante und die zulässigen Fehlerausgänge vorab definieren. Ein externer Prüfsatz testet tatsächlichen gemeinsamen Zustand sowie Konkurrenz und Fehlschlag; er bleibt außerhalb des Schreibzugriffs des Umsetzungsagenten. Siehe [unabhängige Abnahme](ki-agenten-klare-auftraege-geben.md#unabhängige-abnahme-regeln-offenlegen-einzelne-prüffälle-getrennt-halten). Dies ist ein konstruiertes Beispiel, keine produktive Reservierung oder Aussage über eine konkrete Datenbankimplementierung.
+
+**Rechenprüfung, keine Feldmessung:** Im verlinkten Lunaris-Beispiel reduziert sich eine hypothetische sequentielle Durchlaufzeit von zehn auf siebeneinhalb Tage, wenn nur die drei Tage Umsetzung auf einen halben Tag sinken (25 % statt einer sechsfachen End-to-End-Beschleunigung). Ein eigener vereinfachter Gegenfall rechnet sechs gleichzeitig bereitstehende Aufträge, mit je einem Coding- und Review-Platz, Review stets drei Tage, ohne Ausfälle oder weitere Prozesse; Review-Ende zählt im Modell unmittelbar als Integration. Die Berechnung verwendet für jedes Ticket `coding_end = previous_coding_end + coding_duration`, `review_start = max(coding_end, previous_review_end)`, `review_end = review_start + 3`; die Wartezeit vor Review ist die Differenz zwischen Start und Coding-Ende. Exakt mit Python-Bruchrechnung nachgerechnet:
+
+| Variante | Integrationszeitpunkte in Tagen | Summe Wartezeit vor Review | Abstand aufeinanderfolgender Abschlüsse |
+| --- | --- | --- | --- |
+| Coding 2 Tage | 5, 8, 11, 14, 17, 20 | 15 Tage | 3 Tage |
+| Coding 0,5 Tage | 3,5; 6,5; 9,5; 12,5; 15,5; 18,5 | 37,5 Tage | 3 Tage |
+
+Obwohl das erste und letzte Ticket früher fertig sind, bleibt die nach Anlaufphase erreichbare Rate im Modell gleich. Die Warteschlange vergrößert sich; noch mehr Coding-Worker lösen diesen modellierten Review-Engpass nicht. Das Ergebnis gilt für diese Annahmen, nicht für reale, variable Teams oder Fälle mit überlappender Arbeit.
+
+**Messplan statt Effizienzversprechen:** Für einen Pilot ähnliche kleine Änderungstypen vorab definieren und Ende-zu-Ende-Auftragsdauer bis fachlicher Abnahme bzw. tatsächlicher Lieferung, Warte- und Bearbeitungszeit je Stufe, offene Review-Warteschlange, Nacharbeit, fehlgeschlagene Läufe, Eingriffe und Kosten erfassen. Nutzungs- und Qualitätsmetriken gemeinsam betrachten. Die [DORA-Delivery-Metrik Change Lead Time](https://dora.dev/guides/dora-metrics/) beginnt dagegen beim Commit und endet beim Produktionsdeployment; sie ist nicht identisch mit der hier betrachteten Dauer ab Fachanforderung. Auch DORA-Deployments sind nicht automatisch einzelne fachliche Aufträge. Vor dem Vergleich klare Eintritts-/Endpunkte, Beobachtungsfenster, gleiche Qualitätsschwelle und Stopps für irreversible Risiken bestimmen.
+
+Die [METR-Originalstudie von Juli 2025](https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/) randomisierte 246 eigene Aufgaben erfahrener Open-Source-Entwickler (16 Teilnehmer): KI-erlaubte Aufgaben dauerten im untersuchten frühen-2025-Setting im Mittel 19 % länger, während die Entwickler danach subjektiv weiterhin glaubten, schneller gewesen zu sein. Nicht übertragen auf heutige Agenten, beliebige Projekte oder ganze Lieferketten. Im [METR-Update vom Februar 2026](https://metr.org/blog/2026-02-24-uplift-update/) erläutern die Forschenden Auswahlverzerrungen bei Teilnehmern und Aufgaben sowie Probleme der Zeitzuordnung bei parallelen Agenten. Die späteren Schätzungen sind deshalb keine belastbare aktuelle pauschale Beschleunigungsrate. Reale Leistungsverbesserungen, Fachqualität und Betriebskosten müssen im konkreten Prozess nachgewiesen werden.
+
+**Handbuchabgleich:** [Kapitel 7.3, Software Factories](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/03_Software_Factories.md) unterscheidet bereits akzeptierte Änderungen pro Zeit von gleichzeitig aktiven Agenten, enthält Nacharbeitsquote und unabhängige Gates. Der Extrakt vertieft die Messgrenzen, ohne das Handbuch als Messstudie zu behandeln. Kein nachgewiesener Widerspruch, kein Handbuchänderungsauftrag. Weitere [Stückkosten und Kapazitätsgrenzen](factory-zugangswege-und-stueckkosten.md).
 
 ## Quellen und Handbuchbezug
 
