@@ -1,7 +1,7 @@
 ---
 title: "Tool Calling mit kleinen lokalen Modellen: Werkzeugverträge und Fehlergrenzen"
 kind: guide
-updated: 2026-12-25
+updated: 2026-12-29
 tags: [agentic-ai, orchestration, tool-calling, json-schema, local-llm, ollama]
 ---
 
@@ -130,6 +130,26 @@ Das [Handbuch Kap. 6.1](https://github.com/MaikHo/Agentic-AI-Engineering-Technis
 Weitere Sollfälle prüfen eine fremde Tool-Bezeichnung, doppelte Argumentfelder, einen unabgeschlossenen zweiten Block beim angeblichen Tool-Turn sowie eine künstlich beobachtete Serverwirkung vor dem Schemafehler. Auch in diesem letzten Fall gibt der Host null neue Client-Kandidaten frei; die separat bekannte frühere Wirkung bleibt jedoch bestehen. Die frühere Ausführung ist keine Modelldeklaration, sondern in der Fixture bewusst als separate Beobachtung angegeben.
 
 **Einordnung:** Schemafreigabe, vollständige Transportantwort, ausgewählter Tool-Vertrag, Autorisierung, fachliche Abnahme und tatsächlicher Ziel-Effekt sind verschiedene Grenzen. Zähle fehlgeschlagene Versuche und bereits angefallenen Verbrauch im Gesamtbudget mit; ein erneuter Request darf die vorherige Zielwirkung nicht stillschweigend doppeln. Prüfe Wiederaufnahme und Idempotenz für den konkreten Ziel-Adapter. Die [Probe mit gemeinsamem Prüfsatz](../../beispiele/claude-strict-stream-abschluss/README.md) ([C#](../../beispiele/claude-strict-stream-abschluss/Program.cs), [Python](../../beispiele/claude-strict-stream-abschluss/probe.py), [Fixtures](../../beispiele/claude-strict-stream-abschluss/cases.json)) verwendet eine absichtlich kleine Event-Projektion, kein vollständiges SSE-Parsing oder SDK, keinen Provider, kein Netzwerk und keine echte Tool-Ausführung. Sie misst weder Modellqualität noch Kosten oder Latenz an einem Modellserver.
+
+### OpenCode 2.6.7: Streamindex ist keine dauerhafte Tool-Call-ID
+
+**Quellenbefund 29.12.2026.** [OpenCode #74387](https://github.com/anomalyco/opencode/pull/74387) behandelt zwei verschiedene Kompatibilitätsprobleme. In [2.6.6](https://github.com/anomalyco/opencode/blob/bd15a6c20e7fc1af357e209f5627f184e644c40c/packages/ai/src/protocols/openai-chat.ts#L1310-L1323) hat der explizite Wire-Index bei der Zuordnung eines Tool-Deltas Vorrang. Ab [2.6.7](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/ai/src/protocols/openai-chat.ts#L1332-L1397) kann ein anderer Call mit neuer ID und demselben Index einen eigenen internen Slot erhalten. Der Wire-Index verweist dann auf den zuletzt so zugeordneten Call. ID-lose Fortsetzungen auf diesem Index folgen diesem Slot. Der [Originaltest](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/ai/test/provider/openai-chat.test.ts#L2453-L2478) prüft zwei IDs mit Index 0, wobei das zweite Argumentobjekt in zwei Teilen ankommt. Auch der [Rust-Adapter](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/ai-rs/crates/opencode-ai/src/protocols/openai_chat.rs#L2461-L2496) hat diese Alias-Zuordnung. Kein allgemeiner Nachweis für beliebig ineinander verschachtelte, ID-lose Fragmente.
+
+**Echter Konvertercheck:** [Ollama 0.40.26](https://github.com/ollama/ollama/blob/e26e8ad74e547a85e3c723c7410cee2ffe87cedf/openai/openai.go#L335-L451) übernimmt im Go-Konverter den nativen Function-Index und die Call-ID und serialisiert Argumente. Sechs eigene Untertests (Go 1.26.12/Linux x64, zweimal 6/6) injizierten synthetische native Antworten in die unveränderte Originalfunktion `ToStreamChunks` und lasen das erzeugte JSON zurück. Damit ist die tatsächliche Weitergabe der vorgegebenen Werte belegt, nicht ihre Erzeugung durch einen Modellparser.
+
+| Native synthetische Eingabe | Beobachtete kompatible Chunks |
+| --- | --- |
+| Zwei unterschiedliche IDs, Index je 0, getrennte native Antworten | Zwei Chunks; IDs und Index 0 jeweils erhalten |
+| Zwei unterschiedliche IDs, Index je 0, eine native Antwort | Ein Chunk mit zwei Calls, beide Index 0 |
+| Zwei explizite verschiedene Indizes | Ein Chunk mit Index 0 und 1 |
+| ID leer / dieselbe ID erneut | Leere ID bleibt leer / dieselbe ID wird erneut ausgegeben |
+| Thinking und ein Tool Call in einer Antwort | Zwei Chunks, genau ein Tool Call mit seinen Argumenten |
+
+**Gegenbeispiel zur Mehrdeutigkeit:** Wenn zwei offene Calls denselben Wire-Index haben, beide dieselbe noch unvollständige Objektform besitzen und zwei abschließende Fragmente ohne ID folgen, sind die Zuordnungen A → north/B → south und A → south/B → north beide gültige JSON-Objekte mit gültigem Pflichtfeld. Fünf eigene Python-Fälle (zweimal 5/5, [Prüfsatz](../../beispiele/ollama-tool-index/ambiguity_probe.py)) enumerieren beide Möglichkeiten; mit expliziter ID oder getrennten Indizes ist die Zuordnung im Prüfsatz dagegen eindeutig, ungültiges JSON bzw. fremde ID liefern keine Lösung. Diese bewusst künstliche Folge zeigt eine Informationsgrenze ohne zusätzliche Reihenfolgeannahme, **keinen reproduzierten OpenCode- oder Ollama-Fehler**. Der Go-Konvertercheck produziert vollständige Argumentobjekte, keine solchen ID-losen Fragmente.
+
+**History-Korrektur ist getrennt:** Derselbe PR fügt bei einem Modellprofil, das einen Assistant-Turn nach Tool-Ergebnissen erfordert, vor dem als User-Nachricht kodierten Systemupdate eine synthetische Assistant-Brücke ein. Benachbarte User-Nachrichten werden auf diesem Kompatibilitätspfad zusammengeführt (bei Text per Zeilenumbruch, sonst als Teile). [2.6.7 History-Lowering](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/ai/src/protocols/openai-chat.ts#L720-L840) und [Originaltests](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/ai/test/provider/openai-chat.test.ts#L816-L866). Die Brücke entsteht im Adapter, nicht als neues Modellurteil; zusammengeführte Rollen sind eine Provider-Projektion, keine neue führende Arbeitsakte.
+
+**Praktischer Host-Vertrag:** In Python pro Turn ein Dictionary nach stabiler Call-ID und eine getrennte Index-Zuordnung, in C# entsprechend ein typisiertes Dictionary und einen begrenzten StringBuilder je Call. Die konkrete Regel für ID-lose Folgedeltas muss zum geprüften Providerprofil passen. Ohne hinreichende Zuordnungssicherheit oder bei einem unvollständigen Turn keine neuen Werkzeugkandidaten ausgeben. Nach dem vollständigen Parserabschluss bleiben Schema, Scope, Revision, Freigabe und eindeutige Operations-ID getrennte Prüfungen. Synthetische History-Brücken niemals als fachliche Erfolgsquittung oder neue Freigabe speichern. [Go-Komponentenprobe und Reproduktion](../../beispiele/ollama-tool-index/README.md). Kein eigener OpenCode-CLI-/Parser-, HTTP-, Modell- oder Tool-Ausführungstest; die C#-Übertragung ist ein Vorschlag.
 
 ### Folgeprobe: HTTP-Header-Timeout ist kein Body-Timeout
 
