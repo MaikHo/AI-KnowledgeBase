@@ -1,0 +1,104 @@
+[
+  {
+    "id": "basalt-full",
+    "provider": "basalt",
+    "http": 429,
+    "error": "rate_limit_exceeded",
+    "eventError": false,
+    "terminal": false,
+    "effectPossible": false,
+    "expected": "queue-full"
+  },
+  {
+    "id": "basalt-timeout",
+    "provider": "basalt",
+    "http": 503,
+    "error": "queue_timeout",
+    "eventError": false,
+    "terminal": false,
+    "effectPossible": false,
+    "expected": "queue-timeout"
+  },
+  {
+    "id": "basalt-stream-error-done",
+    "provider": "basalt",
+    "http": 200,
+    "error": "queue_timeout",
+    "eventError": true,
+    "terminal": false,
+    "effectPossible": false,
+    "expected": "queue-timeout",
+    "doneMarker": true
+  },
+  {
+    "id": "anthropic-overloaded-stream",
+    "provider": "basalt",
+    "http": 200,
+    "error": "overloaded_error",
+    "eventError": true,
+    "terminal": false,
+    "effectPossible": false,
+    "expected": "overload-unclassified"
+  },
+  {
+    "id": "unknown-503",
+    "provider": "basalt",
+    "http": 503,
+    "error": null,
+    "eventError": false,
+    "terminal": false,
+    "effectPossible": false,
+    "expected": "failure-unclassified"
+  },
+  {
+    "id": "ollama-full-metric-not-proof",
+    "provider": "ollama",
+    "http": 503,
+    "error": null,
+    "eventError": false,
+    "terminal": false,
+    "effectPossible": false,
+    "expected": "failure-unclassified"
+  },
+  {
+    "id": "heartbeat-only",
+    "provider": "basalt",
+    "http": 200,
+    "error": null,
+    "eventError": false,
+    "terminal": false,
+    "effectPossible": false,
+    "expected": "incomplete"
+  },
+  {
+    "id": "protocol-success",
+    "provider": "basalt",
+    "http": 200,
+    "error": null,
+    "eventError": false,
+    "terminal": true,
+    "effectPossible": false,
+    "expected": "protocol-complete"
+  },
+  {
+    "id": "done-marker-without-confirmed-completion",
+    "provider": "basalt",
+    "http": 200,
+    "error": null,
+    "eventError": false,
+    "terminal": false,
+    "doneMarker": true,
+    "effectPossible": false,
+    "expected": "incomplete"
+  },
+  {
+    "id": "possible-effect-needs-review",
+    "provider": "basalt",
+    "http": 200,
+    "error": "queue_timeout",
+    "eventError": true,
+    "terminal": true,
+    "effectPossible": true,
+    "expected": "review-required"
+  }
+]
