@@ -1,0 +1,479 @@
+[
+  {
+    "case": "ascii",
+    "diagnostics": [],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "modern",
+    "result": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "tool": "schema_only"
+  },
+  {
+    "case": "escaped-ascii",
+    "diagnostics": [],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "modern",
+    "result": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "tool": "schema_only"
+  },
+  {
+    "case": "bmp",
+    "diagnostics": [],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "modern",
+    "result": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "tool": "schema_only"
+  },
+  {
+    "case": "pair",
+    "diagnostics": [],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "modern",
+    "result": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "tool": "schema_only"
+  },
+  {
+    "case": "lone-high",
+    "diagnostics": [],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "modern",
+    "result": {
+      "code": -32603,
+      "hasData": false,
+      "kind": "rpc-error",
+      "message": "An error occurred."
+    },
+    "tool": "schema_only"
+  },
+  {
+    "case": "lone-low",
+    "diagnostics": [],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "modern",
+    "result": {
+      "code": -32603,
+      "hasData": false,
+      "kind": "rpc-error",
+      "message": "An error occurred."
+    },
+    "tool": "schema_only"
+  },
+  {
+    "case": "escaped-control",
+    "diagnostics": [],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "modern",
+    "result": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "tool": "schema_only"
+  },
+  {
+    "case": "lone-key",
+    "diagnostics": [],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "modern",
+    "result": {
+      "code": -32603,
+      "hasData": false,
+      "kind": "rpc-error",
+      "message": "An error occurred."
+    },
+    "tool": "schema_only"
+  },
+  {
+    "case": "ascii",
+    "diagnostics": [],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "modern",
+    "result": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "tool": "host_checked"
+  },
+  {
+    "case": "escaped-ascii",
+    "diagnostics": [],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "modern",
+    "result": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "tool": "host_checked"
+  },
+  {
+    "case": "bmp",
+    "diagnostics": [],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "modern",
+    "result": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "tool": "host_checked"
+  },
+  {
+    "case": "pair",
+    "diagnostics": [],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "modern",
+    "result": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "tool": "host_checked"
+  },
+  {
+    "case": "lone-high",
+    "diagnostics": [],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "modern",
+    "result": {
+      "code": -32603,
+      "hasData": false,
+      "kind": "rpc-error",
+      "message": "An error occurred."
+    },
+    "tool": "host_checked"
+  },
+  {
+    "case": "lone-low",
+    "diagnostics": [],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "modern",
+    "result": {
+      "code": -32603,
+      "hasData": false,
+      "kind": "rpc-error",
+      "message": "An error occurred."
+    },
+    "tool": "host_checked"
+  },
+  {
+    "case": "escaped-control",
+    "diagnostics": [],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "modern",
+    "result": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "tool": "host_checked"
+  },
+  {
+    "case": "lone-key",
+    "diagnostics": [],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "modern",
+    "result": {
+      "code": -32603,
+      "hasData": false,
+      "kind": "rpc-error",
+      "message": "An error occurred."
+    },
+    "tool": "host_checked"
+  },
+  {
+    "case": "ascii",
+    "diagnostics": [
+      "unicode-guard-entered",
+      "unicode-guard-entered"
+    ],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "unicode-checked",
+    "result": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "tool": "host_checked"
+  },
+  {
+    "case": "escaped-ascii",
+    "diagnostics": [
+      "unicode-guard-entered",
+      "unicode-guard-entered"
+    ],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "unicode-checked",
+    "result": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "tool": "host_checked"
+  },
+  {
+    "case": "bmp",
+    "diagnostics": [
+      "unicode-guard-entered",
+      "unicode-guard-entered"
+    ],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "unicode-checked",
+    "result": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "tool": "host_checked"
+  },
+  {
+    "case": "pair",
+    "diagnostics": [
+      "unicode-guard-entered",
+      "unicode-guard-entered"
+    ],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "unicode-checked",
+    "result": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "tool": "host_checked"
+  },
+  {
+    "case": "lone-high",
+    "diagnostics": [
+      "unicode-guard-entered"
+    ],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "unicode-checked",
+    "result": {
+      "code": -32603,
+      "hasData": false,
+      "kind": "rpc-error",
+      "message": "An error occurred."
+    },
+    "tool": "host_checked"
+  },
+  {
+    "case": "lone-low",
+    "diagnostics": [
+      "unicode-guard-entered"
+    ],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "unicode-checked",
+    "result": {
+      "code": -32603,
+      "hasData": false,
+      "kind": "rpc-error",
+      "message": "An error occurred."
+    },
+    "tool": "host_checked"
+  },
+  {
+    "case": "escaped-control",
+    "diagnostics": [
+      "unicode-guard-entered",
+      "unicode-guard-entered"
+    ],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "unicode-checked",
+    "result": {
+      "kind": "tool-error",
+      "text": [
+        "Erwartet: query (Text) und limit (1\u201350)."
+      ]
+    },
+    "tool": "host_checked"
+  },
+  {
+    "case": "lone-key",
+    "diagnostics": [
+      "unicode-guard-entered"
+    ],
+    "exit": 0,
+    "follow": {
+      "kind": "tool-ok",
+      "text": [
+        "fixture-ok"
+      ]
+    },
+    "mode": "unicode-checked",
+    "result": {
+      "code": -32603,
+      "hasData": false,
+      "kind": "rpc-error",
+      "message": "An error occurred."
+    },
+    "tool": "host_checked"
+  }
+]
