@@ -1,0 +1,3 @@
+auto_strict: discover=1; initialize=1; header=2026-07-28; body=2025-11-25; result=rejected
+auto_permissive: discover=1; initialize=1; header=2026-07-28; body=2025-11-25; result=2025-11-25
+pinned_legacy: discover=0; initialize=1; header=<absent>; body=2025-11-25; result=2025-11-25

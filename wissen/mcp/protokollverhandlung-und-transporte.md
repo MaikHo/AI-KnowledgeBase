@@ -1,7 +1,7 @@
 ---
 title: "MCP-Protokollverhandlung über STDIO und HTTP"
 kind: guide
-updated: 2026-12-23
+updated: 2026-12-29
 tags: [mcp, transport, dotnet, testing]
 description: "Zwei reproduzierte Matrizen prüfen MCP-Revisionspins über STDIO sowie HTTP-Session-Modi."
 ---
@@ -126,6 +126,27 @@ diff -u erwartet.txt beobachtet.txt
 ```
 
 **Konsequenz:** Verhandelte Revision und Session-Policy als sichtbares Integrationsergebnis erfassen. Bei verbindlicher moderner Revision den Client pinnen und eine Ablehnung als Konfigurationsfehler behandeln; automatischen Fallback nur bewusst erlauben. Wenn genau die ältere Session-Funktionalität und zugleich moderne Anfragen nötig sind, den Hybridmodus separat prüfen. Auch dann dürfen Projektzustand, Rechte und Freigaben nicht in einer Http-Session aufgehen. Der fehlende GET-Stream und die neue Rolle von POST für moderne Anfragen stehen in der [Transportspezifikation 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http); das konkrete Modusverhalten im [C# SDK 2.4.1](https://github.com/modelcontextprotocol/csharp-sdk/blob/v2.4.1/src/ModelContextProtocol.AspNetCore/HttpServerSessionMode.cs). Das ergänzt [Handbuch Kap. 6.2](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/02_MCP.md) um die gemessene Betriebsoption für Alt- und Neuanfragen auf demselben Endpunkt.
+
+### Praxisprobe: Ein gecachter Versionsheader kann den Legacy-Handshake stören
+
+**Befund, 29.12.2026:** Die HTTP-Matrix oben zeigt, dass eine automatische Auswahl die Revision wechseln kann. Beim Wechsel muss aber auch der Transportzustand passen. Der [Legacy-HTTP-Vertrag 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#protocol-version-header) fordert den ausgehandelten Versionsheader für nachfolgende HTTP-Requests. Der [moderne Vertrag 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning) verwendet die Versionsmetadaten pro Anfrage und auf HTTP den entsprechenden Header.
+
+Im C# SDK [2.4.1 am Commit 668a3f81](https://github.com/modelcontextprotocol/csharp-sdk/blob/668a3f817e379f3b74353328ea75b9ac476c56eb/src/ModelContextProtocol.Core/Client/StreamableHttpClientSessionTransport.cs#L148-L163) kann ein vorheriger `server/discover` die moderne Revision im Transport speichern. Meldet dieser Server nur die frühere Revision zurück und der Client wechselt zu `initialize`, bleibt der alte Header möglich, obwohl der JSON-Body die Legacy-Revision enthält. [2.5.0 am Commit 4e4544d1](https://github.com/modelcontextprotocol/csharp-sdk/blob/4e4544d127659e0966aeaa404c12932cc0e1572f/src/ModelContextProtocol.Core/Client/StreamableHttpClientSessionTransport.cs#L149-L165) verwirft den Cache vor `initialize`. Die [Originalregression zu #2050](https://github.com/modelcontextprotocol/csharp-sdk/blob/4e4544d127659e0966aeaa404c12932cc0e1572f/tests/ModelContextProtocol.Tests/Client/July2026ProtocolFallbackTests.cs#L552-L629) akzeptiert im Handshake einen fehlenden oder übereinstimmenden Header.
+
+**Eigene SDK-Laufzeitprobe:** Linux x64, .NET SDK 10.0.404, zwei separat gelockte `ModelContextProtocol.Core`-Pakete 2.4.1 und 2.5.0. Ein eigener `HttpMessageHandler` fängt die tatsächlich vom SDK erzeugten HTTP-Requests im Speicher ab, antwortet auf Discovery mit ausschließlich 2025-11-25 und prüft beim Initialize den Header gegen den Body. Er hat zwei bewusst unterschiedliche Testpolicies: strikt lehnt einen vorhandenen widersprüchlichen Header mit 400 und JSON-RPC-Fehler ab; tolerant akzeptiert ihn. Je Fall ein neuer Client. Das ist keine Behauptung, dass alle Server die strikte Testpolicy implementieren.
+
+| SDK / Clientprofil | Discovery | Initialize Header | Initialize Body | Verbindungsresultat |
+| --- | --- | --- | --- | --- |
+| 2.4.1, automatisch, strikt | 1 | 2026-07-28 | 2025-11-25 | abgelehnt (McpProtocolException) |
+| 2.4.1, automatisch, tolerant | 1 | 2026-07-28 | 2025-11-25 | 2025-11-25 |
+| 2.4.1, Legacy-Pin, strikt | 0 | fehlt | 2025-11-25 | 2025-11-25 |
+| 2.5.0, automatisch, strikt | 1 | fehlt | 2025-11-25 | 2025-11-25 |
+| 2.5.0, automatisch, tolerant | 1 | fehlt | 2025-11-25 | 2025-11-25 |
+| 2.5.0, Legacy-Pin, strikt | 0 | fehlt | 2025-11-25 | 2025-11-25 |
+
+Alle sechs erwarteten Abläufe wurden zweimal geprüft; die alte strikte Ablehnung ist eine absichtliche Negativkontrolle. Gelockter Restore mit transitivem Audit und Release-Build ohne Warnungen. [Code, Lockfiles, Sollausgabe und Startbefehle](../../beispiele/mcp-fallback-versionheader/README.md).
+
+**Konsequenz:** Erfolgreiches Verbinden mit einem toleranten Testserver reicht nicht als Transportabnahme. Bei einer Migration die tatsächliche Abfolge (Discovery, Handshake, ausgehandelte Revision), Header und Body sowie die Reaktion auf einen Widerspruch prüfen. Der explizite Legacy-Pin ist eine geprüfte alternative Konfiguration, keine Empfehlung, eine vorgeschriebene moderne Revision stillschweigend herabzusetzen. Der Versuch nutzt echte SDK-Logik mit künstlichem HTTP-Gegenüber ohne TCP, TLS, Proxy, Modell, Fachwerkzeug oder produktive Daten. Die echte Kestrel-Matrix oben ist ein anderer Nachweis; aus diesem Versuch folgt keine Interoperabilitätsgarantie für Fremdserver.
 
 ## Praxisprobe: Ein Read ist kein STDIO-Frame
 
