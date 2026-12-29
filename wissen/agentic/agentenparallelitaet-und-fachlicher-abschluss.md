@@ -1,7 +1,7 @@
 ---
 title: "Agentenparallelität: Warteschlange, Abbruch und fachlicher Abschluss"
 kind: guide
-updated: 2026-12-26
+updated: 2026-12-29
 tags: [agentic-ai, orchestration, context-engineering, budgets, python, dotnet, testing]
 description: "Warum ein freier Slot, Queue-Abschluss oder Task-Fehler noch keinen erledigten Auftrag beweist."
 ---
@@ -116,6 +116,8 @@ Die dritte Probe ist keine Sicherheitslücke; sie zeigt eine bewusst uneinheitli
 **Übertragung auf .NET:** Eine pro Worker neu erzeugte Instanz eines Limiters begrenzt ebenfalls nur ihren eigenen Geltungsbereich. Eine gemeinsame Instanz löst nur die entsprechende lokale Admission-Grenze; etwa `SemaphoreSlim(1)` begrenzt aktive Slots, nicht die Gesamtzahl der Modellversuche. Für ein globales Auftragsbudget muss der Host vor dem Start dieselbe Auftrags-ID, dieselbe Policy und eine atomare Reservierung für alle teilnehmenden Worker durchsetzen. Getrennte Prozessgrenzen erfordern einen gemeinsamen autoritativen Zustand. Die [C#-Gegenprobe](#c-gegenprobe-wartende-tasks-und-fachlicher-abschluss) belegt die Semaphore-Eigenschaften; ein globales Auftragsbudget ist weiterhin ein eigener Entwurf.
 
 Quellen: [Pydantic AI v2.83.0: UsageLimits-Vertrag](https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbbdcfb6d20b6c7/pydantic_ai_slim/pydantic_ai/usage.py#L552-L624), [Identität und Reservierungstabelle](https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbbdcfb6d20b6c7/pydantic_ai_slim/pydantic_ai/_usage_reservations.py#L51-L73), [Prüfung und Freigabe](https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbbdcfb6d20b6c7/pydantic_ai_slim/pydantic_ai/_usage_reservations.py#L207-L241), [Upstream-Test zur Freigabe bei Fehlern](https://github.com/pydantic/pydantic-ai/blob/673c8b24bda051be5b0c27bf9dbbdcfb6d20b6c7/tests/test_usage_limits.py#L2475-L2500). Ergänzt die Architekturfrage in [Handbuch Kap. 12.3](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/12_Praxisprojekte_und_fortgeschrittene_Systeme/03_Agent-Orchestrator.md), das die Begrenzung paralleler Modellrequests dem Scheduler zuordnet.
+
+**Konkreter OpenCode-Gegenbefund:** [Subagent-Join in 2.6.7](opencode-autonomer-langlauf.md#opencode-267-subagent-join-ist-keine-fachliche-abnahme) wartet auf zugeordnete Hintergrundarbeit, aber ein quittierter Abbruch kann den Join freigeben, ohne den benötigten Test erfolgreich abzuschließen. Die dortige synthetische Probe trennt das technische Ende vom fachlichen Votum.
 
 ## 5. Ein kleiner Host-Vertrag
 

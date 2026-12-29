@@ -1,7 +1,7 @@
 ---
 title: "OpenCode: Einrichtung, Projektregeln und überprüfbare Agentenläufe"
 kind: guide
-updated: 2026-12-15
+updated: 2026-12-29
 tags: [opencode, coding-agents, context-engineering, mcp, code-mode]
 ---
 
@@ -55,6 +55,8 @@ Für den ersten Vergleich reichen zwei unabhängige Leseaufträge gegen syntheti
 Für einen OpenCode-Client sind Projektbindung, angezeigter Verlauf und Ordnerfreigaben getrennte Dinge. In OpenCode **2.5.1** spielt `session/load` die gespeicherten Nachrichten erneut aus; `session/resume` und `session/fork` tun das nicht. Alle drei verlangen ein absolutes `cwd` aus demselben Projekt. Ein anderer Pfad wird nicht durch die Sitzungs-ID zulässig.
 
 Die zusätzliche Ordnerliste `additionalDirectories` ist an die Sitzung gebunden. Eine neu übermittelte Liste ersetzt die vorherige; neue Child-Sessions übernehmen die Freigaben bei ihrer Erstellung. Die Regeln für Lesen, Bearbeiten und Shell gelten weiterhin. **Praxischeck:** Beim Wechsel des Clients die gespeicherte Liste und den erwarteten Zugriff separat prüfen, statt aus einem sichtbaren Verlauf Zugriff abzuleiten. Das belegt keine nachträgliche Übertragung oder Entziehung von Freigaben in bereits gestarteten Child-Sessions. [Versionierte ACP-Dokumentation](https://github.com/anomalyco/opencode/blob/v2.5.1/services/site/src/docs/content/cli/acp.mdx#L123-L162), geprüft am 14.12.2026; kein Laufzeittest.
+
+**OpenCode 2.6.7 (separater Quellenstand):** [Subagent-Join und fachlicher Abschluss](../agentic/opencode-autonomer-langlauf.md#opencode-267-subagent-join-ist-keine-fachliche-abnahme) erklärt den experimentellen Join, quittierte Hintergrundarbeit und die Ausnahme persistenter Shells. Ein abgeschlossener Subagent-Report belegt noch keine erfolgreichen Tests.
 
 ## Primärquellen und Pflege
 
