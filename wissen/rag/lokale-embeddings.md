@@ -300,3 +300,22 @@ Lege die Suchvarianten ausdrücklich fest und teste dazu erwartete Treffer **und
 **Folgerung:** Die Grenze entfernt hier E, aber C bleibt über die lexikalische Rangliste vorhanden. Weil D in keiner Kandidatenliste vorkommt, kann RRF D nicht auffinden. Eine vollständige Rangliste der vorhandenen Vektoren ist deshalb kein Nachweis der Abdeckung aller Dokumente. Auch der [geprüfte pgvector-Stand 1.0.0](https://github.com/pgvector/pgvector/blob/5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc/README.md#L889-L919) unterscheidet fehlende und bei Cosine nicht indizierte Nullvektoren; eine erweiterte ANN-Kandidatensuche kann solche Einträge nicht wiederherstellen. Gültige Einträge unter einer gewählten Grenze dagegen wurden in der Probe tatsächlich bewertet und bewusst ausgeschlossen.
 
 **Abnahme für eine Anwendung:** Vorab zulässige Referenzbelege und den Korpusstand festlegen; Indexabdeckung, fehlgeschlagene oder veraltete Vektoren, gültige Treffer unter der modellbezogenen Grenze und RRF-Resultate separat zählen. Für Fragen ohne zulässigen Beleg begründeten Belegverzicht statt eines erfundenen Recall-Werts prüfen. An denselben Fragen die unabhängige FTS-Basis und den Hybridmodus vergleichen, einschließlich Kandidatenbudget, Latenz und Zugriffskontrolle. Eine niedrige Ähnlichkeit nicht als Index- oder Integritätsfehler zählen. Die Indexfrische und der Rechtefilter bleiben getrennte Fail-Kriterien.
+
+## Praxisprobe: Trigram-Teilstrings sind kein universeller Suchvertrag
+
+Eine Code- oder Dokumentensuche soll auch kurze Textteile und Zeichen wie Unterstrich oder Prozent finden. Dafür reicht es nicht, eine Wortsuche durch den FTS5-Trigram-Tokenizer auszutauschen. Die [SQLite-FTS5-Dokumentation](https://www.sqlite.org/fts5.html#the_trigram_tokenizer) unterscheidet MATCH von LIKE/GLOB: MATCH kann keine Teilstrings mit weniger als drei Unicode-Zeichen finden. Für LIKE/GLOB ohne ausreichend lange zusammenhängende Literalfolge kann ein vollständiger Scan notwendig sein; mit ESCAPE ist laut Dokumentation die Trigram-LIKE-Optimierung nicht verfügbar. Die [SQL-LIKE-Semantik](https://www.sqlite.org/lang_expr.html#the_like_glob_regexp_match_and_extract_operators) behandelt Prozent und Unterstrich als Musterzeichen und hat standardmäßig nur ASCII-Case-Folding.
+
+**Eigene Laufzeitprobe, 29.12.2026:** Python 3.12.16 mit SQLite 3.55.0 und C#/.NET 10.0.15 mit Microsoft.Data.Sqlite 10.0.15/SQLite 3.53.3, Linux x64. Dieselben acht fiktiven Texte in einer frischen In-Memory-FTS5-Tabelle mit `tokenize='trigram'`. Je elf gebundene Abfragen, Treffer-ID und Plantext unabhängig pro Adapter geprüft.
+
+| Eingabe/Ausdruck | Beobachtete IDs | Bedeutung |
+| --- | --- | --- |
+| MATCH-Phrase AB / LIKE %AB% | keine / 1, 2 | kurzer Teilstring braucht einen anderen Suchweg |
+| MATCH-Phrase AB_ | 1 | Unterstrich ist im Trigram-Text hier Bestandteil |
+| LIKE %AB_12% / LIKE %AB!_12% ESCAPE '!' | 1, 2 / 1 | Musterzeichen sonst nicht literal |
+| MATCH-Phrase 😀y / x😀y | keine / 3 | UTF-16-Länge darf die Drei-Zeichen-Grenze nicht bestimmen |
+| MATCH-Phrase äpf / LIKE %äpf% | 5, 6 / 6 | unterschiedliche nicht-ASCII-Groß-/Kleinschreibung |
+| LIKE %100%% / LIKE %100!%% ESCAPE '!' | 7, 8 / 7 | auch das Prozent braucht bei literaler Suche Behandlung |
+
+ID 1 enthält AB_12, ID 2 ABX12, ID 3 x😀y, ID 4 xy, ID 5 Äpfel, ID 6 äpfel, ID 7 a100%, ID 8 a100X. Die Planbeschreibungen endeten in beiden Versionen bei MATCH auf M0, bei LIKE ohne ESCAPE auf L0, bei LIKE mit ESCAPE auf einem leeren Indexsuffix. Auch die kurze LIKE-Abfrage hatte L0: Der Plantext allein belegt deshalb keine Nutzung selektiver Trigram-Kandidaten oder einen Performancegewinn. Keine Laufzeitmessung durchgeführt.
+
+**Empfehlung:** Den Suchmodus ausdrücklich definieren: exakte Kennung, Wortsuche, literal gemeinter Teilstring oder bewusstes Wildcard-Muster. Für literal gemeinte LIKE-Muster Escape-Zeichen vor den Wildcards selbst escapen, Parameter binden und ESCAPE-Klausel setzen; eine separate zulässige Kurztextstrategie vorsehen. Bei einer UI in .NET Unicode-Skalarwerte statt String.Length für die Trigram-Mindestlänge berücksichtigen. Keine automatische Normalisierung oder Case-Folding-Garantie aus diesem Beispiel ableiten. Berechtigungen, Vollständigkeit mit realen Dokumenten und fusionaler Ranking-Effekt separat prüfen. [Reproduktionsprobe in Python und C#](../../beispiele/fts5-substring/README.md).
