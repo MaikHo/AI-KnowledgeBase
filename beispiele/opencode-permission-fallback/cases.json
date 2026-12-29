@@ -1,0 +1,10 @@
+[
+  {"id":"saved-cannot-override-deny","agent":[["read","*","ask"]],"session":[["read","blocked","deny"]],"saved":[["read","*","allow"]],"action":"read","resources":["blocked"],"expected":"deny"},
+  {"id":"saved-settles-ask","agent":[["read","*","ask"]],"session":[],"saved":[["read","note","allow"]],"action":"read","resources":["note"],"expected":"allow"},
+  {"id":"saved-other-resource","agent":[["read","*","ask"]],"session":[],"saved":[["read","note","allow"]],"action":"read","resources":["other"],"expected":"ask"},
+  {"id":"session-override-is-ordered","agent":[["read","*","deny"]],"session":[["read","note","allow"]],"saved":[],"action":"read","resources":["note"],"expected":"allow"},
+  {"id":"mixed-resource-deny","agent":[["read","*","ask"],["read","blocked","deny"]],"session":[],"saved":[["read","*","allow"]],"action":"read","resources":["note","blocked"],"expected":"deny"},
+  {"id":"mixed-resource-ask","agent":[["read","*","ask"]],"session":[],"saved":[["read","note","allow"]],"action":"read","resources":["note","other"],"expected":"ask"},
+  {"id":"artifact-needs-named-allow","agent":[["*","*","allow"]],"session":[],"saved":[],"action":"artifact_publish","resources":["fixture"],"expected":"ask"},
+  {"id":"artifact-named-saved-allow","agent":[["*","*","allow"]],"session":[],"saved":[["artifact_publish","fixture","allow"]],"action":"artifact_publish","resources":["fixture"],"expected":"allow"}
+]

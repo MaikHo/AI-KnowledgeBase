@@ -1,7 +1,7 @@
 ---
 title: "Coding-Harness: Erinnerung, Nachweis und Freigabe trennen"
 kind: guide
-updated: 2026-12-13
+updated: 2026-12-29
 tags: [agentic, coding-agenten, opencode, evaluation, architektur]
 ---
 
@@ -232,6 +232,27 @@ Bei einem Projekt mit GitHub Issues, GitLab Issues oder einem anderen vereinbart
 **Kleine Abnahmeprobe (Vorschlag, nicht ausgeführt):** Eine synthetische Markdown-Datei und einen harmlosen Read-Aufruf verwenden. Erstens muss die wirksame Sperre auch bei vorher gespeicherter Erlaubnis greifen. Zweitens darf eine Policy-Ausnahme bei einer frischen Session mit Agent-Regel `ask` nicht still lesen. Drittens bei separater Ausführungsgrenze prüfen, dass ein Ergebnis für die explizit freigegebene Datei möglich ist und eine zweite Testdatei außerhalb des Arbeitsbereichs unzugänglich bleibt. Die ersten beiden Nachweise betreffen Tool-Regeln, der dritte die Worker-Isolation. Tool-Anfrage, Policy-Entscheidung und beobachteten Effekt getrennt protokollieren.
 
 **Handbuchbezug:** [Kapitel 10.1: Sandbox](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/10_Sicherheit_und_Governance/01_Sandbox.md), [Kapitel 10.2: Berechtigungen](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/10_Sicherheit_und_Governance/02_Berechtigungen.md) und die [Threat-Model-Vorlage](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/Templates/ThreatModel.md) trennen konzeptionell Autorisierung, Durchsetzung und Ressourcenrahmen. Die OpenCode-Quellen ergänzen eine konkrete Policy-Kaskade; sie widerlegen diese Trennung nicht. Kein Laufzeit- oder Penetrationstest durchgeführt.
+
+### OpenCode 2.6.7: „Allow always“ ist keine spätere Override-Regel
+
+**Quellenstand 29.12.2026:** Die pauschale Merkhilfe „letzte passende Regel gewinnt“ gilt für die ausdrücklich geordnete Agent-/Session-Regelkette, aber nicht für jede Freigabe. Der [geprüfte OpenCode-Stand v2.6.7](https://github.com/anomalyco/opencode/tree/e78283a2217c8c7501c5b45a4687ab1781f8e8c2) komponiert zwei unterschiedliche Operationen. In [permission/policy.ts](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/src/permission/policy.ts#L69-L145) wird bei `override` die spätere passende Regel wirksam, bei `fallback` hingegen bleibt eine bestehende Entscheidung `deny` oder `allow` erhalten. Nur bei `ask` oder fehlender passender Grundregel kann die zweite Ebene entscheiden. Im [tatsächlichen Service](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/src/permission.ts#L223-L299) kommen gespeicherte Freigaben als projektbezogener Fallback hinzu.
+
+| Situation | Ergebnis im geprüften Regelpfad |
+| --- | --- |
+| Agent erlaubt, spätere Session-Regel verbietet dieselbe Ressource | deny |
+| Konfigurierte Regel verbietet, gespeichertes Allow always erlaubt | deny |
+| Grundregel fragt, gespeicherte Freigabe passt zur konkreten Ressource | allow |
+| Grundregel fragt, gespeicherte Freigabe passt nicht | ask |
+| Mehrere Ressourcen: mindestens eine wird verweigert | deny für den gesamten Check |
+| `artifact_publish`: allgemeines Allow für alle Aktionen | ask, sofern keine ausdrücklich benannte passende Freigabe vorliegt |
+
+Für `artifact_publish` ist der [explizite Sonderfall](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/src/permission/policy.ts#L58-L67) wichtig: Eine Allow-Regel muss diese Aktion tatsächlich beim Namen nennen. Ein entsprechendes gespeichertes Allow kann das tun; ein allgemeines Deny bleibt wirksam. Weitere Managed Policies können eine Operation blockieren, Speichern und Wiederverwenden gespeicherter Freigaben unterbinden oder eine neue obligatorische Zustimmung verlangen. Ein unbeaufsichtigter Aufruf ist keine automatische Erlaubnis.
+
+**Welche Reichweite hat die gespeicherte Entscheidung?** Laut [versionsgebundener Dokumentation](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/services/site/src/docs/content/permissions.mdx#L279-L299) wird bei Allow always nicht notwendigerweise nur der exakte angezeigte Aufruf gespeichert, sondern das vom Tool vorgeschlagene Muster. Es gehört zum Projekt und kann andere Sitzungen im selben Projekt betreffen. Der [Speicheradapter](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/src/permission/saved.ts#L58-L83) legt Projekt-ID, Aktion und Ressource ab; beim [Antwortpfad](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/src/permission.ts#L429-L453) kann eine gespeicherte Zustimmung auch andere bereits wartende, nun vollständig erlaubte Requests erledigen. Diese werden erneut gegen die aktuelle Sitzung, Agent-Regeln und Policy geprüft; verpflichtend manuelle Anfragen werden ausgelassen. Die [Upstream-Gegenprobe](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/test/permission.test.ts#L1031-L1067) lässt den anderen wartenden Request bei inzwischen gesetztem Deny oder fehlender Session unerledigt. Ein gespeicherter Eintrag ist deshalb weder eine globale Freigabe noch ein bloßes Handle für genau einen Aufruf.
+
+**Eigene Gegenprobe:** [C#/Python-Prüfsatz](../../beispiele/opencode-permission-fallback/README.md), acht identische synthetische Fälle je zweimal ausgeführt, Ausgaben bytegleich. Die beiden Eigenimplementierungen unterscheiden nur literale Ressourcen und `*`, geordnete Regeln, Ask-Fallback, benannte Publikationsaktion und Aggregation; sie führen keine Tools aus und enthalten keine vollständige OpenCode-Implementierung, Wildcard-/Pfad-/Policy-Hook- oder DB-Prüfung. Die Originaltests zum [Fallback](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/test/permission.test.ts#L215-L231), [Session-/Saved-Vorrang](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/test/permission.test.ts#L725-L787) und wartenden Requests wurden gelesen, nicht selbst ausgeführt. Kein echter OpenCode-CLI-, Tool- oder Sandbox-Test.
+
+Für den Projekteinsatz: vor einer dauerhaften Zustimmung das genaue vorgeschlagene Muster, das Projekt und die betroffenen Ressourcen prüfen; danach gezielt eine erlaubte und eine verbotene Ressource testen, auch wenn beide im selben Tool-Aufruf stehen. Gespeicherte Einträge bei Rollenwechsel/Widerruf überprüfen und nicht mit einer wiederverwendbaren, unveränderlichen Projektregel verwechseln. Das [Handbuch Kap. 10.2](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/10_Sicherheit_und_Governance/02_Berechtigungen.md) verlangt bereits ursprüngliche Autorisierung und die Durchsetzung am Ressourcenziel; konkrete OpenCode-Fallback-Semantik ist eine Produktvertiefung, kein Widerspruch. Tool-Gates ersetzen weiterhin keine Sandbox.
 
 ## Lernprojekt WalkingLabs: Handoff übernehmen, Kurs-Gates nicht kopieren
 
