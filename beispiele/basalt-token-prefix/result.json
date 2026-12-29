@@ -1,0 +1,50 @@
+{
+  "media_after_clear": {
+    "chars_encoded": 1735,
+    "cpu_prefix_hits": 2,
+    "cpu_prefix_misses": 2,
+    "gpu_kv_reuse": null,
+    "serialized_token_payload": true,
+    "token_count": 1679
+  },
+  "media_append": {
+    "chars_encoded": 63,
+    "cpu_prefix_hits": 2,
+    "cpu_prefix_misses": 1,
+    "gpu_kv_reuse": null,
+    "serialized_token_payload": true,
+    "token_count": 1679
+  },
+  "media_first": {
+    "chars_encoded": 1682,
+    "cpu_prefix_hits": 0,
+    "cpu_prefix_misses": 1,
+    "gpu_kv_reuse": null,
+    "serialized_token_payload": true,
+    "token_count": 1637
+  },
+  "media_repeat": {
+    "chars_encoded": 10,
+    "cpu_prefix_hits": 1,
+    "cpu_prefix_misses": 1,
+    "gpu_kv_reuse": null,
+    "serialized_token_payload": true,
+    "token_count": 1637
+  },
+  "text_first": {
+    "chars_encoded": 1667,
+    "cpu_prefix_hits": null,
+    "cpu_prefix_misses": null,
+    "gpu_kv_reuse": null,
+    "serialized_token_payload": false,
+    "token_count": 1625
+  },
+  "text_repeat": {
+    "chars_encoded": 1667,
+    "cpu_prefix_hits": null,
+    "cpu_prefix_misses": null,
+    "gpu_kv_reuse": null,
+    "serialized_token_payload": false,
+    "token_count": 1625
+  }
+}
