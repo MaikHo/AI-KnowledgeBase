@@ -1,7 +1,7 @@
 ---
 title: "Technische Grundlagen: Was beim Arbeiten mit einem Coding-Agenten passiert"
 kind: guide
-updated: 2026-12-29
+updated: 2026-12-30
 tags: [agentic-ai, coding-agents, orchestration, evaluation, software-engineering]
 ---
 
@@ -162,6 +162,38 @@ Obwohl das erste und letzte Ticket früher fertig sind, bleibt die nach Anlaufph
 **Messplan statt Effizienzversprechen:** Für einen Pilot ähnliche kleine Änderungstypen vorab definieren und Ende-zu-Ende-Auftragsdauer bis fachlicher Abnahme bzw. tatsächlicher Lieferung, Warte- und Bearbeitungszeit je Stufe, offene Review-Warteschlange, Nacharbeit, fehlgeschlagene Läufe, Eingriffe und Kosten erfassen. Nutzungs- und Qualitätsmetriken gemeinsam betrachten. Die [DORA-Delivery-Metrik Change Lead Time](https://dora.dev/guides/dora-metrics/) beginnt dagegen beim Commit und endet beim Produktionsdeployment; sie ist nicht identisch mit der hier betrachteten Dauer ab Fachanforderung. Auch DORA-Deployments sind nicht automatisch einzelne fachliche Aufträge. Vor dem Vergleich klare Eintritts-/Endpunkte, Beobachtungsfenster, gleiche Qualitätsschwelle und Stopps für irreversible Risiken bestimmen.
 
 Die [METR-Originalstudie von Juli 2025](https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/) randomisierte 246 eigene Aufgaben erfahrener Open-Source-Entwickler (16 Teilnehmer): KI-erlaubte Aufgaben dauerten im untersuchten frühen-2025-Setting im Mittel 19 % länger, während die Entwickler danach subjektiv weiterhin glaubten, schneller gewesen zu sein. Nicht übertragen auf heutige Agenten, beliebige Projekte oder ganze Lieferketten. Im [METR-Update vom Februar 2026](https://metr.org/blog/2026-02-24-uplift-update/) erläutern die Forschenden Auswahlverzerrungen bei Teilnehmern und Aufgaben sowie Probleme der Zeitzuordnung bei parallelen Agenten. Die späteren Schätzungen sind deshalb keine belastbare aktuelle pauschale Beschleunigungsrate. Reale Leistungsverbesserungen, Fachqualität und Betriebskosten müssen im konkreten Prozess nachgewiesen werden.
+
+### Empirische Gegenprobe: Mehr Starts sind nicht mehr Abschlüsse
+
+**Quellenprüfung am 30.12.2026:** Das [Working Paper von Lyttelton, Massenkoff und Wilmers (Dezember 2026), Abb. 2, Tab. S2–S3](https://www.anthropic.com/research/working-papers/2026-03/coding-agents-in-the-social-sciences.pdf) untersuchte 1.208 quantitative Sozialwissenschaftler an nordamerikanischen Hochschulen. Von 960 zuvor nicht regelmäßig mit Coding-Agenten arbeitenden Teilnehmern erhielten zufällig 400 zwei Monate Claude-Max-Zugang und ein Tutorial. Die nach sechs Monaten erhobenen Resultate vergleichen die Zuteilung, nicht eine erzwungene Nutzung; auch Kontrollteilnehmer konnten Agenten verwenden. Die 248 frühen Nutzer wurden nicht randomisiert.
+
+| Primäre Zielgröße (790 Beobachtungen) | Effekt der Zuteilung, publiziert | Eigene ungefähre 95-%-Wald-Spanne |
+| --- | --- | --- |
+| Neu begonnene empirische Projekte | +13,6 % | +3,9 bis +24,4 % |
+| Herausgegebene Arbeiten (Working Papers, Erst- und Wiedereinreichungen) | +3,5 % | −6,5 bis +14,7 % |
+
+Die zweite Spanne enthält Null: Ein zusätzlicher Abschlussgewinn ist nicht statistisch nachgewiesen; das bedeutet weder einen exakt fehlenden Effekt noch schließt es spätere Gewinne aus. Bei der beobachteten Early-Adopter-Gruppe lagen die Schätzungen unter der Hauptspezifikation höher (+24,3 % Starts, +27,5 % herausgegebene Arbeiten); alternative Kontrollen verändern sie deutlich. Diese Unterschiede belegen keine kausale Wirkung. Papierqualität und hypothetischer Aufwand wurden durch ein LLM bewertet, nicht durch eine unabhängige fachliche Endabnahme. Die Studie ist ein Working Paper in einem bestimmten Forschungsfeld, mit begrenzter Beobachtungszeit und freiwilliger Panelteilnahme.
+
+**Eigene Rechenprüfung:** Die Log-Koeffizienten und Standardfehler aus Tab. S2, Spalten 2 und 4, mit Python umgerechnet:
+
+```python
+from math import expm1
+
+for beta, se in ((0.128, 0.046), (0.035, 0.052)):
+    print([round(100 * expm1(x), 1)
+           for x in (beta, beta - 1.96 * se, beta + 1.96 * se)])
+```
+
+Ergebnis: `[13.7, 3.9, 24.4]` und `[3.6, -6.5, 14.7]`. Rundung der publizierten Koeffizienten erklärt die kleinen Abweichungen zu den Tabelleneffekten. Das sind Näherungen mit Normalquantil und bereits publizierten Standardfehlern, keine aus Individualdaten erneut geschätzten Effekte oder reproduzierte Randomisierung.
+
+**Übertragung als Messvorschlag, nicht als Softwareentwicklungs-Benchmark:** Ein schnellerer Coding-Schritt ist nützlich, kann aber die nächste nicht beschleunigte Stufe belasten. In einem Pilot mit einem festgelegten Arbeitsbestand messen:
+
+- Pro fachlicher Auftrags-ID zunächst Aufnahme und verbindliche Akzeptanzkriterien festhalten; Implementierung, Review, Integration und Auslieferung getrennt zeitstempeln.
+- In demselben Zeitfenster gestartete und akzeptierte Aufträge, Überhang zu Beginn und Ende sowie Alter wartender Arbeiten ausweisen. Abschlüsse aus dem Altbestand nicht als Quote der in diesem Fenster begonnenen Aufgaben ausgeben; hierfür eine feste Startkohorte über genügend Zeit beobachten.
+- Bei wachsendem Überhang zuerst die tatsächlich limitierende Stufe ermitteln. Neue Starts begrenzen, wenn vorhandene Arbeiten an Review oder Abnahme warten; Sicherheitsgates und Qualitätsanforderungen bleiben bestehen.
+- Erst nach einem Vergleich mit gleicher Auftragsklasse, gleicher Definition von fertig und vergleichbarem Beobachtungszeitraum eine Verbesserung des Gesamtprozesses behaupten.
+
+Die Studie misst keine Software-Merges, kein lokales Modell und keine Wirkung eines bestimmten Worker-Limits. Der oben beschriebene Messvorschlag muss im jeweiligen Prozess noch erprobt werden. [Begleitbericht der Autoren vom 07.12.2026](https://www.anthropic.com/research/social-science-rct).
 
 **Handbuchabgleich:** [Kapitel 7.3, Software Factories](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/03_Software_Factories.md) unterscheidet bereits akzeptierte Änderungen pro Zeit von gleichzeitig aktiven Agenten, enthält Nacharbeitsquote und unabhängige Gates. Der Extrakt vertieft die Messgrenzen, ohne das Handbuch als Messstudie zu behandeln. Kein nachgewiesener Widerspruch, kein Handbuchänderungsauftrag. Weitere [Stückkosten und Kapazitätsgrenzen](factory-zugangswege-und-stueckkosten.md).
 
