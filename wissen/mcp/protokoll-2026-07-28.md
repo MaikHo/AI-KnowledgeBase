@@ -1,7 +1,7 @@
 ---
 title: "MCP 2026-07-28: Protokollzustand und Anwendungszustand trennen"
 kind: guide
-updated: 2026-12-21
+updated: 2026-12-29
 tags: [mcp, tool-use, architecture, authorization]
 ---
 
@@ -99,3 +99,24 @@ Bestehende Sprungmarken bleiben erhalten und führen zu den ausgelagerten Artike
 **Synthetische Gegenprobe.** Zwei JSON-Seiten: Die erste liefert `alpha` samt leerem Cursor, die zweite `beta` ohne Cursor. Python und .NET erhalten mit dem jeweiligen Nulltest beide Namen und geben exakt `""` weiter. Die Negativkontrollen `if not cursor` und `string.IsNullOrEmpty(cursor)` stoppen nach `alpha`. Außerdem wurde in beiden Varianten der Einseitenfall ohne Cursor geprüft. Das sind Tests des JSON- und Abbruchvertrags, keine MCP-SDK-, Server- oder Modellläufe.
 
 **Für einen eigenen Host:** Cursor nicht auswerten, normalisieren oder mit Werkzeugberechtigungen verwechseln. Für den gesamten Listenabruf ein Zeit- oder Seitenbudget setzen und eine abgebrochene Liste als unvollständig markieren, statt fehlende Elemente als entfernt zu behandeln. Serverwechsel, Cache-Aktualität und Berechtigung beim späteren Tool-Aufruf getrennt prüfen.
+
+
+### MCP: JSON-Struktur ist noch kein gültiger UTF-8-Text
+
+**Quellenstand: 29.12.2026.** Beim C# SDK 2.5.0 kann die JSON-Struktur bereits gelesen sein, obwohl ein späterer Zugriff auf einen String oder auf einen Objektschlüssel noch scheitert. Im [gepinnten Servercode](https://github.com/modelcontextprotocol/csharp-sdk/blob/4e4544d127659e0966aeaa404c12932cc0e1572f/src/ModelContextProtocol.Core/Server/McpServerImpl.cs#L309-L346) umfasst der Schutz deshalb sowohl den Zugriff auf `params._meta` als auch die Versionsauswertung. In 2.4.1 fehlte diese Fehlerbehandlung an dieser Stelle. Auch die [Telemetrie-Auswertung](https://github.com/modelcontextprotocol/csharp-sdk/blob/4e4544d127659e0966aeaa404c12932cc0e1572f/src/ModelContextProtocol.Core/McpSessionHandler.cs#L1095-L1112) behandelt nicht lesbare Werte nur als fehlende Tags, statt die eigentliche Fehlerbehandlung zu ersetzen.
+
+**Protokollpolicy bleibt getrennt:** Die [Versionsentscheidung im SDK 2.5.0](https://github.com/modelcontextprotocol/csharp-sdk/blob/4e4544d127659e0966aeaa404c12932cc0e1572f/src/ModelContextProtocol.Core/Server/McpServerImpl.cs#L233-L306) verlangt bei modernem Pfad weiterhin lesbare Versionsmetadaten. Auf dem noch nicht festgelegten Legacy-Pfad kann der SDK-Code dagegen eine nicht lesbare Version ignorieren und warnen. Die [Upstream-Tests](https://github.com/modelcontextprotocol/csharp-sdk/blob/4e4544d127659e0966aeaa404c12932cc0e1572f/tests/ModelContextProtocol.Tests/Server/UnreadablePeerJsonTests.cs#L75-L126) unterscheiden entsprechend eine reguläre Legacy-Antwort und `InvalidParams` auf dem modernen Pfad. Das sind gelesene Upstream-Tests, keine eigenen SDK-Laufzeittests. Die [MCP-Versionierungsregeln 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning) verlangen eine deklarierte Revision pro Anfrage.
+
+**Eigene Laufzeitprobe:** .NET 10.0.404 SDK, Linux x64; `System.Text.Json.Nodes.JsonNode.Parse(byte[])` und anschließend expliziter String-Zugriff. Python prüft dieselben synthetischen Bytes strikt vor `json.loads`. Bei beiden werden die erwarteten Ergebnisse tatsächlich geprüft:
+
+| Fall | .NET Struktur | .NET Zugriff | Strikte UTF-8-Prüfung (.NET/Python) |
+| --- | --- | --- | --- |
+| Normale Revision und gültiger Unicode-Text (2 Fälle) | OK | Text unverändert | OK |
+| Feld fehlt / ist Zahl (2 Fälle) | OK | Kein String | OK |
+| Nicht dekodierbarer String-Wert | OK | InvalidOperationException | Abgelehnt |
+| Nicht dekodierbarer Schlüssel im verschachtelten Objekt | OK | InvalidOperationException | Abgelehnt |
+| Nicht dekodierbarer Schlüssel im äußeren Objekt | OK | InvalidOperationException | Abgelehnt |
+
+Die letzte Zeile ist wichtig: Schon beim Nachschlagen eines anderen Schlüssels kann der Zugriff scheitern. Die Probe belegt weder einen Netzwerktransport noch eine MCP-Sicherheitslücke, und der Unicode-Text im Beispiel ist keine unterstützte MCP-Revision.
+
+**Praxis:** Bei einem eigenen Byte-Transport die begrenzte Eingabe vor der JSON- und fachlichen Validierung strikt als UTF-8 dekodieren; fehlende, nicht unterstützte und nicht lesbare Protokollversionen getrennt bewerten. Telemetrie darf weder einen Aufruf autorisieren noch eine notwendige Ablehnung verhindern. Wenn eine moderne Revision vorgeschrieben ist, einen Legacy-Fallback nicht stillschweigend als Erfolg behandeln. [Reproduktionscode mit sieben Fällen je Sprache](../../beispiele/mcp-json-decode/README.md).
