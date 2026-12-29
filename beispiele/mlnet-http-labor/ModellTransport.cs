@@ -12,8 +12,10 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.ML;
 
 // Zwei synthetische Eingaben aus der bestehenden CLI. Nur lokaler Modelltransport.
-if (args.Length != 1)
-    throw new ArgumentException("Aufruf: dotnet run ModellTransport.cs -- <Artefaktordner>");
+if (args.Length is < 1 or > 2 || (args.Length == 2 && args[1] is not ("takt" or "takt-pause")))
+    throw new ArgumentException("Aufruf: dotnet run ModellTransport.cs -- <Artefaktordner> [takt|takt-pause]");
+var takt = args.Length == 2;
+var pause = takt && args[1] == "takt-pause";
 
 var vertrag = JsonSerializer.Deserialize<Modellstand>(
     File.ReadAllText(Path.Combine(args[0], "entscheidung.json")))
@@ -45,11 +47,14 @@ var queue = Channel.CreateBounded<Auftrag>(new BoundedChannelOptions(1)
 
 app.MapPost("/anfrage/{id:int}", async (int id, HttpContext http) =>
 {
-    if (id is < 1 or > 2)
+    if (id < 1 || id > (takt ? 200 : 2))
         return Results.BadRequest();
     var auftrag = new Auftrag(id, Stopwatch.GetTimestamp(), http.RequestAborted);
     if (!queue.Writer.TryWrite(auftrag))
+    {
+        Protokoll(id, "abgewiesen");
         return Results.Json(new { id, stand = "abgewiesen" }, statusCode: 503);
+    }
     var antwort = await auftrag.Ende.Task.WaitAsync(stop);
     return antwort is null ? Results.StatusCode(499) : Results.Ok(antwort);
 });
@@ -66,27 +71,47 @@ finally
     catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
 }
 
+void Protokoll(int id, string stand)
+{
+    if (takt)
+        Console.WriteLine(JsonSerializer.Serialize(new { id, stand }));
+}
+
 async Task Verarbeiten()
 {
     await foreach (var a in queue.Reader.ReadAllAsync(stop))
     {
+        var workerStart = Stopwatch.GetTimestamp();
         if (a.Abbruch.IsCancellationRequested)
         {
+            Protokoll(a.Id, "vor-worker-bereits-abgebrochen");
             a.Ende.TrySetResult(null);
             continue;
         }
         try
         {
-            var eingabe = Eingabe(a.Id);
+            var pauseStart = Stopwatch.GetTimestamp();
+            if (pause && a.Id == 1)
+                await Task.Delay(TimeSpan.FromMilliseconds(80), stop);
+            var pauseMs = Stopwatch.GetElapsedTime(pauseStart).TotalMilliseconds;
+            if (a.Abbruch.IsCancellationRequested)
+            {
+                Protokoll(a.Id, "vor-predict-abgebrochen");
+                a.Ende.TrySetResult(null);
+                continue;
+            }
+            var eingabe = Eingabe((a.Id - 1) % 2 + 1);
             var rechenstart = Stopwatch.GetTimestamp();
             var score = vorhersage.Predict(eingabe).Probability;
             var rechenzeit = Stopwatch.GetElapsedTime(rechenstart).TotalMilliseconds;
             a.Ende.TrySetResult(new Antwort(a.Id, hash, score, vertrag.Threshold,
                 score >= vertrag.Threshold, Stopwatch.GetElapsedTime(a.Aufgenommen, rechenstart).TotalMilliseconds,
-                rechenzeit));
+                rechenzeit, Stopwatch.GetElapsedTime(a.Aufgenommen, workerStart).TotalMilliseconds, pauseMs));
+            Protokoll(a.Id, "berechnet");
         }
         catch (Exception fehler)
         {
+            Protokoll(a.Id, "fehler");
             a.Ende.TrySetException(fehler);
         }
     }
@@ -99,4 +124,4 @@ sealed record Auftrag(int Id, long Aufgenommen, CancellationToken Abbruch)
 }
 
 sealed record Antwort(int Id, string ModellSha256, float Wahrscheinlichkeit, double Schwelle,
-    bool Pruefhinweis, double BisPredictMs, double PredictMs);
+    bool Pruefhinweis, double BisPredictMs, double PredictMs, double BisWorkerMs, double PauseMs);

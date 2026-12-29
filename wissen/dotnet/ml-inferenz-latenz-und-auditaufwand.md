@@ -1,7 +1,7 @@
 ---
 title: "ML lokal messen: Vorhersagelatenz und Aufwand pro geprüftem Fall"
 kind: guide
-updated: 2026-12-10
+updated: 2026-12-29
 tags: [dotnet, csharp, python, machine-learning, mlnet, evaluation]
 ---
 
@@ -135,3 +135,41 @@ Der Artefaktordner muss für das Training neu sein; die CLI überschreibt kein v
 **Einordnung:** Die erste vollständige HTTP-Antwort dauerte in diesen beiden Läufen rund 73–74 ms, die zweite rund 1,8–2,8 ms; `Predict` lag separat bei rund 0,015–0,056 ms. Das sind vier Einzelbeobachtungen, keine Latenzverteilung. Der erste Modellaufruf war bereits vor dem Start des HTTP-Servers warmgelaufen. Daraus folgt nur, dass hier selbst bei warmem Modell mehr Zeit im gesamten Dienstpfad als in `Predict` anfiel. Die Differenz lässt sich damit noch nicht auf HTTP, Serialisierung, Laufzeit oder Betriebssystem aufteilen. `bisPredictMs` umfasst die Wartezeit und die lokale Eingabevorbereitung ab Erzeugung des Auftrags; es ist keine reine Queue-Metrik. Client- und Serverdauer stammen aus ihren jeweiligen monotonen Uhren; absolute Zeitstempel werden nicht verglichen.
 
 **Nächster Versuch:** Den bereits beschriebenen offenen Solltakt anwenden und Start-/Abbruch-/Abweisungsbilanz je ID mit dem echten Modell prüfen. Erst dann Verteilungen nach Ankunftsrate und Last berichten. Einen nicht threadsicheren [PredictionEngine](https://learn.microsoft.com/en-us/dotnet/api/microsoft.ml.predictionengine-2?view=ml-dotnet) nicht für parallele HTTP-Requests direkt freigeben. Die hier benutzte Ein-Worker-Anordnung ist eine Laborentscheidung, keine Produktionsvorgabe. Die Trennung von Qualität und Latenz folgt dem [Handbuch zur Evaluation](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md); der CLI-Vergleich belegt Auslieferung für zwei feste Eingaben, keine neue Bewertung der Modellqualität.
+
+
+## Reale HTTP-Solltaktprobe: geringe Predict-Zeit ist keine hohe Annahmerate
+
+**Tatsächlich ausgeführt am 29.12.2026:** Linux x64, .NET SDK 10.0.404, ML.NET 5.0.0, Python 3.12.16; neu trainiertes synthetisches Modell mit SHA-256 `C67B0E59B1BC3D24A56FF0DB94B09F1BFCD8E8069BB34DFE372BAE6A4736607E`, Schwelle 0,35, CLI-Scores 0,014 und 0,760. Dieselbe Datei wurde in allen Versuchen verwendet. Die Schwelle und Scores des älteren Trainingslaufs oben bleiben historische Beobachtungen. Ein neu trainiertes Modell muss gegen seine eigenen Artefakte und CLI-Referenzen geprüft werden.
+
+Der [vorhandene C#-Endpunkt](../../beispiele/mlnet-http-labor/ModellTransport.cs) hat nun zusätzlich zwei datensparsame Labormodi `takt` und `takt-pause`. Der alte Zwei-Eingaben-Vertrag wurde in zwei neuen Serverprozessen erneut geprüft (je zwei vollständige Antworten). Im Taktmodus ist die URL-ID die Anfrage-ID, ungerade und gerade IDs wählen abwechselnd die beiden bekannten Eingaben. Ein aufgewärmter `PredictionEngine` bleibt im einzigen Worker; der eine Queue-Platz bleibt begrenzt. Für das Pauseprofil verzögert der Worker ID 1 vor `Predict` künstlich um 80 ms. Der Client [plant unabhängig vom Ende vorheriger Anfragen](../../beispiele/mlnet-http-labor/takt-transport.py) 40 IDs im 2- oder 20-ms-Raster. Vier eigene Client-Slots verhindern einen unbeschränkten ThreadPool-Auftragsstau; im Kontrollprofil ist es nur ein Slot. Ein belegter Client-Slot ist keine Server-Abweisung.
+
+Folgende Beobachtungen sind für jede ID getrennt: geplante Zeit bis Clientstart, tatsächlicher Clientstart bis vollständiger Body; serverseitig Aufnahme bis Workerstart, modellfremde Verzögerung bis `Predict`, die eigentliche `Predict`-Dauer und ein terminaler Serverzustand. Antwort-ID, Modell-Hash, Schwellwert, Score (Toleranz entsprechend dem gerundeten CLI-Score) und die Entscheidung werden für jede gültige Antwort geprüft. Client- und Serveruhr werden nie über Prozessgrenzen subtrahiert.
+
+| 40 Soll-IDs je Lauf, sofern nicht anders angegeben | Gültig L1/L2 | HTTP 503 L1/L2 | Nicht gestartet L1/L2 | p95 Clientstart bis Body, nur gültige Antworten, ms L1/L2 | p95 Soll bis Body, ms L1/L2 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 20 ms, 4 Slots, ohne Pause | 40/40 | 0/0 | 0/0 | 1,465/1,328 | 1,652/2,034 |
+| 2 ms, 4 Slots, ohne Pause | 39/38 | 1/2 | 0/0 | 0,823/1,092 | 1,069/1,697 |
+| 2 ms, 4 Slots, 80-ms-Workerpause | 2/3 | 38/36 | 0/1 | 85,120/88,213 | 85,605/90,379 |
+| 2 ms, 1 Slot, 80-ms-Workerpause | 1/1 | 0/0 | 39/39 | 87,870/85,020 | 88,472/85,564 |
+| 1 Soll-ID, 20-ms-Socket-Timeout, Workerpause | 0/0 | 0/0 | 0/0 | nicht definiert | nicht definiert |
+
+Im letzten Profil trat in beiden Läufen bei ID 1 ein Client-Timeout auf; die serverseitige Prüfung bestätigte einen Abbruch **vor** `Predict`. Das ist kein Nachweis dafür, dass ein bereits laufender synchroner Modellaufruf unterbrochen werden kann. Bei vier Slots und Pause zeigte die Queue-p95 79,605/79,482 ms, die Predict-p95 dagegen 0,030/0,029 ms; die tatsächlich gemessene künstliche Pause lag bei 80,773/81,026 ms. Bei den Profilen mit nur 1–3 gültigen Antworten ist ein p95 nur die Maximalbeobachtung der kleinen Stichprobe, keine belastbare Verteilung.
+
+**Gegenbefund:** Zwei frühere Versuche mit 2-ms-Takt, beabsichtigtem Timeout der ersten ID und vier Slots lieferten überhaupt keinen Timeout: ID 1 war in beiden Läufen mit 503 zurückgekommen, weil sie den Worker nicht erreichte. Eine Soll-ID bestimmt nicht die tatsächliche Netzwerk-/Aufnahmereihenfolge. Deshalb wurde der Timeout-Fall getrennt mit einer einzelnen Soll-ID geprüft. Auch der scheinbar schnellere p95 bei 2 ms ohne Pause ist kein Beweis höherer Dienstqualität: Die jeweils 1/2 abgewiesenen IDs fehlen in der Erfolgsstichprobe. Die zusätzlich geplanten, aber nicht gestarteten IDs fehlen selbst in der Serverbilanz. Eine Aussage über die reale Annahmerate benötigt beide Nenner.
+
+**Reproduktion:** Den Artefaktordner und die CLI-Ausgabe wie oben neu erzeugen. Je Profil einen frischen Server starten; optional ID 100 vor dem Messfenster mit einer vollständigen HTTP-Antwort aufwärmen (nicht Teil der 40 IDs). Die serverseitige Ausgabe enthält die Loopback-Adresse und danach JSON-Zeilen. Den ausgelesenen Port in einem zweiten Terminal einsetzen:
+
+```bash
+dotnet run --file beispiele/mlnet-http-labor/ModellTransport.cs -- /tmp/mlnet-http-modell takt-pause | tee server.log
+# zweites Terminal, tatsächlichen Port einsetzen:
+curl -fsS -X POST http://127.0.0.1:PORT/anfrage/100
+python3 beispiele/mlnet-http-labor/takt-transport.py http://127.0.0.1:PORT /tmp/mlnet-http-modell /tmp/mlnet-cli.txt --takt-ms 2 > client.jsonl
+# Server nach vollständigen terminalen Logzeilen beenden; dann:
+python3 beispiele/mlnet-http-labor/takt-auswertung.py client.jsonl server.log
+```
+
+Ohne Verzögerung `takt` verwenden. Für die Kontrollprofile `--client-slots 1` bzw. `--anzahl 1 --erste-timeout-ms 20` setzen (beim zweiten Auswerter ebenfalls `--anzahl 1` angeben). Der Socket-Timeout ist keine absolute Ende-zu-Ende-Deadline für beliebig gestückelte Antworten. Keine unsicheren Weiterleitungen oder produktive Netzverbindungen. Der Auswerter prüft die exakte ID-Abdeckung, Ablehnungs-/Berechnungsbelege und die Abwesenheit nicht gestarteter IDs im Serverlog; er unterscheidet beim Timeout fehlende Serverbelege von einem beobachteten Abbruch. Bewusst doppelte Client-ID und entfernter Serverbeleg wurden getrennt als Fehler zurückgewiesen.
+
+**Prüfumfang:** 10 frische Takt-Serverläufe mit 322 Soll-IDs, zusätzlich zwei frische Legacy-Serverläufe mit je zwei Anfragen. [Rohdaten samt Auswertung und Modellmetadaten](../../beispiele/mlnet-http-labor/takt-messdaten-2026-12-29.json), [Client](../../beispiele/mlnet-http-labor/takt-transport.py) und [Auswerter](../../beispiele/mlnet-http-labor/takt-auswertung.py). Kein echter Benutzerverkehr, kein GPU-/Mehrworker-/Langzeitlasttest und keine Produktions-SLO. Die im Labor beobachteten Abweisungen und der künstliche Stillstand sind kein universeller Durchsatz- oder Latenzbenchmark. Eine nächste Messung muss tatsächliche Verteilung, Warm-up, parallele Modelle, Abbruch während der Berechnung und Hardware separat betrachten.
+
+Quellenprüfung: [PredictionEngine](https://learn.microsoft.com/en-us/dotnet/api/microsoft.ml.predictionengine-2?view=ml-dotnet), [.NET Channels, Full-Mode](https://learn.microsoft.com/en-us/dotnet/core/extensions/channels#full-mode-behavior), [ASP.NET Core 10, RequestAborted](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/use-http-context?view=aspnetcore-10.0#requestaborted), [Python 3.12, perf_counter_ns](https://docs.python.org/3.12/library/time.html#time.perf_counter_ns). Diese Quellen erläutern die Verträge; alle Zahlen oben stammen aus dem eigenen beschriebenen Loopback-Lauf.
