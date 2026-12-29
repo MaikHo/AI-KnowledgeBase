@@ -1,0 +1,97 @@
+{
+  "credential_order": [
+    "none",
+    "fixture_key"
+  ],
+  "routes": [
+    {
+      "path": "/",
+      "api": [
+        404,
+        404
+      ],
+      "web": [
+        200,
+        200
+      ]
+    },
+    {
+      "path": "/health",
+      "api": [
+        200,
+        200
+      ],
+      "web": [
+        200,
+        200
+      ]
+    },
+    {
+      "path": "/openapi.json",
+      "api": [
+        200,
+        200
+      ],
+      "web": [
+        200,
+        200
+      ]
+    },
+    {
+      "path": "/v1/models",
+      "api": [
+        401,
+        200
+      ],
+      "web": [
+        404,
+        404
+      ]
+    },
+    {
+      "path": "/metrics",
+      "api": [
+        401,
+        200
+      ],
+      "web": [
+        404,
+        404
+      ]
+    },
+    {
+      "path": "/status",
+      "api": [
+        404,
+        404
+      ],
+      "web": [
+        401,
+        200
+      ]
+    },
+    {
+      "path": "/api/monitor",
+      "api": [
+        404,
+        404
+      ],
+      "web": [
+        401,
+        200
+      ]
+    }
+  ],
+  "preflight_status_and_cors_allowed": {
+    "own_page": [
+      204,
+      true
+    ],
+    "unlisted_origin": [
+      204,
+      false
+    ]
+  },
+  "http_assertions": 30,
+  "model_run": false
+}

@@ -1,8 +1,8 @@
 ---
 title: "Localhost garantiert weder lokale Inferenz noch einen flüchtigen Chat"
 kind: guide
-updated: 2026-12-24
-tags: [ollama, lm-studio, local-first, dotnet, datenschutz]
+updated: 2026-12-29
+tags: [ollama, lm-studio, basalt, local-first, dotnet, datenschutz]
 description: "Zieladresse, Inferenzort und serverseitigen Chatverlauf getrennt prüfen."
 ---
 
@@ -45,3 +45,33 @@ Ein explizites Verbindungsprofil sollte nicht nur den **normalisierten** Host mi
 [Reproduktionsprobe C# und Python](https://github.com/MaikHo/AI-KnowledgeBase/tree/main/beispiele/endpoint-ipv4-vertrag): 24.12.2026 unter Linux mit .NET SDK 10.0.404 und CPython 3.12.16 ausgeführt (je elf synthetische Fälle). Es wurden ausschließlich Zeichenketten geparst, keine DNS-Abfragen, Netzwerkzugriffe, Modellaufrufe oder Prüfungen eines konkreten Adapters durchgeführt. Die Probe belegt Unterschiede der Parser und die vorgeschlagene enge IPv4-Regel, nicht einen bereits eingetretenen Zugriffs- oder Datenschutzfehler.
 
 Primärquellen zur Parser-Implementierung: [.NET 10.0.0: IPv4AddressHelper, nicht kanonische Adressen](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/Common/src/System/Net/IPv4AddressHelper.Common.cs#L213-L255), [.NET 10.0.0: IPAddressParser](https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Net.Primitives/src/System/Net/IPAddressParser.cs#L24-L40), [CPython 3.12.16: _parse_octet](https://github.com/python/cpython/blob/v3.12.16/Lib/ipaddress.py#L1214-L1245). Der .NET-Quellstand erklärt den Mechanismus; die Laufzeitmessung erfolgte mit dem oben genannten SDK.
+
+
+## Basalt 0.12.0: Zwei Listener sind keine zwei Benutzerrollen
+
+Beim Anschluss eines lokalen Inferenzservers an einen Coding-Agenten oder Web-Client muss man mindestens drei Dinge auseinanderhalten: welche Netzwerkadresse erreichbar ist, welche HTTP-Routen ein Listener anbietet und wer sie benutzen darf. Das nachfolgende Beispiel ist der [geprüfte Basalt-Release v0.12.0](https://github.com/jesdga95/basalt/tree/09a63c28966a905ba28752d74fd99a7ce970c961), nicht die Konfiguration eines bestehenden Servers.
+
+- **Bindung:** Laut [Konfigurationsreferenz](https://github.com/jesdga95/basalt/blob/09a63c28966a905ba28752d74fd99a7ce970c961/docs/configuration/index.md) ist `host` standardmäßig `127.0.0.1`. Ohne `web-port` bedient ein Listener beide Oberflächen. Wird ein eigener Web-Port konfiguriert, ist dessen Standardadresse ebenfalls Loopback; `web-host` erfordert einen Web-Port und dieser muss vom API-Port abweichen ([Startprüfung](https://github.com/jesdga95/basalt/blob/09a63c28966a905ba28752d74fd99a7ce970c961/serve/server.py#L129-L142)).
+- **Routen:** Die [Handler-Trennung](https://github.com/jesdga95/basalt/blob/09a63c28966a905ba28752d74fd99a7ce970c961/serve/handler.py#L109-L131) beschränkt Verwaltungs-/Monitoring-Routen auf den Web-Listener, Client-APIs und Metriken auf den API-Listener; Health und OpenAPI-Dokumentation sind auf beiden vorgesehen. Ein 404 der falschen Oberfläche ist kein Authentifizierungsfehler.
+- **Authentifizierung:** Der gleiche konfigurierte API-Key gilt für beide Listener. Laut [Originalcode](https://github.com/jesdga95/basalt/blob/09a63c28966a905ba28752d74fd99a7ce970c961/serve/handler.py#L444-L452) werden dokumentierte Bearer- bzw. x-api-key-Header geprüft; ohne Key-Konfiguration ist diese Prüfung nicht wirksam. Die Konfigurationsreferenz sieht ausschließlich die Kommandozeilenoption `api-key` **oder** `api-key-file` vor, keine Ablage im JSON-Konfigurationsfile. Bevorzuge eine separat zugriffsgeschützte Schlüsseldokumentation bzw. -datei; keine Geheimnisse in Logs oder Repositorys. Ein gemeinsamer Key ist keine Benutzer-, Rollen-, Standort- oder Mandantenidentität.
+- **Browsergrenze:** `OPTIONS` benötigt im [geprüften Handler](https://github.com/jesdga95/basalt/blob/09a63c28966a905ba28752d74fd99a7ce970c961/serve/handler.py#L341-L373) keinen Key. Ob ein Browser eine Herkunft verwenden darf, hängt vom passenden CORS-Header ab, nicht von HTTP 204 allein. Host-/Origin-Schutz und Key-Prüfung sind verschiedene Mechanismen, und ein SDK ohne Origin-Header ist kein Browser. Ohne Key ist der Server deshalb nicht durch CORS authentifiziert. Die [Originaltests zu Host und Origin](https://github.com/jesdga95/basalt/blob/09a63c28966a905ba28752d74fd99a7ce970c961/serve/tests/test_security.py#L227-L287) prüfen beide Varianten explizit.
+
+**Eigene ausgeführte Loopback-Matrix:** Je Statuspaar zuerst ohne, dann mit dem synthetischen Testkey, zwei getrennte Listener. Keine echten Prompts oder Daten.
+
+| Route | API-Listener | Web-Listener |
+| --- | --- | --- |
+| `/` | 404 / 404 | 200 / 200 |
+| `/health` | 200 / 200 | 200 / 200 |
+| `/openapi.json` | 200 / 200 | 200 / 200 |
+| `/v1/models` | 401 / 200 | 404 / 404 |
+| `/metrics` | 401 / 200 | 404 / 404 |
+| `/status` | 404 / 404 | 401 / 200 |
+| `/api/monitor` | 404 / 404 | 401 / 200 |
+
+Beim Preflight am API-Port antworten beide geprüften Fälle 204. Nur die vorgesehene Web-Herkunft erhielt den passenden Access-Control-Allow-Origin-Header; die nicht freigegebene Herkunft erhielt ihn nicht. Damit beweist Health 200 weder Zugang zur Modell-API noch ein betriebsbereites Zielmodell, und ein öffentlich erreichbares OpenAPI-Dokument ist keine erteilte API-Freigabe.
+
+**Prüfumfang 29.12.2026:** [Ausführbarer eigener Prüfsatz mit Resultat](../../beispiele/basalt-listener-boundary/README.md), 30 HTTP-Beobachtungen pro Lauf, zwei bytegleiche Ausgaben. Zudem [offizielle Split-Listener- und Parser-Tests](https://github.com/jesdga95/basalt/blob/09a63c28966a905ba28752d74fd99a7ce970c961/serve/tests/test_serve_split.py) und vier gezielte Security-Originaltests zweimal 18/18 tatsächlich ausgeführt (Python 3.12.16/Linux x64, uv.lock). Sie verwenden tatsächliche TCP-Verbindungen zu Loopback und einen CPU-Mock, kein echtes Modell. Sechs implementierungs-/testrelevante Blobs und uv.lock stimmen mit dem gepinnten Original überein. Kein echter LAN-Server, keine TLS-/Proxy-/Berechtigungsrollen-, Modell-/Log- oder Lastabnahme.
+
+**Anbieterübergreifende Konsequenz:** Ollama dokumentiert für die [lokale OpenAI-kompatible API](https://docs.ollama.com/api/openai-chat-completions), dass kein API-Key erforderlich ist, im Unterschied zur Cloud. LM Studio bietet laut [offizieller Authentifizierungsdoku](https://lmstudio.ai/docs/developer/core/authentication) optional aktivierte, differenzierbare API-Tokens; seine [Servereinstellungen](https://lmstudio.ai/docs/developer/core/server/settings) behandeln Netzwerkbindung, Authentifizierung und MCP-Integrationen getrennt. Das sind Anbieterangaben, keine ausgeführten Produktvergleiche. Eine OpenAI-kompatible Base-URL oder ein im Client ausgefülltes Key-Feld belegt also nicht, dass der konkrete Server den Schlüssel erzwingt.
+
+Für ein Mehrbenutzer-LAN zuerst Loopback bzw. ausschließlich das ausdrücklich kontrollierte Netz, TLS und authentifizierten Zugang festlegen, Verwaltungsoberfläche nicht unnötig exponieren, Berechtigungsprüfung am Gateway/Host pro Benutzer und Operation einrichten. Split-Ports sind dabei eine sinnvolle Oberflächenbegrenzung, jedoch kein Nachweis getrennten Speichers, Logs, RAG-Freigaben, Isolation oder ausschließlich lokaler Inferenz. Abnahme mit synthetischen Requests je erlaubter und verweigerter Rolle am tatsächlichen Ziel-API-Pfad; Health, Katalog, Monitoring, Browserzugriff, Datenweitergabe und echte Modellantwort separat verifizieren. [Handbuch 2.6 Provider und APIs](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/06_Provider_und_APIs.md) trennt Authentifizierungsfehler bereits von temporären Last-/Netzfehlern; keine Änderung notwendig. Kein automatischer Retry bei 401.
