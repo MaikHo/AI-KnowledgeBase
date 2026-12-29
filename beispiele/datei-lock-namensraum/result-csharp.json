@@ -1,0 +1,37 @@
+[
+  {
+    "operation": "dotnet-open",
+    "result": "IOException",
+    "heldBytes": "ORIGINAL",
+    "sourceBytes": "ORIGINAL",
+    "aliasBytes": null
+  },
+  {
+    "operation": "raw-open",
+    "result": "ORIGINAL",
+    "heldBytes": "ORIGINAL",
+    "sourceBytes": "ORIGINAL",
+    "aliasBytes": null
+  },
+  {
+    "operation": "hardlink",
+    "result": "success",
+    "heldBytes": "ORIGINAL",
+    "sourceBytes": "ORIGINAL",
+    "aliasBytes": "ORIGINAL"
+  },
+  {
+    "operation": "rename",
+    "result": "success",
+    "heldBytes": "ORIGINAL",
+    "sourceBytes": null,
+    "aliasBytes": "ORIGINAL"
+  },
+  {
+    "operation": "replace",
+    "result": "success",
+    "heldBytes": "ORIGINAL",
+    "sourceBytes": "EXTERNAL",
+    "aliasBytes": null
+  }
+]

@@ -1,7 +1,7 @@
 ---
 title: "Ereignisgesteuerte Agenten: Die Aufgabe muss weiterbestehen"
 kind: guide
-updated: 2026-12-06
+updated: 2026-12-29
 tags: [agentic-ai, orchestration, context-engineering, durable-execution, memory, dotnet]
 ---
 
@@ -32,6 +32,79 @@ tags: [agentic-ai, orchestration, context-engineering, durable-execution, memory
 ## Dateien als Projektgedächtnis: brauchbar, aber kein Lock
 
 Ein einfacher Einstieg ist eine aktuelle Projektakte plus Historie. Hinein gehören Quellenstand, Entscheidungen, offene Aufgaben und Beleg-IDs. Andere Chats oder Worker lesen die aktuelle Revision statt das Archiv als Wahrheit zu behandeln. Dateiidentität hilft beim Wiederfinden, Versionen beim Rücklesen und ein SHA-256-Hash bei der Byteintegrität. **Keines davon verhindert allein, dass zwei Schreiber einander überschreiben oder ein Modell Speicherregeln missachtet.** Eine atomare Revisionsprüfung oder ein verbindlicher Einzel-Schreiber und getrennte, hostseitig geprüfte Freigaben sind eigene Anforderungen. [Git update-ref mit erwarteter alter ID](https://git-scm.com/docs/git-update-ref) und die [SQLite-Revisionsprobe](coding-harness-erinnerung-nachweis-freigabe.md#sqlite-probe-revision-und-scope-unmittelbar-vor-kontextaufbau) illustrieren zwei verschiedene Grenzen; sie sind keine Zusage für beliebige Dateiablagen.
+
+## Praxisprobe: Dateisperre ist keine exklusive Pfadbindung
+
+Eine Agenten-Projektakte kann unter einem festen Namen liegen, während ein
+Worker eine bereits geöffnete Datei bearbeitet. Eine Sperre am offenen Handle
+und die Zuordnung des Namens im Dateisystem sind zwei unterschiedliche Dinge.
+Vor allem darf ein erfolgreicher `FileStream` mit `FileShare.None` nicht als
+plattformentsprechende Garantie interpretiert werden.
+
+**Quellenstand 29.12.2026:** Die
+[.NET-10.0.15-Unix-Implementierung](https://github.com/dotnet/runtime/blob/a3788b71495457354b64ca8040b6ded5ff6ca4f9/src/libraries/System.Private.CoreLib/src/Microsoft/Win32/SafeHandles/SafeFileHandle.Unix.cs#L348-L363)
+versucht für `FileShare.None` ein nichtblockierendes exklusives `flock`;
+für andere Share-Modi werden gemeinsame Locks verwendet, soweit die
+Implementierung sie setzt. Eine inkompatible Sperre führt bei dem erwarteten
+Fehler zu einer Ausnahme, manche anderen Lockfehler werden toleriert.
+Das ist kooperatives (advisory), nicht zwingendes Locking. Die
+[Linux-flock-Dokumentation](https://man7.org/linux/man-pages/man2/flock.2.html)
+beschreibt die Bindung an die offene Dateibeschreibung.
+Eine stärkere Linux-Datei-Lease mit
+[F_SETLEASE und F_GETLEASE](https://man7.org/linux/man-pages/man2/F_SETLEASE.2const.html)
+kann einen konkurrierenden Open oder Truncate blockieren und einen Lease-Break
+auslösen. F_GETLEASE kann bei einem laufenden Break dessen Zielzustand anzeigen;
+die Anzeige allein ist kein Nachweis, dass der Break bereits abgeschlossen ist.
+Auch [rename](https://man7.org/linux/man-pages/man2/rename.2.html) ändert die
+Namenszuordnung unabhängig von noch offenen Deskriptoren.
+
+**Ausgeführt:** Zwei isolierte, getrennt startbare Diagnosen auf Linux x64,
+ext4, Kernel 6.18.64, .NET SDK 10.0.404/Runtime 10.0.15 und Python 3.12.16.
+Jeder Fall benutzt eine frische temporäre Fixture, der Kindprozess erbt
+keinen offenen Quelldeskriptor. Der Elternprozess öffnet die Datei mit den
+synthetischen Bytes ORIGINAL; ein Ersatz enthält EXTERNAL. Die Proben
+prüfen das Ergebnis des Kindprozesses, den Inhalt am gehaltenen Handle und
+die anschließend lesbaren Namen. Die Python-Version prüft zusätzlich
+Inode, Linkzahl und Lease-Zustand. Kein Schreibvorgang über das gehaltene
+Originalhandle, keine echten Daten.
+
+| Kindoperation | C# FileShare.None | Python F_SETLEASE/F_WRLCK |
+| --- | --- | --- |
+| Kooperierender .NET FileStream-Open | IOException | nicht untersucht |
+| Rohes Open ohne zusätzlichen flock (nichtblockierend) | liest ORIGINAL | EAGAIN; Break-Zielwert 0/F_RDLCK |
+| Hardlink | erfolgreich, Alias enthält ORIGINAL | erfolgreich, gleicher Inode, Linkzahl 2, F_WRLCK |
+| Rename | erfolgreich, ursprünglicher Name fehlt | erfolgreich, Alias hält Inode, F_WRLCK |
+| Replace durch vorbereitete andere Datei | erfolgreich | erfolgreich, alter Inode Linkzahl 0, F_WRLCK |
+| Nach Replace: Inhalt am alten Handle / Originalname | ORIGINAL / EXTERNAL | ORIGINAL / EXTERNAL |
+
+Der C#-Test wurde nach einer Korrektur des .NET-Ausgabeverzeichnisses
+tatsächlich gebaut (0 Warnungen/0 Fehler); beide Diagnosen jeweils dreimal
+mit bytegleichem Ergebnis ausgeführt (fünf C#-, vier Python-Fälle).
+Beim C#-Test wurde die optionale Dateisperre ausdrücklich nicht deaktiviert.
+[Code, Startbefehle und Rohdaten](../../beispiele/datei-lock-namensraum/README.md).
+Die Tests beweisen weder alle Dateisysteme noch ein sicheres Schreibverfahren.
+
+**Praxisentscheidung:** Ein Host muss bei konkurrierenden Schreibern
+den **Vertrag am tatsächlichen Ziel**, nicht nur den Status einer Sperre
+prüfen. Eine Projektakte im normalen Ordner ist nicht schon deshalb
+sicher, weil der Worker den alten Dateiinhalt am FD noch lesen kann.
+Für kooperierende Worker kann ein einheitlicher Einzel-Schreiber oder eine
+gemeinsam verbindliche Revisionsoperation reichen; die Zusage muss
+ausdrücklich auf dieses Vertrauensmodell beschränkt sein. Wenn ein externer
+Prozess dieselben Ordnernamen oder Aliase unkoordiniert verändern darf,
+müssen die benötigten Namensraum-, Autoritäts- und Revisionsgarantien
+am konkreten Dateisystem separat nachgewiesen werden. Ist die Wirkung
+unbekannt, nicht blind überschreiben oder zurücktauschen. Ein
+Hash- oder Pfadvergleich vor einer späteren Wirkung ist kein atomarer
+Compare-and-swap. Kein produktiver Adapter, kein Nachweis zu macOS,
+Windows, NFS, Netzwerk, Modellen oder Stromausfall.
+
+**Handbuchvergleich:** [Kapitel 6.4 Shell am Commit a0a06a94](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/04_Shell.md)
+trennt Prozessstart und Betriebssystemisolation bereits zutreffend.
+Der Versuch vertieft diese Grenze konkret für Dateien, ohne eine
+abweichende Aussage im Kapitel zu behaupten. Die abgegrenzte Probe verwendet
+getrennte Argumente und liest beide kleinen kontrollierten Kind-Ausgabeströme
+parallel, ist aber keine allgemeine Shell-Sandbox.
 
 ## Was prüfen?
 

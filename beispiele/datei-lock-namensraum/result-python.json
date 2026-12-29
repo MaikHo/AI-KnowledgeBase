@@ -1,0 +1,50 @@
+[
+  {
+    "operation": "open",
+    "child": "EAGAIN",
+    "lease_before": 1,
+    "lease_after": 0,
+    "source_is_original": true,
+    "alias_is_original": false,
+    "held_links": 1,
+    "held_bytes": "ORIGINAL",
+    "source_bytes": "ORIGINAL",
+    "alias_bytes": null
+  },
+  {
+    "operation": "hardlink",
+    "child": "success",
+    "lease_before": 1,
+    "lease_after": 1,
+    "source_is_original": true,
+    "alias_is_original": true,
+    "held_links": 2,
+    "held_bytes": "ORIGINAL",
+    "source_bytes": "ORIGINAL",
+    "alias_bytes": "ORIGINAL"
+  },
+  {
+    "operation": "rename",
+    "child": "success",
+    "lease_before": 1,
+    "lease_after": 1,
+    "source_is_original": false,
+    "alias_is_original": true,
+    "held_links": 1,
+    "held_bytes": "ORIGINAL",
+    "source_bytes": null,
+    "alias_bytes": "ORIGINAL"
+  },
+  {
+    "operation": "replace",
+    "child": "success",
+    "lease_before": 1,
+    "lease_after": 1,
+    "source_is_original": false,
+    "alias_is_original": false,
+    "held_links": 0,
+    "held_bytes": "ORIGINAL",
+    "source_bytes": "EXTERNAL",
+    "alias_bytes": null
+  }
+]
