@@ -1,7 +1,7 @@
 ---
 title: "Microsoft Agent Framework: Wer führt einen Tool-Aufruf aus?"
 kind: guide
-updated: 2026-12-24
+updated: 2026-12-30
 tags: [dotnet, agentic, tool-calling, skills, governance]
 description: "Wie sich Tool-Schleife, parallele Ausführung und fachliche Freigabe am .NET-Agenten voneinander trennen lassen."
 ---
@@ -85,3 +85,28 @@ Am 24.12.2026 auf Linux x86_64 mit SDK 10.0.404, Runtime 10.0.15 und veröffentl
 Alle fünf Fälle bestanden dreimal, davon zwei Läufe nach `dotnet restore --locked-mode`. Die ausdrücklich abgelehnte `human_gate`-Funktion wurde in keinem Fall ausgeführt. Die Testzählung betrifft tatsächlich aufgerufene synthetische Adapter und keine bloß ausgegebenen Tool-Metadaten. Der Test nutzt nur den nicht streamenden Standardaufbau, keine echte Modellinstanz, keine Netzwerkaktion des Prüflings, keine dauerhafte Session-Speicherung, keinen parallelen Worker und keine Messung von Tokenkosten. Für Wiederaufnahme nach einem Prozessabbruch oder einen anderen Middleware-Aufbau sind eigene Tests nötig.
 
 **Folgerung für den eigenen Host:** Die aktuelle Framework-Einstufung verhindert hier die Ausführung eines inzwischen freigabepflichtigen Werkzeugs. Sie ist aber kein Nachweis unveränderter Funktion oder aktueller fachlicher Berechtigung. Der Ersatz unter identischem Namen ist das Gegenbeispiel. Sichere fachliche Werkzeuge an stabiler Aktionsidentität, Ressource, Version und aktuellem Recht ab, bevor sie eine Wirkung auslösen. Der Adapter entscheidet über das Recht, nicht der Tool-Name oder die alte automatische Freigabe. Bei verteilten Systemen bleibt zusätzlich das Zeitfenster zwischen letzter Prüfung und tatsächlicher Wirkung; siehe [RAG-Widerruf und HTTP-Auslieferungsgrenze](../rag/widerruf-und-http-auslieferungsgrenze.md).
+
+
+## Praxisprobe: Eine Session ist kein paralleler Turn-Kanal
+
+Ein Assistent mit einer fortlaufenden Unterhaltung kann gleichzeitig zwei Eingaben bekommen, beispielsweise vom Chatfenster und einem Hintergrundauftrag. Selbst wenn alle Funktionen im Agenten nacheinander ausgeführt werden, darf der Host die beiden Agentenläufe für dieselbe Session nicht ungeordnet beginnen. Sonst kann der zweite Lauf den noch nicht abgeschlossenen ersten Turn nicht berücksichtigen.
+
+**Quellenstand 30.12.2026, Microsoft Agent Framework .NET 1.29.0**, Commit `05e5fe82a560672d6a04d688e294f5d1732daefc`. Der [versionierte Session-Vertrag](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/skills/agent-framework-builder-dotnet/references/agent-builder.md#sessions) grenzt gleichzeitige Runs auf einer Session ausdrücklich als nicht unterstützt ab. Vier Ebenen sind zu unterscheiden:
+
+- [AgentSessionStateBag](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI.Abstractions/AgentSessionStateBag.cs#L11-L30) verwendet eine ConcurrentDictionary für den Zugriff auf Schlüssel. Das macht eine darin gespeicherte veränderbare Nachrichtenliste und die ganze Abfolge Lesen–Modellanfrage–Schreiben nicht atomar.
+- [InMemoryChatHistoryProvider](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI.Abstractions/InMemoryChatHistoryProvider.cs#L89-L123) liefert die vorhandene Liste und hängt die neuen Request-/Response-Nachrichten an. Der [Agent](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI/ChatClient/ChatClientAgent.cs#L234-L291) bereitet den Kontext vor, ruft den Client auf und benachrichtigt die Provider am Ende. Die hier getestete Standardkonfiguration übernimmt keine Anwendungssperre für die gesamte fachliche Unterhaltung.
+- [AllowConcurrentInvocation](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI/ChatClient/ChatClientAgentOptions.cs#L64-L75) behandelt parallele Funktionsaufrufe innerhalb eines Modellantwortpfads, nicht parallele Agenten-Turns.
+- Ein Host muss die zulässige Nebenläufigkeit anhand seiner fachlichen Unterhaltungs- und Auftragsidentitäten steuern. Mehrere verschiedene Sessions sind etwas anderes als mehrere gleichzeitig laufende Fortsetzungen derselben Session.
+
+**Eigene Laufzeitprobe, Linux .NET 10.0.15:** Das [ausführbare C#-Beispiel](../../beispiele/agent-framework-session-concurrency/README.md) verwendet die tatsächlichen SDK-Pakete mit kontrolliertem Fake-IChatClient. A startet nach einer Seed-Unterhaltung und wartet an einem Ereignis. B wird absichtlich noch vor A's Abschluss aufgerufen. Nach dem Ende beider Aufrufe wird die Session über die echte SDK-API serialisiert, im selben Prozess neu eingelesen und die nächste tatsächlich an den Fake übergebene Nachrichtenliste überprüft.
+
+| Profil | B sieht A vor seiner eigenen Antwort? | Reihenfolge nach Wiederöffnen der Session |
+| --- | --- | --- |
+| Gleiche Session, keine Host-Sperre | Nein, beide sehen nur den vorherigen Seed | Seed, B, A |
+| Gleiche Session, AllowConcurrentInvocation = false | Nein, gleicher Gegenfall | Seed, B, A |
+| Verschiedene Sessions | Nein, B sieht seinen eigenen Seed | A und B getrennt |
+| Gleiche Session, Host-Semaphore während des gesamten Turns | Ja, A hat abgeschlossen | Seed, A, B |
+
+Alle vier Profile bestanden in zwei tatsächlichen Läufen mit byteidentischer Ausgabe. Der reproduzierte Befund ist eine fehlende fachliche Reihenfolge und ein veralteter Eingabekontext im überlappenden Lauf, nicht der Nachweis eines zufälligen Speicherfehlers oder verlorener Nachrichten. Es wurde kein echtes Modell, kein Streaming, keine Werkzeugausführung, keine Datenbank, kein Prozessneustart und keine Leistung unter Last geprüft. Die SDK-Paketversionen sind per Lockfile festgehalten. Kein Python-SDK-Test; seine Implementierung muss separat geprüft werden.
+
+**Was der eigene Host daraus ableiten kann:** Vor einer akzeptierten Fortsetzung den autorisierten Session-Schlüssel auflösen; denselben Schlüssel während Kontextaufbau, Ausführung und bestätigter Zustandsablage koordinieren. Unabhängige Sessions können eigene Slots erhalten. Ein ausschließlich in einem Prozess vorhandenes Semaphor schützt keine zweite Host-Instanz; dort benötigt man einen dauerhaften Eigentums-/Versionsvertrag und eine Wiederanlaufregel. Eine abgebrochene Modellanfrage ist kein Beweis, dass eine externe Tool-Wirkung ausblieb. Der fachliche Task-Store bleibt vom Chatverlauf getrennt, wie [Handbuch Kap. 4.1 Agentenarchitektur](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/04_Agenten_und_Subagenten/01_Agentenarchitektur.md) vorsieht. Ein Hintergrundjob muss nicht im selben Gesprächskontext laufen; der Host kann sein Ergebnis erst nach belegtem Abschluss gezielt in die Unterhaltung übernehmen.

@@ -1,0 +1,4 @@
+shared-unguarded overlap=True B=[seed-a,ack:seed-a,b] readA=[seed-a,ack:seed-a,b,ack:b,a,ack:a,read-a]
+separate-sessions overlap=True B=[seed-b,ack:seed-b,b] readA=[seed-a,ack:seed-a,a,ack:a,read-a]
+shared-serialized overlap=False B=[seed-a,ack:seed-a,a,ack:a,b] readA=[seed-a,ack:seed-a,a,ack:a,b,ack:b,read-a]
+shared-tools-serial overlap=True B=[seed-a,ack:seed-a,b] readA=[seed-a,ack:seed-a,b,ack:b,a,ack:a,read-a]
