@@ -1,7 +1,7 @@
 ---
 title: "Technische Grundlagen: Was beim Arbeiten mit einem Coding-Agenten passiert"
 kind: guide
-updated: 2026-12-30
+updated: 2026-12-31
 tags: [agentic-ai, coding-agents, orchestration, evaluation, software-engineering]
 ---
 
@@ -196,6 +196,48 @@ Ergebnis: `[13.7, 3.9, 24.4]` und `[3.6, -6.5, 14.7]`. Rundung der publizierten 
 Die Studie misst keine Software-Merges, kein lokales Modell und keine Wirkung eines bestimmten Worker-Limits. Der oben beschriebene Messvorschlag muss im jeweiligen Prozess noch erprobt werden. [Begleitbericht der Autoren vom 07.12.2026](https://www.anthropic.com/research/social-science-rct).
 
 **Handbuchabgleich:** [Kapitel 7.3, Software Factories](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/03_Software_Factories.md) unterscheidet bereits akzeptierte Änderungen pro Zeit von gleichzeitig aktiven Agenten, enthält Nacharbeitsquote und unabhängige Gates. Der Extrakt vertieft die Messgrenzen, ohne das Handbuch als Messstudie zu behandeln. Kein nachgewiesener Widerspruch, kein Handbuchänderungsauftrag. Weitere [Stückkosten und Kapazitätsgrenzen](factory-zugangswege-und-stueckkosten.md).
+
+### Eine sinkende Revert-Rate ist nicht dasselbe wie weniger Rückarbeit
+
+**Quellenstand 31.12.2026:** [Mohamed Hegazy, Claude Code Engineering, 08.12.2026, Abb. E](https://claude.dev/blog/our-prs-doubled-every-45-days/) nennt für Juni bis Oktober 2026 über die untersuchten Claude-Repositories einen Rückgang von 4,9 auf 1,6 zusammengeführten Reverts je 1.000 zusammengeführte Änderungen bei mehr als siebenfacher Änderungsmenge. Fehlerbehebungen ohne Revert (Fix-forwards) sind in Abb. E nicht gezählt. Der Bericht beschreibt außerdem gestaffelte Freigaben, Evals mit zurückgehaltenen historischen Fällen und tägliche Qualitätsbeobachtung nach dem Merge. Das sind interne Anbieterbeobachtungen; mehrere Änderungen am Prozess liefen gleichzeitig. Daraus folgt keine isoliert gemessene Wirkung eines bestimmten Review-Tools, keine Aussage über eigene Projekte und insbesondere keine Sicherheit für ungeprüfte Änderungen.
+
+**Eigene Rechenprobe, künstliche Mengen:** Bei siebenfacher Menge kann eine Rate, die um rund zwei Drittel gefallen ist, zu deutlich mehr absoluten Reverts führen. Die folgenden Zahlen sind keine rekonstruierten Anthropic-PR-Zahlen.
+
+| Vergleich | Änderungen | Reverts | Reverts je 1.000 |
+| --- | ---: | ---: | ---: |
+| A (synthetische Basis) | 10.000 | 49 | 4,9 |
+| B (gleiches Volumen, niedrigere Rate) | 10.000 | 16 | 1,6 |
+| C (siebenfaches Volumen, niedrigere Rate) | 70.000 | 112 | 1,6 |
+
+Mit Python-Standardbibliothek und exakter Bruchrechnung geprüft:
+
+```python
+from fractions import Fraction
+
+a, b, c = (10_000, 49), (10_000, 16), (70_000, 112)
+def rate(pair):
+    total, reverts = pair
+    return Fraction(1_000 * reverts, total)
+
+assert rate(a) == Fraction(49, 10)
+assert rate(b) == rate(c) == Fraction(8, 5)
+assert b[1] < a[1] < c[1]
+assert Fraction(c[1], a[1]) == Fraction(16, 7)
+assert rate(a) / rate(c) == Fraction(49, 16)
+```
+
+Der Grenzfaktor für gleiche absolute Zahl ist in der Rechnung 49/16 (3,0625). Bei C liegen trotz niedrigerer Rate rund 2,29-mal so viele Reverts vor. Das misst keine Stunden oder Schadenshöhe. Die veröffentlichten Raten sind zudem gerundet; ohne die exakten Zähler, Nenner, Zeitfenster und Zuordnungen kann daraus keine exakte tatsächliche Anzahl hergeleitet werden. Für reale Ereignisse kann ein Revert mehrere frühere Änderungen betreffen oder außerhalb des Beobachtungsfensters landen.
+
+Die [DORA-Definitionen](https://dora.dev/guides/dora-metrics/) unterscheiden die Change Fail Rate (Anteil fehlerhafter Deployments mit notwendiger unmittelbarer Intervention) von der Deployment Rework Rate (Anteil ungeplanter Deployments aufgrund von Produktionsvorfällen). Beide verwenden Deployments als Bezugsgröße, nicht GitHub-Merges. Eine Revert-Rate ist deshalb keine austauschbare DORA-Metrik. Auch weniger menschliche Reviews beweisen für sich keine höhere Qualität.
+
+**Konkreter Kontrollkreis für die eigene Software Factory** (Messvorschlag, nicht ausgeführter produktiver Pilot):
+
+- Vor Integration: Scope, unveränderliche Akzeptanzkriterien, exakter geprüfter Commit, unabhängige Tests und risikobezogene Freigabe. Ein Prüfergebnis ist keine neue Berechtigung.
+- Nach Integration: akzeptierte Aufträge und ausgelieferte Änderungen, Reverts, Fix-forwards, Vorfälle, Wiederherstellungszeit und tatsächlichen Aufwand getrennt zählen. Definiere vorab die Zuordnung zu einer Änderung und ein Beobachtungsfenster; erfasse auch Fälle, deren Ausgang noch unbekannt ist.
+- Bei sinkender Rate, aber wachsender absoluter Nacharbeit: Ursachen und Aufwand nach Änderungsklasse untersuchen, bevor die Zahl paralleler Starts erhöht wird. Kleine Stichproben, geänderte Fallmischung und verzögerte Vorfälle können Vergleiche verzerren.
+- Automatisierte Freigaben zuerst ohne neue Schreibrechte beobachten und an einem festgehaltenen Satz mit bekannten Fehlern sowie gültigen Kontrollen auswerten. Vor einer tatsächlichen Freigabeänderung muss der zuständige Verantwortliche die verbleibenden Fehler und Risiken beurteilen.
+
+Das ergänzt [Handbuch Kap. 7.3](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/03_Software_Factories.md): Dort gelten akzeptierte Integration, Dauer und Nacharbeitsquote bereits als getrennte Kennzahlen. Die zusätzliche Rechenprobe ändert weder ein Freigaberecht noch einen Qualitätsmaßstab.
 
 ## Quellen und Handbuchbezug
 
