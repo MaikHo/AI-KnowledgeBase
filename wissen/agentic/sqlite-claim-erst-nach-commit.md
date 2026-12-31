@@ -1,8 +1,8 @@
 ---
 title: "SQLite-Queue: Ein Claim gilt erst nach dem Commit"
 kind: guide
-updated: 2026-12-14
-tags: [sqlite, queue, worker, python, orchestration]
+updated: 2026-12-31
+tags: [sqlite, queue, worker, python, csharp, orchestration]
 description: "Vier lokale Tests zeigen, wann ein reservierter Auftrag sichtbar wird und warum ein belegter Schreibslot keine leere Queue bedeutet."
 ---
 
@@ -37,7 +37,25 @@ Der [Test](../../beispiele/wiederanlauf/test_queue_claim.py) legt eine temporär
 
 Der vorhandene Python-Test liest die `RETURNING`-Zeilen in `claim_next` vollständig mit `fetchall()`. Wer den Claim für einen anderen Treiber nachbaut, muss auch dort das Schreibstatement vor dem Commit beenden. SQLite unterscheidet in seiner Transaktionsdokumentation zwei Fälle: Ein noch offenes `SELECT` verhindert einen expliziten Commit nicht allein. Bei einem noch laufenden Schreibstatement kann der eigene Commit dagegen mit `SQLITE_BUSY` scheitern, auch ohne einen zweiten Worker. Deshalb bei einem fehlgeschlagenen Commit weder Arbeit starten noch automatisch eine andere Verbindung als Ursache annehmen.
 
-[SQLite: explizite Transaktionen und aktive Statements](https://www.sqlite.org/lang_transaction.html#implicit_versus_explicit_transactions) · [SQLite: RETURNING und Änderungen](https://www.sqlite.org/lang_returning.html#acid_changes), Quellenprüfung 14.12.2026. Abgrenzender Testentwurf: ein mehrzeiliges `UPDATE … RETURNING` in einer einzelnen Verbindung starten, nur eine Zeile lesen und den Cursor offen halten. Dann Commit versuchen, das Schreibstatement beenden und den Commit erneut prüfen. Dieser Zusatzfall wurde nicht ausgeführt; die vier bestehenden Versuche betreffen andere Abläufe.
+[SQLite: explizite Transaktionen und aktive Statements](https://www.sqlite.org/lang_transaction.html#implicit_versus_explicit_transactions) · [SQLite: RETURNING und Änderungen](https://www.sqlite.org/lang_returning.html#acid_changes), Quellen erneut geprüft am 31.12.2026.
+
+## Praxisprobe: RETURNING-Reader beenden, bevor der Claim gilt
+
+Der frühere Testentwurf wurde nun ausgeführt. Eine temporäre WAL-Datenbank enthält zwei freie Aufträge. Verbindung A startet `BEGIN IMMEDIATE` und ändert beide; Verbindung B zählt ohne gehaltenen Lesesnapshot, wie viele Zeilen A als Besitzer haben. Kein anderer Writer ist beteiligt. Kein externer Auftrag wird gestartet.
+
+| Fall | Python 3.12.16 / SQLite 3.55.0 | Microsoft.Data.Sqlite 10.0.15 / SQLite 3.53.3 |
+| --- | --- | --- |
+| Eine RETURNING-Zeile lesen, noch offen committen | SQLITE_BUSY, B sieht 0; Rest lesen, Cursor schließen, Commit gelingt, B sieht 2 | SQLITE_BUSY, B sieht 0; Rest lesen bis Read=false, Reader schließen, Commit gelingt, B sieht 2 |
+| Beide RETURNING-Zeilen lesen, aber kein ausdrückliches Ende abfragen | Commit gelingt, B sieht 2 | SQLITE_BUSY, B sieht 0; Read=false, Close und erneuter Commit, B sieht 2 |
+| Nur eine RETURNING-Zeile lesen, Cursor/Reader schließen, dann Commit | B sieht 2 | B sieht 2 |
+| Zwei Zeilen ändern, offenes SELECT nach erster Zeile, Commit | B sieht 2, zweite SELECT-Zeile noch lesbar | B sieht 2, zweite SELECT-Zeile noch lesbar |
+| Nur eine RETURNING-Zeile lesen, schließen, Rollback | B sieht 0 | B sieht 0 |
+
+**Die letzte gelesene Zeile ist kein transportübergreifendes Endsignal.** Der CPython-3.12.16-Cursor ruft nach dem Materialisieren eines Resultats bereits den nächsten Statement-Schritt auf und setzt bei DONE das Statement zurück. Microsoft.Data.Sqlite 10.0.15 führt im DataRecord den nächsten Schritt dagegen beim nächsten Read aus; Dispose setzt das Statement zurück. Die Originalquellen [cursor.c](https://github.com/python/cpython/blob/v3.12.16/Modules/_sqlite/cursor.c#L1097-L1134) (Blob d489d2b3) und [SqliteDataRecord.cs](https://github.com/dotnet/efcore/blob/v10.0.15/src/Microsoft.Data.Sqlite.Core/SqliteDataRecord.cs#L399-L455) (Blob 7257603d) machen die beobachtete Differenz nachvollziehbar. Da auch die SQLite-Kernversionen verschieden waren, ist das kein isolierter Versionsvergleich des Treibers.
+
+**Konsequenz:** Alle angebotenen Claim-IDs kontrolliert erfassen und bis zum Ende lesen, Reader freigeben, Commit bestätigen und erst dann Aufträge starten. Close ohne vollständiges Lesen bedeutet in diesem Test nicht, dass die zweite Zeile unverändert geblieben wäre; sie ist nach Commit ebenfalls reserviert. Darum nicht bereits gelieferte IDs als vollständigen Batch behandeln und bei unklarem Transaktionsergebnis keinen Effekt starten. Bei SQLITE_BUSY nicht automatisch einen anderen Writer vermuten.
+
+[Reproduktionsprojekt mit fünf Fällen und erwarteten Ausgaben](../../beispiele/wiederanlauf/returning-commit/README.md) (Python ohne Zusatzpaket, C# Locked Restore / .NET SDK 10.0.404). Beide Profile mehrfach identisch auf Linux x64; kein Last-, Absturz-, externer Effekt- oder plattformübergreifender Test. Das im Handbuch Kapitel 7.6 beschriebene separate Persistenz-/Seiteneffektproblem bleibt unabhängig davon bestehen.
 
 ## Was das für deine Queue bedeutet
 
@@ -45,7 +63,7 @@ Der vorhandene Python-Test liest die `RETURNING`-Zeilen in `claim_next` vollstä
 - **Sperre und leere Queue getrennt behandeln.** `SQLITE_BUSY` sagt in der Probe, dass der zweite Schreibversuch gerade nicht möglich ist, nicht, dass keine Arbeit vorliegt. Wiederholungen begrenzen und getrennt von fachlichen Auftragsversuchen zählen.
 - **Nach dem Start bleibt der Wiederanlauf eine eigene Frage.** Ein gültiger Claim verhindert nicht automatisch doppelte Effekte nach einem Worker-Absturz. Dafür gibt es das [Crash-Labor am separaten Ziel](crash-nach-ziel-commit.md).
 
-Die Probe misst keinen Durchsatz. Sie prüft weder Multi-Host-Betrieb noch Lease-Übernahme oder einen .NET-Provider. Ein [separates Labor in C# und Python](../dotnet/sqlite-wal-checkpoint-und-lesesnapshot.md) zeigt, wie ein lesender Snapshot den WAL-Checkpoint beeinflusst, nicht wie eine Queue Aufträge reserviert.
+Die Proben messen keinen Durchsatz. Sie prüfen weder Multi-Host-Betrieb noch Lease-Übernahme; der .NET-Test bezieht sich ausschließlich auf das oben benannte Provider-Profil. Ein [separates Labor in C# und Python](../dotnet/sqlite-wal-checkpoint-und-lesesnapshot.md) zeigt, wie ein lesender Snapshot den WAL-Checkpoint beeinflusst, nicht wie eine Queue Aufträge reserviert.
 
 ## Quellen
 

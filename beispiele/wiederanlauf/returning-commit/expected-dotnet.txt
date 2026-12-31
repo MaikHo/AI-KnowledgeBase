@@ -1,0 +1,6 @@
+SQLite 3.53.3
+drain: read=1, commit=BUSY, witness=0, remaining=1, retry=ok, witness=2
+last-row: read=2, commit=BUSY, witness=0, end, retry=ok, witness=2
+close: read=1, close, commit=ok, witness=2
+select: commit=ok, witness=2, remaining=1
+rollback: read=1, close, rollback=ok, witness=0
