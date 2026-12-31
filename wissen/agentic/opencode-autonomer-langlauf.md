@@ -1,7 +1,7 @@
 ---
 title: "OpenCode-Langlauf: Wie ein Agent mit einem Startauftrag weiterarbeitet"
 kind: guide
-updated: 2026-12-29
+updated: 2026-12-31
 tags: [opencode, context-engineering, budgets, agentic-ai, evaluation]
 description: "Was der SQLite-Versuch zeigt, wie OpenCode lange Sessions organisiert und welche Messwerte für einen Kontextnachweis fehlen."
 ---
@@ -112,6 +112,46 @@ Der [Code-Mode-Wartepfad](https://github.com/anomalyco/opencode/blob/e78283a2217
 **Praktische Gegenprobe (eigenes synthetisches Host-Modell):** [Python-Prüfsatz](../../beispiele/opencode-subagent-join/probe.py), neun Fälle zweimal mit Python 3.12.16 erfolgreich. Er trennt die Laufzeit-Ruhe im definierten Scope von der fachlichen Annahme. Der Abbruch eines benötigten, quittierten Testjobs entfernt das Wartehindernis, erfüllt jedoch nicht die Sollmenge der erfolgreichen und unabhängig verifizierten Schritte. Ein unabhängiger Job blockiert in der Probe nicht; ein fehlender Nachweis lässt die fachliche Abnahme scheitern, auch wenn Join beendet ist. Ausführen: `python3 beispiele/opencode-subagent-join/probe.py`. Das ist ein synchrones, vorgegebenes Zustandsmodell, kein OpenCode-Lauf und keine Messung der tatsächlichen Job-/Inbox-Races, Prozesswiederaufnahme, Modellqualität oder Token-Ersparnis. Die Originaltests wurden als Quelltext gelesen, nicht ausgeführt.
 
 Für einen eigenen Orchestrator bedeutet das: Auftragskriterien, zugeordnete Job-IDs, quittiertes Ende, Exitcode/Abbruch, geprüfte Artefakte und fachliches Votum getrennt speichern. Eine persistente Hilfsshell braucht ihre eigene Lebensdauer/Readiness-Prüfung. Strukturierte Felder allein sind noch keine unabhängige Evidenz. Erst nach fachlicher Überprüfung den Auftrag schließen und abhängige Schritte zulassen. Der [Handbuch-Abschnitt 12.3 zum Agent-Orchestrator](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/12_Praxisprojekte_und_fortgeschrittene_Systeme/03_Agent-Orchestrator.md#L34-L42) fordert bereits den akzeptierten Vorgängerzustand, Idempotenz und Prüfungen auf doppelte Wirkungen; dieser Gegenbefund konkretisiert dessen Abnahmelogik, ohne ihr zu widersprechen. Weiterführend: [Agentenparallelität und fachlicher Abschluss](agentenparallelitaet-und-fachlicher-abschluss.md).
+
+## OpenCode 2.6.7: Session-Revert ist kein Transaktionsrollback
+
+Ein Coding-Agent kann Dateien ändern, eine Datenbank beschreiben oder einen API-Auftrag auslösen. Will man anschließend im Gespräch zurückgehen, sind mindestens drei Zustände zu unterscheiden: **Sitzungsverlauf**, **Dateien des Workspace** und **bereits wirksam gewordene Aktionen außerhalb des Workspace**. Dass ein Prompt wieder im Eingabefeld steht, bescheinigt keinen Rückbau dieser Wirkungen.
+
+**Geprüfter Quellstand 31.12.2026:** [OpenCode v2.6.7, Commit e78283a2](https://github.com/anomalyco/opencode/releases/tag/v2.6.7). Die [TUI-Dokumentation](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/services/site/src/docs/content/cli/tui.mdx#L91-L95) beschreibt `/undo`, `/redo` und das Fortfahren mit einem neuen Prompt. Die zugrunde liegenden API-Schritte sind getrennt:
+
+| Schritt | Belegter Quellcode-Vertrag | Kein Nachweis für |
+| --- | --- | --- |
+| [stage](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/src/session/revert.ts#L23-L71) | Gültige Grenze prüfen; bei Dateirevert ursprünglichen Zustand erfassen und ausgewählte Pfade auf den frühesten gespeicherten Schrittzustand zurücksetzen. Staging-Ereignis publizieren. | Atomare Rücknahme aller Tool-Aufrufe oder Schutz vor externen Schreibern |
+| [clear](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/src/session/revert.ts#L73-L88) | Bei vorhandenem ursprünglichem Snapshot die gespeicherten Differenzpfade daraus wiederherstellen und Staging aufheben. | Drei-Wege-Merge späterer Änderungen desselben Pfades |
+| [commit / Projektion](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/src/session/projector.ts#L1190-L1235) | Nach dem Commit-Ereignis Nachrichtenzeilen und Inbox-Einträge ab einschließlich Grenzsequenz verwerfen; weitere Session-Metadaten aktualisieren. | Physisches Löschen aller historisch gespeicherten Bytes oder Widerruf eines externen Effekts |
+
+Die [Pfadplanung](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/src/session/revert.ts#L98-L127) betrachtet Assistant-Nachrichten **nach** der gewählten Nachricht, nur mit vorhandenem Start-Snapshot. Sie ordnet jedem betroffenen Pfad den ersten passenden Snapshot zu; spätere Schritte am gleichen Pfad überschreiben diese Zuordnung nicht. Darum kann der Verlauf nach dem Commit bereits gekürzt sein, obwohl ein anfänglich erfasster oder später verlorener Dateizustand und der fachliche Auftrag getrennt bewertet werden müssen. Die [sessionseitige Busy-Prüfung](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/src/session/session.ts#L323-L355) schützt vor einem aktiven Session-Ausführungspfad, nicht allgemein vor fremden Prozessen. Der [Originaltest](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/test/session-revert.test.ts#L291-L309) erwartet die Stornierung zweier REPL-Hintergrundjobs, lässt aber einen Nicht-REPL-Hintergrundjob ausdrücklich laufen.
+
+**Wichtig bei `files:false`:** Ein erstmaliges Metadaten-Staging stellt keine Dateien zurück und speichert keinen neuen Datei-Snapshot. Der [Originaltest](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/test/session-revert.test.ts#L181-L198) schreibt nach diesem Zustand eine Benutzeränderung, startet danach ein Dateistaging und bestätigt, dass Clear die vor dem Dateistaging geschriebene Änderung zurückbringt. Ein anderes Staging kann dagegen bereits zurückgesetzte Pfade aus dem alten ursprünglichen Snapshot restaurieren, auch wenn dafür nun `files:false` angegeben wird (Zeilen 43–63 des Revert-Quellcodes). Die Option ist somit kein allgemeiner Nur-Lese-Vertrag. Der [Umbenennungs-Originaltest](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/test/session-revert.test.ts#L109-L128) prüft beide Pfade und einen unbeteiligten späteren Edit; er beweist keinen Merge konkurrierender Änderungen desselben Pfades.
+
+### Snapshot-Grenzen
+
+`Snapshot.capture()` ist im betrachteten Build Best Effort: [Quellcode](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/src/snapshot.ts#L131-L179). Es muss eine geeignete lokale Git-Location sein, Snapshots müssen aktiviert sein, und zu breite Orte (Home, Dateisystemwurzel oder Ordner mit OpenCode-eigenen Daten) werden ausgenommen. Fehlschläge können zu einem fehlenden Snapshot führen. Die Erfassung ist auf den Scope begrenzt und übergibt die Ignore-Regeln des Quell-Repositories sowie 2 MiB als Obergrenze für untracked reguläre Dateien; der [Git-Pfad](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/src/git.ts#L553-L586) überspringt passende untracked Dateien nur bei einer Größe **größer** als dieser Grenze, nicht pauschal jede große bereits erfasste Datei. [Dateiliste und Diff](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/src/snapshot.ts#L191-L229) filtern zusätzlich ignorierte Pfade. Das ist weder ein vollständiges Workspace-Backup noch eine Sicherung einer externen Datenbank. Die tatsächliche Konfiguration, reguläre Dateitypen und der konkrete Snapshot-Stand sind Bestandteil einer belastbaren Abnahme.
+
+### Praxisprobe: Session-Revert und unabhängige Zielwirkung
+
+[Eigenes Host-Labor](../../beispiele/opencode-session-revert/README.md), Python 3.12.16/SQLite 3.55.0/Linux: neun vollständig synthetische Fälle jeweils zweimal bytegleich. Die drei erlaubten Pfade werden wirklich in einem privaten temporären Workspace geschrieben und gelesen. Die lokale Sessionprojektion und der künstliche Zielspeicher sind zwei unabhängige SQLite-Dateien; der Zielspeicher liegt außerhalb des Workspace. Der vorbereitete Eintrag `op-1` ist tatsächlich festgeschrieben. Ein einfaches, vorgegebenes Host-Modell bildet die gelesenen Pfad- und Grenzregeln ab:
+
+| Fall | Beobachtung im eigenen Modell |
+| --- | --- |
+| Initiales Metadaten-Staging | Datei und Sessionzeilen unverändert; leere Staging-Pfadliste |
+| Zwei Änderungen am selben Pfad | Erster gespeicherter Dateizustand gewählt; spätere Änderung einer unbeteiligten Datei erhalten |
+| Metadaten-Staging, Benutzeredit, Dateistaging, Clear | Benutzeredit vor dem Dateistaging wiederhergestellt |
+| Benutzeredit desselben Pfades erst nach Dateistaging, Clear | Frühere Momentaufnahme überschreibt in diesem Modell den späten Edit; unbeteiligter Edit bleibt |
+| Dateistaging durch Metadaten-Staging ersetzen | Früherer Staging-Zustand rückgängig; Datei wieder auf Stand vor Staging |
+| Commit ohne Dateistaging | Nachrichten 3–5 und Inbox ab 3 entfernt, Datei unverändert auf Assistant-Stand |
+| Commit mit Dateistaging | Gleiche gekürzte Session, Datei auf ausgewählten älteren Stand zurückgesetzt |
+| Umbenennung und Clear | Altes und neues Namensobjekt als getrennte Pfade behandelt |
+| Nicht vorhandene Grenze | Staging abgewiesen, Datei und Session unverändert |
+
+Alle neun Fälle bestätigen durch erneutes tatsächliches Öffnen der unabhängigen SQLite-Datei, dass `op-1` weiterhin existiert. Das beweist die **Trennung im Lehrmodell**, nicht die konkrete Laufzeitsemantik einer OpenCode-Installation. Die Originaltests wurden gelesen, nicht ausgeführt. Die Snapshot-Auswahl, der Quittungsablauf, parallele Jobs, Git-Ignore-/Größenregeln, Dateifehler, Event-Replay, Crash-Konsistenz und alle unterschiedlichen Plattformen bleiben ohne eigene OpenCode-Laufzeitabnahme. Die spätere Änderung desselben Pfades ist eine gezielte Negativkontrolle des Modells, keine reproduzierte Produktregression.
+
+**Empfehlung für den eigenen Host:** Vor einem Revert den tatsächlichen Diff, fremde Änderungen, aktive und unabhängige Jobs sowie unklare oder bestätigte externe Wirkungen erfassen. Für späteres Fortfahren eine stabile Operations-ID und die zugehörigen externen Quittungen behalten; ein Rückbau braucht eine ausdrücklich freigegebene Kompensationsaktion, oder eine ungeklärte Wirkung muss vor einem Retry abgeglichen werden. Ohne diese Trennung kann ein aufgeräumter Chat den Eindruck erwecken, eine bereits ausgeführte Aktion sei verschwunden. [Handbuch 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) warnt bereits vor dieser Grenze eines Dateisystem-Snapshots. Die aktuelle Quellen- und Modellprobe widerspricht dem nicht und verlangt keine Handbuchänderung. Siehe auch [Checkpoints und Wiederanlauf](workflow-checkpoints.md).
 
 ## Nutzen für OpenCode-Projekte
 

@@ -1,7 +1,7 @@
 ---
 title: "OpenCode: Einrichtung, Projektregeln und überprüfbare Agentenläufe"
 kind: guide
-updated: 2026-12-29
+updated: 2026-12-31
 tags: [opencode, coding-agents, context-engineering, mcp, code-mode]
 ---
 
@@ -32,6 +32,8 @@ Die [offizielle CLI-Referenz](https://opencode.ai/docs/cli/commands/#session) tr
 Die CLI dokumentiert [den Import aus einer JSON-Datei oder URL](https://github.com/anomalyco/opencode/blob/v2.5.1/services/site/src/docs/content/cli/commands.mdx#L153-L163), wahlweise mit Zielverzeichnis. Wer einen Export als Sicherung verwenden will, sollte im separaten Testprojekt prüfen, welche Sitzungsdaten und Projektdateien nach dem Import tatsächlich verfügbar sind. Der Importbefehl allein belegt das nicht.
 
 Ein normaler JSON-Export kann Transkript- und Dateidaten enthalten. `--sanitize` ist die dokumentierte Option zum Entfernen sensibler Exportinhalte, kein Nachweis vollständiger Anonymisierung oder eines vollständig wiederherstellbaren Arbeitsstands. Ein Sitzungs-Export ersetzt weder Repository-Änderungen noch eine versionierte Aufgabenakte. Vor der Anwendung die Hilfe der installierten CLI prüfen. **Quellenprüfung 15.12.2026:** [Dokumentationsstand v2.5.1](https://github.com/anomalyco/opencode/blob/v2.5.1/services/site/src/docs/content/cli/commands.mdx#session); kein Lösch-, Import- oder Restore-Test.
+
+**OpenCode 2.6.7: Undo, Redo und Dateistand.** Das Zurücksetzen des Verlaufs, ausgewählte lokale Dateien und bereits wirksame externe Aktionen sind getrennte Zustände. Die [versionsgebundene Revert-Vertiefung](../agentic/opencode-autonomer-langlauf.md#opencode-267-session-revert-ist-kein-transaktionsrollback) erklärt Staging, Clear, Commit und die Grenzen von Snapshots sowie ein eigenes synthetisches Host-Labor. Kein Nachweis eines vollständigen Rollbacks oder einer Sicherung durch `/undo`.
 
 ## Code Mode: Was sich aus dem Leitfaden tatsächlich übernehmen lässt
 

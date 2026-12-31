@@ -1,0 +1,9 @@
+{"case": "initial-metadata-only", "external_effects": ["op-1"], "file": "assistant-two", "inbox": [1, 3, 5], "messages": [1, 2, 3, 4, 5], "other": "independent", "renamed": null, "staged_paths": []}
+{"case": "first-touched-path-and-unrelated", "external_effects": ["op-1"], "file": "base", "inbox": [1, 3, 5], "messages": [1, 2, 3, 4, 5], "other": "later-other", "renamed": null, "staged_paths": ["tracked.txt"]}
+{"case": "metadata-then-file-stage-clear", "external_effects": ["op-1"], "file": "user-before-file-stage", "inbox": [1, 3, 5], "messages": [1, 2, 3, 4, 5], "other": "independent", "renamed": null, "staged_paths": null}
+{"case": "late-edit-in-same-path-clear", "external_effects": ["op-1"], "file": "assistant-two", "inbox": [1, 3, 5], "messages": [1, 2, 3, 4, 5], "other": "later-other", "renamed": null, "staged_paths": null}
+{"case": "replace-file-stage-with-metadata", "external_effects": ["op-1"], "file": "assistant-two", "inbox": [1, 3, 5], "messages": [1, 2, 3, 4, 5], "other": "independent", "renamed": null, "staged_paths": []}
+{"case": "metadata-commit", "external_effects": ["op-1"], "file": "assistant-two", "inbox": [1], "messages": [1, 2], "other": "independent", "renamed": null, "staged_paths": null}
+{"case": "full-commit", "external_effects": ["op-1"], "file": "base", "inbox": [1], "messages": [1, 2], "other": "independent", "renamed": null, "staged_paths": null}
+{"case": "rename-clear", "external_effects": ["op-1"], "file": null, "inbox": [1, 3, 5], "messages": [1, 2, 3, 4, 5], "other": "independent", "renamed": "base", "staged_paths": null}
+{"case": "unknown-boundary", "external_effects": ["op-1"], "file": "assistant-two", "inbox": [1, 3, 5], "messages": [1, 2, 3, 4, 5], "other": "independent", "renamed": null, "staged_paths": null}
