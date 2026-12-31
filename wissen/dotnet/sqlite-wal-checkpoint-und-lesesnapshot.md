@@ -1,7 +1,7 @@
 ---
 title: "SQLite WAL: Ein erfolgreicher Checkpoint kann unvollständig sein"
 kind: guide
-updated: 2026-12-24
+updated: 2026-12-31
 tags: [sqlite, wal, dotnet, python, persistenz]
 ---
 
@@ -33,6 +33,25 @@ SQLite erlaubt im WAL-Modus gleichzeitiges Lesen und Schreiben. Eine lange Leset
 **Quellenprüfung vom 11.12.2026:** `PASSIVE` kann Frames zurück in die Datenbank übertragen und ist damit keine reine Statusabfrage. `PRAGMA main.wal_checkpoint(NOOP)` zählt im unterstützten SQLite-Stand, ohne Frames zu übertragen. Laut [Checkpoint-API](https://www.sqlite.org/c3ref/wal_checkpoint_v2.html) verwendet auch NOOP den exklusiven Checkpoint-Lock und kann bei einem gleichzeitig laufenden Checkpoint `SQLITE_BUSY` melden. Zwei negative Zähler sind kein leerer WAL: Die [PRAGMA-Referenz](https://www.sqlite.org/pragma.html#pragma_wal_checkpoint) nennt `-1` für nicht verfügbare WAL-Zähler.
 
 **Versionsgrenze am Quellcode, nicht gemessen:** SQLite 3.51.1 kennt NOOP bereits im [SQL-PRAGMA](https://github.com/sqlite/sqlite/blob/version-3.51.1/src/pragma.c#L2383-L2398), nimmt ihn aber noch nicht im [öffentlichen C-Einstieg](https://github.com/sqlite/sqlite/blob/version-3.51.1/src/main.c#L2556-L2567) an. In den früher für dieses Labor verwendeten Versionen [3.53.1](https://github.com/sqlite/sqlite/blob/version-3.53.1/src/main.c#L2570-L2585) und [3.53.3](https://github.com/sqlite/sqlite/blob/version-3.53.3/src/main.c#L2584-L2599) lässt die C-API den Modus zu. Für C# und Python zählt die geladene SQLite-Engine, nicht allein die Paket- oder Sprachversion. Auf einem unbekannten Stand nicht still auf `PASSIVE` zurückfallen, wenn ausdrücklich nur gezählt werden soll. Die obige Probe wird dadurch nicht zu einem NOOP-Lauf.
+
+### Praxisprobe: Ein NOOP-Tippfehler kann Datenbankseiten übertragen
+
+**Ausgeführt am 31.12.2026:** Die beiden echten SQLite-Profile Python 3.12.16/SQLite 3.55.0 und Microsoft.Data.Sqlite 10.0.15/SQLite 3.53.3 unter Linux x64 prüfen je sechs Fälle. Jedes Profil erzeugt für jeden Fall eine neue temporäre Datenbank: bei WAL zuerst `TRUNCATE`, dann ein bestätigtes UPDATE von Wert 1 auf 2 bei deaktiviertem Auto-Checkpoint. Die Hauptdatei enthält vor dem Checkpoint noch dieselben Bytes wie vor dem UPDATE; der aktuelle SQL-Wert ist bereits 2. Gemessen werden die drei PRAGMA-Rückgabespalten und die Änderung der Hauptdateibytes ausschließlich während des ausgewählten Aufrufs.
+
+| Aufruf auf explizit benanntem Schema `main` | Status, WAL-Frames, übertragene Frames | Hauptdateibytes im Aufruf verändert |
+| --- | --- | --- |
+| `wal_checkpoint(NOOP)` (WAL) | 0, 1, 0 | nein |
+| `wal_checkpoint(noop)` (WAL) | 0, 1, 0 | nein |
+| `wal_checkpoint(NOOPP)` (WAL, absichtlicher Tippfehler) | 0, 1, 1 | ja |
+| `wal_checkpoint(PASSIVE)` (WAL) | 0, 1, 1 | ja |
+| `wal_checkpoint` (WAL, ohne Modus) | 0, 1, 1 | ja |
+| `wal_checkpoint(NOOP)` (DELETE-Journal) | 0, −1, −1 | nein |
+
+**Warum?** Der gepinnte PRAGMA-Parser startet in beiden Versionen mit PASSIVE und stellt nur bei ausdrücklich erkannten Modusnamen um. Der Vergleich ist nicht groß-/kleinschreibungssensitiv; für einen nicht erkannten Wert wie NOOPP bleibt in beiden geprüften Versionen PASSIVE erhalten. Quellen: [SQLite 3.53.3, pragma.c, Blob 961ba0b0](https://github.com/sqlite/sqlite/blob/version-3.53.3/src/pragma.c#L2393-L2411), [3.55.0, pragma.c, Blob b83a9284](https://github.com/sqlite/sqlite/blob/version-3.55.0/src/pragma.c#L2445-L2463), [PRAGMA-Dokumentation](https://sqlite.org/pragma.html#pragma_wal_checkpoint) und [Checkpoint-C-API](https://sqlite.org/c3ref/wal_checkpoint_v2.html). Die tatsächliche Ausführung bestätigt genau diese Parserfolge. Ein Status 0 allein unterscheidet weder Modus noch einen fehlenden WAL.
+
+**Für einen Agent-Host:** Für eine Messfunktion nur einen bekannten, fest ausgewählten und am tatsächlich geladenen SQLite-Stand geprüften Modus verwenden; niemals beliebige Modusstrings aus Konfiguration oder Tool-Argumenten in SQL übernehmen. Unbekannte Modi im Host abweisen. Positive und negative Kontrollfälle mit noch nicht übertragenen Frames testen, nicht mit ohnehin leerem WAL. Das bloße Zählen garantiert keine Sperrfreiheit (NOOP benötigt ebenfalls den Checkpoint-Lock). Die Probe prüft weder den konkurrierenden Lock noch WAL-/SHM-Bytegleichheit, fsync, Crash-Dauerhaftigkeit oder Betriebsperformance.
+
+[Reproduzierbares Labor in Python und C#](../../beispiele/wal-noop/README.md) mit Locked-.NET-Paketgraph und Sollausgaben. Je sechs tatsächliche Fälle, dreimal wiederholt einschließlich frischem Main. [Handbuch 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) betrifft fachliche Workflows und Wiederaufnahme, nicht Datenbank-WAL-Wartung; keine Korrektur dort erforderlich.
 
 ### SQL-Status ist keine Treiberausnahme
 

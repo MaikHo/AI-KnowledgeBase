@@ -1,0 +1,7 @@
+SQLite 3.53.3
+NOOP WAL: 0,1,0; main_changed=0
+noop WAL: 0,1,0; main_changed=0
+NOOPP WAL: 0,1,1; main_changed=1
+PASSIVE WAL: 0,1,1; main_changed=1
+omitted WAL: 0,1,1; main_changed=1
+NOOP DELETE: 0,-1,-1; main_changed=0
