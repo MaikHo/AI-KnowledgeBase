@@ -1,0 +1,6 @@
+initial: disk=11, loader=11, pool=11/11
+rename: witnessed rename=yes, changed=0, created=0, loader completions=0 (1s)
+rename: disk=22, loader=11, pool=11/11
+in-place: witnessed changed=yes, new loader completion=yes
+in-place: disk=33, loader=33, pool=33/33
+PASS profile 5

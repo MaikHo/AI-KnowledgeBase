@@ -5,8 +5,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.ML;
 using Microsoft.ML;
 
-if (args.Length != 1 || args[0] is not ("5" or "6"))
-    throw new ArgumentException("Expected package profile 5 or 6.");
+if (args.Length is < 1 or > 2 || args[0] is not ("5" or "6") ||
+    (args.Length == 2 && args[1] != "rename"))
+    throw new ArgumentException("Expected package profile 5 or 6 and optional rename.");
 var ml = new MLContext(seed: 1);
 var input = new Input { A = 11, B = 22, C = 33 };
 var data = ml.Data.LoadFromEnumerable(new[] { input });
@@ -23,11 +24,86 @@ var root = Path.Combine(Path.GetTempPath(), "mlnet-reload-" + Guid.NewGuid().ToS
 Directory.CreateDirectory(root);
 try
 {
-    Run("control", false);
-    Run("failure", true);
+    if (args.Length == 2) RunRename();
+    else
+    {
+        Run("control", false);
+        Run("failure", true);
+    }
     Console.WriteLine($"PASS profile {args[0]}");
 }
 finally { Directory.Delete(root, recursive: true); }
+
+void RunRename()
+{
+    var file = Path.Combine(root, "active.zip");
+    var staged = Path.Combine(root, "staged.zip");
+    File.WriteAllBytes(file, m1);
+    // Prepare the complete replacement before starting either watcher.
+    File.WriteAllBytes(staged, m2);
+    var events = new ReloadLog();
+    var services = new ServiceCollection();
+    services.AddLogging(b => b.SetMinimumLevel(LogLevel.Debug).AddProvider(events));
+    services.AddPredictionEnginePool<Input, Output>().FromFile(file, watchForChanges: true);
+    using var provider = services.BuildServiceProvider();
+    var pool = provider.GetRequiredService<PredictionEnginePool<Input, Output>>();
+    Snapshot("initial", 11, 11, 11);
+
+    var renamed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var watcherErrors = new ConcurrentQueue<Exception>();
+    int changed = 0;
+    int created = 0;
+    using var witness = new FileSystemWatcher(root, Path.GetFileName(file));
+    witness.Changed += (_, _) => Interlocked.Increment(ref changed);
+    witness.Created += (_, _) => Interlocked.Increment(ref created);
+    witness.Renamed += (_, e) =>
+    {
+        if (e.FullPath == file && e.OldFullPath == staged) renamed.TrySetResult(true);
+    };
+    witness.Error += (_, e) => watcherErrors.Enqueue(e.GetException());
+    witness.EnableRaisingEvents = true;
+    int previous = events.Count(101);
+    int errors = events.Count(103);
+    // Both paths are in the same private temporary directory. No production files.
+    File.Move(staged, file, overwrite: true);
+    renamed.Task.WaitAsync(TimeSpan.FromSeconds(15)).GetAwaiter().GetResult();
+    // A bounded absence observation, not a guarantee of future event delivery.
+    Thread.Sleep(TimeSpan.FromSeconds(1));
+    if (!File.ReadAllBytes(file).SequenceEqual(m2) || File.Exists(staged) ||
+        Volatile.Read(ref changed) != 0 || Volatile.Read(ref created) != 0 ||
+        events.Count(101) != previous || events.Count(103) != errors || !watcherErrors.IsEmpty)
+        throw new Exception("Unexpected watcher or loader behavior after replacing the file.");
+    Console.WriteLine("rename: witnessed rename=yes, changed=0, created=0, loader completions=0 (1s)");
+    Snapshot("rename", 22, 11, 11);
+
+    // Positive control: an in-place write of another complete model does cause a reload.
+    previous = events.Count(101);
+    File.WriteAllBytes(file, m3);
+    events.WaitForNew(101, previous);
+    events.WaitForQuiet();
+    if (Volatile.Read(ref changed) == 0 || events.Count(103) != errors || !watcherErrors.IsEmpty)
+        throw new Exception("In-place control did not produce the expected successful change.");
+    Console.WriteLine("in-place: witnessed changed=yes, new loader completion=yes");
+    Snapshot("in-place", 33, 33, 33);
+
+    void Snapshot(string stage, float expectedDisk, float expectedLoader, float expectedPool)
+    {
+        float Value(ITransformer model) => ml.Data.CreateEnumerable<Output>(model.Transform(data), false).Single().Result;
+        using var stream = File.OpenRead(file);
+        var diskModel = ml.Model.Load(stream, out _);
+        float disk = Value(diskModel);
+        float loader = Value(pool.GetModel());
+        var first = pool.GetPredictionEngine();
+        var second = pool.GetPredictionEngine();
+        float a = first.Predict(input).Result, b = second.Predict(input).Result;
+        if (ReferenceEquals(first, second)) throw new Exception("Same engine rented twice.");
+        pool.ReturnPredictionEngine(second);
+        pool.ReturnPredictionEngine(first);
+        if (disk != expectedDisk || loader != expectedLoader || a != expectedPool || b != expectedPool)
+            throw new Exception($"{stage}: disk={disk}, loader={loader}, pool={a}/{b}");
+        Console.WriteLine($"{stage}: disk={disk}, loader={loader}, pool={a}/{b}");
+    }
+}
 
 void Run(string name, bool injectInvalid)
 {

@@ -1,7 +1,7 @@
 ---
 title: "ML.NET nach ONNX: Was darf das fertige Modell als Eingabe verlangen?"
 kind: guide
-updated: 2026-12-29
+updated: 2026-12-31
 tags: [dotnet, mlnet, onnx, serving, testing]
 description: "Ein C#-Labor trennt Trainingsschema, tatsächliche Ein- und Ausgaben des ONNX-Graphs und numerische Prüfung."
 ---
@@ -87,6 +87,26 @@ Der eigene [ausführbare C#-Versuch](../../beispiele/mlnet-file-reload/README.md
 **Fachliche Konsequenz:** Ein Log „Reload completed“, ein aktueller Modellhash am Loader und ein erfolgreiches Predict ohne Fehler sind einzeln keine Abnahme des aktiven Pools. Verwende nach jedem Wechsel (insbesondere nach fehlgeschlagenem Reload) eine unterscheidbare Golden-Case-Vorhersage durch den tatsächlich genutzten Pool als Freigabegate. Bei Abweichung keine neue Generation als aktiv ausweisen; validierten Provider getrennt vorbereiten, an der Anwendungsgrenze bewusst umschalten und laufende Anfragen der alten Generation kontrolliert beenden. Im Labor liefert ein neu aufgebauter Provider mit gültiger M3-Datei tatsächlich 33; das ist kein Nachweis eines unterbrechungsfreien oder threadsicheren Live-Wechsels.
 
 **Grenze:** Der Test wartet auf tatsächlich neue Log-Ereignisse und eine begrenzte Ruhephase; er garantiert keine vollständige Dateiwächter-Ereignisabdeckung. Keine parallelen Predict-Aufrufe, keine entsorgbaren nativen Modellressourcen, keine atomare Dateiumbenennung, keine Last-, Windows-, macOS- oder ONNX-Runtime-Messung. Kein Fix am Upstream-Paket behauptet. Der kontrollierte Tokenversuch im vorigen Abschnitt und diese reale Datei-Fehlerprobe sind getrennte Tests.
+
+## Praxisprobe: Dateiersatz ist kein bestätigter Modellreload
+
+**Geprüft am 31.12.2026:** Auch eine vollständig vorab erzeugte, gültige Ersatzdatei kann an der Reload-Grenze scheitern, ohne dass ein Ladefehler auftritt. In beiden gepinnten Paketständen [5.0.0, L54–61](https://github.com/dotnet/machinelearning/blob/efefa92f4486a43047c5b47618885a71bf7f0967/src/Microsoft.Extensions.ML/ModelLoaders/FileModelLoader.cs#L54-L61) und [6.0.0, L54–61](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.Extensions.ML/ModelLoaders/FileModelLoader.cs#L54-L61) registriert `FileModelLoader` nur den `Changed`-Handler. `Renamed` und `Created` sind keine zusätzlichen Handler. Das ist eine andere Fehlerklasse als der zuvor untersuchte Tokenwechsel nach fehlerhaftem Laden.
+
+Der [.NET-10.0.15-Linux-Watcher](https://github.com/dotnet/runtime/blob/a3788b71495457354b64ca8040b6ded5ff6ca4f9/src/libraries/System.IO.FileSystem.Watcher/src/System/IO/FileSystemWatcher.Linux.cs#L696-L746) unterscheidet Modifikation von zusammengehörenden Move-Ereignissen. Ein erkanntes Move-Paar kann `Renamed` ergeben; `Changed` wird für andere Ereignisarten erzeugt. [Filter und separate Handler](https://github.com/dotnet/runtime/blob/a3788b71495457354b64ca8040b6ded5ff6ca4f9/src/libraries/System.IO.FileSystem.Watcher/src/System/IO/FileSystemWatcher.cs#L408-L444) behandeln beim Rename alten und neuen Namen. [API-Dokumentation zu Renamed](https://learn.microsoft.com/en-us/dotnet/api/system.io.filesystemwatcher.renamed?view=net-10.0) und [Changed](https://learn.microsoft.com/en-us/dotnet/api/system.io.filesystemwatcher.changed?view=net-10.0) sind ebenfalls getrennt.
+
+Mit dem bestehenden [C#-Labor, Modus `rename`](../../beispiele/mlnet-file-reload/README.md#dateiersatz-per-rename) erzeugen wir vor Start beider Watcher M1 und M2. `File.Move(staged, active, overwrite: true)` ersetzt M1 am gleichen Pfad innerhalb desselben privaten temporären Verzeichnisses. Ein unabhängiger .NET-Watcher mit demselben Dateinamenfilter bestätigt den konkreten Rename von `staged.zip` nach `active.zip`. Dann wird eine Sekunde lang auf weitere Ereignisse bzw. Loaderlogs beobachtet. Die tatsächlich publizierten Bytes werden mit M2 verglichen, die Datei separat deserialisiert, und zwei Engine-Objekte gleichzeitig gehalten. Anschließend dient ein in-place geschriebener M3 als Positivkontrolle, die auf einen tatsächlich neuen Reload-Abschluss wartet.
+
+| Beobachtung (Linux, beide Paketstände) | Datei deserialisiert | Loader | Zwei Pool-Engines |
+| --- | ---: | ---: | ---: |
+| Initial | 11 | 11 | 11 / 11 |
+| Rename bestätigt; innerhalb 1 s kein Changed oder Created, kein neuer Reload-Abschluss oder Fehler | 22 | 11 | 11 / 11 |
+| In-place-Positivkontrolle; Changed und neuer Reload-Abschluss belegt | 33 | 33 | 33 / 33 |
+
+Die Paketprofile liefen mit .NET SDK 10.0.404 / Runtime 10.0.15 in je zwei endgültigen lokalen Locked-Release-Läufen bytegleich (0 Warnungen/0 Fehler beim Build); die früheren Fehlerproben bleiben unverändert und die Referenzausgaben stimmen ebenfalls. Die gültige Datei M2 war am erwarteten Pfad tatsächlich vorhanden; trotzdem blieb der aktive Inferenzzustand im untersuchten Fenster M1. Der unabhängig gelesene Inhalt am Pfad und ein Watcher-Ereignis sind folglich **kein Aktivierungsnachweis**. Das anschließende M3 ist keine Wiederholung von M2 und kein Nachweis einer automatischen Reparatur verloren gegangener Änderungen.
+
+**Betriebsentscheidung:** Modell in einer separaten Generation vorbereiten, Dateipfad/Hash und Schema bestimmen, ggf. den neuen Provider ausdrücklich laden, dieselben Golden Cases am tatsächlich genutzten Inferenzpfad prüfen und erst danach den aktiven Generationseintrag ändern. Ein Watcher ist ein Anlass zum erneuten Abgleich, kein dauerhaftes Journal erfolgreicher Modellaktivierungen. Diese Empfehlung passt zu den getrennten Bewertungskriterien in [Handbuch 11.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md); das Handbuch ist hier kein Nachweis für Dateiwächter oder Modellwechsel.
+
+**Grenzen:** Keine allgemeine Garantie für ausbleibende Events nach mehr als einer Sekunde; keine quantitative Verzögerungs-, Event-Verlust- oder Lastmessung, keine Übertragung auf macOS/Windows/Netzlaufwerke. Kein Crash-/fsync-/Dauerhaftigkeitsnachweis, keine sichere Schreiboperation in fremden Ordnern, kein produktiver Live-Wechsel oder Parallel-Predict-Test. Der Versuch enthält nur synthetische native ML.NET-Transformationen, keine ONNX-Inferenz. Er behauptet keinen Upstream-Fix.
 
 ## Quellen
 
