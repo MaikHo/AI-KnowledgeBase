@@ -1,0 +1,4 @@
+Roslyn=5.9.0-1.26529.119+2ab2854867733112c84ac12c4273d7970ac3afdf
+integer: syntaxErrors=0; compilerErrors=; boundParameter=System.Int32
+text: syntaxErrors=0; compilerErrors=; boundParameter=System.String
+missing: syntaxErrors=0; compilerErrors=CS0103; boundParameter=
