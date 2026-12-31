@@ -1,0 +1,298 @@
+[
+  {
+    "name": "native-ordered",
+    "mode": "native",
+    "data": [
+      [
+        1,
+        0
+      ],
+      [
+        0,
+        1
+      ]
+    ],
+    "expected": "A=1,0;B=0,1"
+  },
+  {
+    "name": "native-reordered-undetectable",
+    "mode": "native",
+    "data": [
+      [
+        0,
+        1
+      ],
+      [
+        1,
+        0
+      ]
+    ],
+    "expected": "A=0,1;B=1,0"
+  },
+  {
+    "name": "indexed-ordered",
+    "mode": "indexed",
+    "data": [
+      {
+        "index": 0,
+        "embedding": [
+          1,
+          0
+        ]
+      },
+      {
+        "index": 1,
+        "embedding": [
+          0,
+          1
+        ]
+      }
+    ],
+    "expected": "A=1,0;B=0,1"
+  },
+  {
+    "name": "indexed-reversed-mixed-format",
+    "mode": "indexed",
+    "data": [
+      {
+        "index": 1,
+        "embedding": "AAAAAAAAgD8="
+      },
+      {
+        "index": 0,
+        "embedding": [
+          1,
+          0
+        ]
+      }
+    ],
+    "expected": "A=1,0;B=0,1"
+  },
+  {
+    "name": "indexed-duplicate",
+    "mode": "indexed",
+    "data": [
+      {
+        "index": 0,
+        "embedding": [
+          1,
+          0
+        ]
+      },
+      {
+        "index": 0,
+        "embedding": [
+          0,
+          1
+        ]
+      }
+    ],
+    "expected": "reject"
+  },
+  {
+    "name": "indexed-short",
+    "mode": "indexed",
+    "data": [
+      {
+        "index": 0,
+        "embedding": [
+          1,
+          0
+        ]
+      }
+    ],
+    "expected": "reject"
+  },
+  {
+    "name": "indexed-out-of-range",
+    "mode": "indexed",
+    "data": [
+      {
+        "index": 2,
+        "embedding": [
+          1,
+          0
+        ]
+      },
+      {
+        "index": 1,
+        "embedding": [
+          0,
+          1
+        ]
+      }
+    ],
+    "expected": "reject"
+  },
+  {
+    "name": "indexed-negative",
+    "mode": "indexed",
+    "data": [
+      {
+        "index": -1,
+        "embedding": [
+          1,
+          0
+        ]
+      },
+      {
+        "index": 1,
+        "embedding": [
+          0,
+          1
+        ]
+      }
+    ],
+    "expected": "reject"
+  },
+  {
+    "name": "indexed-missing-index",
+    "mode": "indexed",
+    "data": [
+      {
+        "embedding": [
+          1,
+          0
+        ]
+      },
+      {
+        "index": 1,
+        "embedding": [
+          0,
+          1
+        ]
+      }
+    ],
+    "expected": "reject"
+  },
+  {
+    "name": "indexed-string-index",
+    "mode": "indexed",
+    "data": [
+      {
+        "index": "0",
+        "embedding": [
+          1,
+          0
+        ]
+      },
+      {
+        "index": 1,
+        "embedding": [
+          0,
+          1
+        ]
+      }
+    ],
+    "expected": "reject"
+  },
+  {
+    "name": "indexed-boolean-index",
+    "mode": "indexed",
+    "data": [
+      {
+        "index": false,
+        "embedding": [
+          1,
+          0
+        ]
+      },
+      {
+        "index": 1,
+        "embedding": [
+          0,
+          1
+        ]
+      }
+    ],
+    "expected": "reject"
+  },
+  {
+    "name": "indexed-dimension",
+    "mode": "indexed",
+    "data": [
+      {
+        "index": 0,
+        "embedding": [
+          1
+        ]
+      },
+      {
+        "index": 1,
+        "embedding": [
+          0,
+          1
+        ]
+      }
+    ],
+    "expected": "reject"
+  },
+  {
+    "name": "indexed-base64-width",
+    "mode": "indexed",
+    "data": [
+      {
+        "index": 0,
+        "embedding": "AACAPw=="
+      },
+      {
+        "index": 1,
+        "embedding": [
+          0,
+          1
+        ]
+      }
+    ],
+    "expected": "reject"
+  },
+  {
+    "name": "indexed-base64-nonfinite",
+    "mode": "indexed",
+    "data": [
+      {
+        "index": 0,
+        "embedding": "AADAfwAAgD8="
+      },
+      {
+        "index": 1,
+        "embedding": [
+          0,
+          1
+        ]
+      }
+    ],
+    "expected": "reject"
+  },
+  {
+    "name": "indexed-zero-vector",
+    "mode": "indexed",
+    "data": [
+      {
+        "index": 0,
+        "embedding": [
+          0,
+          0
+        ]
+      },
+      {
+        "index": 1,
+        "embedding": [
+          0,
+          1
+        ]
+      }
+    ],
+    "expected": "reject"
+  },
+  {
+    "name": "native-short",
+    "mode": "native",
+    "data": [
+      [
+        1,
+        0
+      ]
+    ],
+    "expected": "reject"
+  }
+]

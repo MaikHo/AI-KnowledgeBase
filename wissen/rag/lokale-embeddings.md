@@ -1,7 +1,7 @@
 ---
 title: "Lokale Embeddings mit Ollama und LM Studio wechseln"
 kind: guide
-updated: 2026-12-29
+updated: 2026-12-31
 tags: [rag, embeddings, ollama, lm-studio, postgresql, pgvector]
 ---
 
@@ -271,6 +271,27 @@ Quellenprüfung am 14.12.2026: Die [.NET-Methoden](https://github.com/openai/ope
 
 Die Aussage gilt für die verlinkten Commit-Stände, nicht für jedes alte oder neue SDK und nicht automatisch für [Ollamas nativen Endpunkt](https://docs.ollama.com/api/embed) oder [LM Studios kompatiblen Endpunkt](https://lmstudio.ai/docs/developer/openai-compat/embeddings). Für einen Adaptertest zunächst dieselben künstlichen Vektorelemente als Array und als Base64-kodierte Float32-Bytes prüfen. Danach getrennt auf Rückgabereihenfolge, Anzahl, Dimension und endliche Werte achten. Gleiche Zahlen beweisen in dieser Prüfung nur die Dekodierung; gleicher Embedding-Raum oder Modellrevision sind andere Abnahmepunkte. Kein SDK-, Modell- oder Serverlauf in dieser Quellenprüfung.
 
+
+### Praxisprobe: Ein Embedding-Batch braucht eine eindeutige Indexzuordnung
+
+Zwei gültige Vektoren können dem jeweils falschen Dokument zugeordnet werden, selbst wenn Anzahl, Dimension, Modellkennung und Format korrekt aussehen. Speichere beim Start eines Batch-Aufrufs eine unveränderliche Zuordnung von Eingabeposition zu Chunk-ID und Revision; ordne Ergebnisse nach dem Vertrag des tatsächlich verwendeten Endpunkts zu, nicht nach der Abschlussreihenfolge parallel arbeitender Tasks.
+
+**Quellenstand 31.12.2026:** [Ollama v0.40.26, nativer EmbedHandler](https://github.com/ollama/ollama/blob/e26e8ad74e547a85e3c723c7410cee2ffe87cedf/server/routes.go#L1369-L1427) reserviert ein Array in Eingabelänge, schreibt die Ergebnisse der parallelen Arbeit gezielt in `embeddings[i]` und wartet vor der Antwort auf die Gruppe. Der native [EmbedResponse](https://github.com/ollama/ollama/blob/e26e8ad74e547a85e3c723c7410cee2ffe87cedf/api/types.go) enthält dieses Array ohne einzelnen Index. Der [Kompatibilitätskonverter](https://github.com/ollama/ollama/blob/e26e8ad74e547a85e3c723c7410cee2ffe87cedf/openai/openai.go#L567-L604) übernimmt diese Position als explizites `index`-Feld und kodiert Base64 als Little-Endian-Float32. Das ist ein belegter Vertrag dieses Ollama-Stands, nicht eine Zusicherung aller kompatiblen Server. Das [Python-Embedding-Antwortmodell](https://github.com/openai/openai-python/blob/249599d8c6a48288735a5815cbabbd52c03f13de/src/openai/types/embedding.py) und der [Parser](https://github.com/openai/openai-python/blob/249599d8c6a48288735a5815cbabbd52c03f13de/src/openai/lib/_parsing/_embeddings.py) führen den Index bzw. dekodieren die Werte in der vorhandenen Liste; das allein ist keine Prüfung einer vollständigen, eindeutigen Indexmenge. Die [.NET-Collection](https://github.com/openai/openai-dotnet/blob/eea51b8cb99a525765b478fe9ba4587a02197d60/OpenAI/src/Custom/Embeddings/OpenAIEmbeddingCollection.cs) kapselt die gelieferten Elemente. Die SDKs wurden in dieser Probe nicht ausgeführt.
+
+**Eigene Host-Prüfung mit künstlichen Daten:** Zwei Eingabe-IDs A und B, jeweils zwei Float32-Koordinaten. Der native Vertrag ist positionsbezogen. Beim explizit indizierten Vertrag wird zunächst die vollständige Menge 0 bis n−1 erwartet, ohne Doppelbelegung; erst danach entsteht die Zuordnung zu den beim Request erfassten IDs. Die im Test absichtlich vertauschte Antwort ist kein beobachteter Fehler von Ollama.
+
+| Fall | Konkretes Ergebnis |
+| --- | --- |
+| Native Antwort in Eingabereihenfolge | A=(1,0), B=(0,1) |
+| Native Antwort absichtlich vertauscht | Formal gültig, A=(0,1), B=(1,0); der Adapter kann die Vertauschung ohne Zusatzbelege nicht erkennen. |
+| Indizierte Antwort in Reihenfolge | A=(1,0), B=(0,1) |
+| Indizierte Antwort vertauscht, Array und Base64 gemischt | Indexgemäß wieder A=(1,0), B=(0,1); falsches Zip liefert A=(0,1), B=(1,0). |
+| Doppelte, fehlende, zu große, negative, String- oder Boolean-Indizes | Kompletter Batch abgewiesen. |
+| Falsche Dimension, zu kurze Base64-Bytes, NaN, Nullvektor oder zu kurze native Antwort | Kompletter Batch abgewiesen. |
+
+**Ausgeführt:** [Gemeinsame Fixture und zwei Reproducer](../../beispiele/embedding-batch-zuordnung/README.md), Python 3.12.16 und .NET 10.0.15 / SDK 10.0.404, Linux x64; 16 Fälle und separate negative Zip-Kontrolle. Beide Ausgaben stimmen überein. Das Prüfgate ist eine eigene, kleine Host-Policy mit ausdrücklich gewähltem Modus, kein allgemeiner JSON- oder Base64-Konformitätstest. Es erkennt keinen absichtlich falsch beschrifteten Index und prüft nicht, ob die Vektoren tatsächlich aus dem behaupteten Modell stammen. Keine SDK-, HTTP-, Modell-, Datenbank- oder atomare Publikationsausführung.
+
+**Konsequenz:** Vor Indexeintrag und Zitatausgabe den kompletten Batch mit der erfassten Eingabe-ID, Revision und Modellgeneration abgleichen. Nur wenn der Anbieter die Positionszuordnung für die native Route belegt, diese als Vertrag benutzen. Bei expliziten Indizes die Zielslots eindeutig belegen oder aus Sicherheitsgründen eine abweichende Reihenfolge ablehnen, statt Werte unbemerkt an andere Dokumente zu hängen. Eine falsche Beschriftung kann beide Methoden täuschen; bekannte einzelne Referenzeingaben sind ein separater Integrationstest. [Handbuch Kap. 8.2](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/08_Memory_RAG_und_Domain_Knowledge/02_Embeddings.md) ist zur Modell-/Dimensionsgrenze konsistent; die Zuordnung ist eine zusätzliche Host-Aufgabe.
 
 ## FTS5: Akzente entfernen ist keine sprachliche Umschrift
 
