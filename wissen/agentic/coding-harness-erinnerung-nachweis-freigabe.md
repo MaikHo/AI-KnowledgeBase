@@ -1,7 +1,7 @@
 ---
 title: "Coding-Harness: Erinnerung, Nachweis und Freigabe trennen"
 kind: guide
-updated: 2026-12-29
+updated: 2027-01-01
 tags: [agentic, coding-agenten, opencode, evaluation, architektur]
 ---
 
@@ -52,6 +52,23 @@ Beim [Rust-Umbau der Messages API](https://www.anthropic.com/research/migrating-
 **Prüfregeln:** Allgemeine Tests laufen unabhängig von der Diff-Auswahl. Diff-Trigger ergänzen sie; eine nicht sicher klassifizierbare Änderung ist kein Grund, Prüfungen auszulassen. Nur zuvor benannte nichtfachliche Felder (z. B. ein Zeitstempel) im Vergleich normalisieren, niemals Identität, Entscheidung oder Wirkung. Vergleichsregeln und Fixture versionieren; den Nachweis an Commit, Testversion und Versuchsumgebung binden. Bestehende [Wiederanlauf-](workflow-checkpoints.md) und [Freigabeversuche](freigaben-einmalig-dotnet.md) liefern Bausteine für dieses Raster. Der neue Vergleich selbst wurde nicht ausgeführt.
 
 **Weitere lohnende Primärquellen:** [Langzeit-Harnesses](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents) für überprüfbare Übergaben zwischen Sessions; [Managed-Agents-Architektur](https://www.anthropic.com/research/managed-agents) für die Trennung von Sitzungslog, Ausführungsloop und Sandbox; [Agent Memory](https://www.anthropic.com/research/components-of-agent-memory) für selektive Erinnerung im Unterschied zur Kontextkompression. Die Architektur eines gehosteten Dienstes ist Anschauungsmaterial, keine Voraussetzung für einen lokalen .NET-Host. Wissensnotizen, Kontext und autoritative Freigaben bleiben getrennt.
+
+### Review-Regeln aus der vertrauenswürdigen Basis sind kein Merge-Gate
+
+**Quellenabgleich 01.01.2027:** Der vorhandene Diff-Trigger-Befund bleibt korrekt. Die [aktuelle Dokumentation zu Claude Code Review](https://code.claude.com/docs/en/code-review-customize#which-branch-reviewmd-is-read-from) grenzt allerdings genauer ein, welche Regeln der GitHub-Reviewdienst anwendet. Er liest nicht die neue `REVIEW.md` des zu prüfenden PRs. Die Wahl der Regelbasis hängt von der nachweisbaren Branchschutz-Konfiguration ab.
+
+| Dokumentierter Fall | Effektive Grundlage des Reviewdienstes |
+| --- | --- |
+| Geschützter Default-Branch; PR auf diesen oder einen nicht per Ruleset geschützten Branch | Regeln vom Default-Branch einschließlich unterstützter Einbindungen und Unterverzeichnisse |
+| Anderer Zielbranch durch passendes Ruleset geschützt | Regeln aus diesem Zielbranch; unterstützte Einbindungen und Unterverzeichnisse |
+| Default und Zielbranch ohne Schutz | Nur die zentrale Regeldatei des Default-Branches |
+| Schutzstatus nicht bestätigbar | Keine `REVIEW.md` angewandt |
+
+Die Tabelle fasst die Dienstbeschreibung zusammen, keinen eigenen GitHub-/Claude-Lauf. Die Regeln in bestimmten Unterverzeichnissen, Einbindungen und Skills unterliegen weiteren [Pfad-, Größen- und Inhaltsgrenzen](https://code.claude.com/docs/en/code-review-customize#include-a-skill-file). Beispielsweise werden eingebettete dynamische Kommandos eines Skills dort nicht ausgeführt. Eine im Repository sichtbare Regeldatei ist also noch kein Nachweis ihrer wirksamen Anwendung.
+
+Der [Engineering-Bericht zur Verifikation](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/) beschreibt außerdem ein internes Commit-Gate, das nach fehlenden Review-/Verify-Aufrufen im Sitzungsverlauf sucht. Es kann zunächst nur beobachten; im Durchsetzungsmodus gibt es laut Bericht begründbare Ausnahmen und nach zwei blockierten Versuchen einen weiteren zulässigen Commit. Dieses konkrete Verfahren ist keine unveränderliche Freigabeschranke. Auch der nachgewiesene Aufruf eines Prüfkommandos beweist dessen Ergebnis nicht. Nicht auf alle Claude-Code-Installationen oder andere Agenten übertragen.
+
+**Prüfentwurf für einen eigenen Host (nicht ausgeführt):** Erwartete Regelrevision getrennt vom Kandidaten speichern; der Prüfer erhält die vertrauenswürdige Basis und den exakten Kandidaten-Head. Bei einem PR, der seine eigene Regel lockert, muss der Prüfer weiterhin die bisherige Regel anwenden. Ein fehlender Regelstand, ein abgebrochener oder veralteter Prüfjob sowie ein erfolgreicher Prüfaufruf ohne Ergebnis dürfen keinen Merge autorisieren. Ein ausdrücklich genehmigter fachlicher Ausnahmefall ist eine eigene Entscheidung, kein erfolgreiches Testergebnis. Ein späterer Push erfordert einen neuen Abgleich. Damit bleiben Auswahl der Checkregeln, ausgeführte Prüfung und Freigabe getrennt. Das [Handbuch 9.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/09_Professionelle_Softwareentwicklung/06_Review_und_Refactoring.md) verlangt bereits nachvollziehbare Befunde und separate Regressionstests; kein Widerspruch festgestellt.
 
 ## Sitzungslog ist kein Agentengedächtnis und kein Checkpoint
 
