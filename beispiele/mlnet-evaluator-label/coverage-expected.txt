@@ -1,0 +1,9 @@
+baseline: supplied=4; counted=4; acc=1.00; unc=1.00; auc=1.00; logloss=0.000000; host=accept
+nan-score: supplied=5; counted=4; acc=1.00; unc=1.00; auc=1.00; logloss=0.000000; host=reject
+positive-infinite-score: supplied=5; counted=4; acc=1.00; unc=1.00; auc=1.00; logloss=0.000000; host=reject
+negative-infinite-score: supplied=5; counted=4; acc=1.00; unc=1.00; auc=1.00; logloss=0.000000; host=reject
+nan-probability: supplied=5; counted=5; acc=0.80; unc=0.80; auc=1.00; logloss=NaN; host=reject
+zero-on-positive: supplied=5; counted=5; acc=1.00; unc=1.00; auc=1.00; logloss=Infinity; host=accept
+one-on-negative: supplied=5; counted=5; acc=1.00; unc=1.00; auc=1.00; logloss=Infinity; host=accept
+probability-over-one: supplied=5; counted=5; acc=1.00; unc=1.00; auc=1.00; logloss=-0.064386; host=reject
+probability-below-zero: supplied=5; counted=5; acc=1.00; unc=1.00; auc=1.00; logloss=-0.064386; host=reject
