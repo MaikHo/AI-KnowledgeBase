@@ -1,7 +1,7 @@
 ---
 title: "Microsoft Agent Framework: Wer führt einen Tool-Aufruf aus?"
 kind: guide
-updated: 2026-12-30
+updated: 2027-01-01
 tags: [dotnet, agentic, tool-calling, skills, governance]
 description: "Wie sich Tool-Schleife, parallele Ausführung und fachliche Freigabe am .NET-Agenten voneinander trennen lassen."
 ---
@@ -110,3 +110,27 @@ Ein Assistent mit einer fortlaufenden Unterhaltung kann gleichzeitig zwei Eingab
 Alle vier Profile bestanden in zwei tatsächlichen Läufen mit byteidentischer Ausgabe. Der reproduzierte Befund ist eine fehlende fachliche Reihenfolge und ein veralteter Eingabekontext im überlappenden Lauf, nicht der Nachweis eines zufälligen Speicherfehlers oder verlorener Nachrichten. Es wurde kein echtes Modell, kein Streaming, keine Werkzeugausführung, keine Datenbank, kein Prozessneustart und keine Leistung unter Last geprüft. Die SDK-Paketversionen sind per Lockfile festgehalten. Kein Python-SDK-Test; seine Implementierung muss separat geprüft werden.
 
 **Was der eigene Host daraus ableiten kann:** Vor einer akzeptierten Fortsetzung den autorisierten Session-Schlüssel auflösen; denselben Schlüssel während Kontextaufbau, Ausführung und bestätigter Zustandsablage koordinieren. Unabhängige Sessions können eigene Slots erhalten. Ein ausschließlich in einem Prozess vorhandenes Semaphor schützt keine zweite Host-Instanz; dort benötigt man einen dauerhaften Eigentums-/Versionsvertrag und eine Wiederanlaufregel. Eine abgebrochene Modellanfrage ist kein Beweis, dass eine externe Tool-Wirkung ausblieb. Der fachliche Task-Store bleibt vom Chatverlauf getrennt, wie [Handbuch Kap. 4.1 Agentenarchitektur](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/04_Agenten_und_Subagenten/01_Agentenarchitektur.md) vorsieht. Ein Hintergrundjob muss nicht im selben Gesprächskontext laufen; der Host kann sein Ergebnis erst nach belegtem Abschluss gezielt in die Unterhaltung übernehmen.
+
+
+## Praxisprobe: Ein abgebrochener Agent-Stream ist kein bestätigter Chat-Turn
+
+Bei einem Streaming-Chat kann der Benutzer bereits Text gesehen haben, bevor er die Antwort abbricht. Was die Oberfläche angezeigt hat, der endgültige Laufstatus und der später an das Modell übergebene Verlauf sind drei unterschiedliche Zustände.
+
+**Quellenstand 01.01.2027, Microsoft Agent Framework .NET 1.29.0 (Commit 05e5fe82a560672d6a04d688e294f5d1732daefc):** [ChatClientAgentOptions, experimentelle Teilnachrichtenpersistenz](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI/ChatClient/ChatClientAgentOptions.cs#L317-L347) setzt `PersistPartialMessagesOnCancellation` standardmäßig auf false. Eine [Run-Option](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI/ChatClient/ChatClientAgentRunOptions.cs#L69-L75) kann den Agent-Default in beide Richtungen überschreiben. Der [Streamingpfad](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI/ChatClient/ChatClientAgent.cs#L375-L448) unterscheidet regulären Abschluss von abgefangener Cancellation und Dispose des Enumerators. Die [Best-effort-Teilablage](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI/ChatClient/ChatClientAgent.cs#L981-L1054) benachrichtigt bei passender Einstellung die Provider mit nicht bereits abgebrochenem Token. Ablagefehler werden dort nicht als neue Fehler anstelle der ursprünglichen Cancellation weitergereicht. Die Cancellation bleibt auch bei erfolgreicher Teilablage ein abgebrochener Run. Nicht jedes Setup benutzt diesen End-of-Run-Pfad: serviceverwaltete Historie, Continuation-/Background-Verträge und Per-Service-Call-Persistenz sind separat einzuordnen. Nicht-Streaming und ein bloß vorzeitiger Break fallen laut Optionsvertrag nicht unter diesen Schalter.
+
+**Ausgeführte SDK-Probe:** Der [C#-Prüfling](../../beispiele/agent-framework-partial-history/README.md) nutzt den tatsächlichen ChatClientAgent und InMemoryChatHistoryProvider, nicht aber ein echtes Modell. Ein synthetischer Client liefert `partial`, danach wird kontrolliert abgebrochen, die Enumeration verlassen oder `-final` geliefert. In jedem Profil wird ein neuer Sessionzustand über die SDK-JSON-API wieder eingelesen und der tatsächlich empfangene Modellkontext der nächsten Anfrage geprüft.
+
+| Agent-Option | Run-Override | Ende | Erhaltene Nachrichten nach Seed | Teilmarker |
+| --- | --- | --- | --- | --- |
+| false | nicht gesetzt | Cancellation | keine | nein |
+| true | nicht gesetzt | Cancellation | draft, partial | ja |
+| true | false | Cancellation | keine | nein |
+| false | true | Cancellation | draft, partial | ja |
+| true | nicht gesetzt | Break ohne Cancellation | keine | nein |
+| true | nicht gesetzt | normal | draft, partial-final | nein |
+
+Alle sechs Profile sahen den Teiltext beim Lesen des Streams; der Fake-Iterator wurde in jedem Profil tatsächlich entsorgt. Nur die vier Cancellation-Fälle warfen die erwartete Abbruchausnahme. Linux x64, SDK 10.0.404/Runtime 10.0.15, Locked-Pakete Microsoft.Agents.AI 1.29.0 und Microsoft.Extensions.AI 11.0.1. Nach dem JSON-Rundlauf hatte der experimentelle Marker `agent_framework.partial_response_message` in den zwei positiven Fällen den CLR-Typ `JsonElement` mit booleschem JSON-Wert true. Ein anfänglicher Test, der ausschließlich `value is true` prüfte, erkannte ihn fälschlich nicht. Prüfe deshalb den Inhalt typgerecht und speichere einen eigenen fachlichen Terminalstatus.
+
+Die [Bereinigung der Teilnachrichten](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI/ChatClient/ChatClientAgent.cs#L1088-L1119) entfernt laut Originalimplementierung nicht durch passende Ergebnisse abgeschlossene Tool-Calls und markiert verbleibende Teilnachrichten. Das ist hier nur quellengeprüft, nicht ausgeführt. Eine fehlende Tool-Call-Nachricht beweist nicht, dass die externe Wirkung ausgeblieben ist.
+
+**Empfehlung:** Trenne an der Hostgrenze sichtbare Teilantwort, bestätigte Sessionablage und fachlichen Status (z. B. Cancelled). Prüfe die gewünschte Anzeige und den Folgekontext getrennt. Erhalte bei externen Aktionen einen eigenen dauerhaften Wirkungsnachweis und prüfe ihn vor einer Wiederholung. Dies ist konsistent mit [Handbuch 4.6 Abbruchbedingungen](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/04_Agenten_und_Subagenten/06_Abbruchbedingungen.md). Kein Nachweis für Datenbankpersistenz, echten Prozessneustart, Provider-Ausfall, reale Modelle, Tool-Wirkungen oder andere SDK-/Python-Profile.

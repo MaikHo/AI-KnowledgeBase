@@ -1,0 +1,6 @@
+default-cancel: updates=1 canceled=True disposed=True marked=0 markerType=- history=[seed|ack:seed|read]
+enabled-cancel: updates=1 canceled=True disposed=True marked=1 markerType=JsonElement history=[seed|ack:seed|draft|partial|read]
+override-off: updates=1 canceled=True disposed=True marked=0 markerType=- history=[seed|ack:seed|read]
+override-on: updates=1 canceled=True disposed=True marked=1 markerType=JsonElement history=[seed|ack:seed|draft|partial|read]
+enabled-break: updates=1 canceled=False disposed=True marked=0 markerType=- history=[seed|ack:seed|read]
+enabled-complete: updates=1 canceled=False disposed=True marked=0 markerType=- history=[seed|ack:seed|draft|partial-final|read]
