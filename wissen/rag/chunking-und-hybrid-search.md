@@ -150,6 +150,31 @@ Wort ist `alpha`, AND ist `alpha AND beta`, Phrase ist `"alpha beta"`, NEAR ist 
 
 [Reproduktionsprobe in Python und C#](../../beispiele/fts5-detail/README.md) mit einem gemeinsamen exakten Sollsatz und tatsächlicher Zahlenprüfung. [Handbuch 8.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/08_Memory_RAG_und_Domain_Knowledge/05_Hybrid_Search_und_Reranking.md) fordert die getrennte Evaluation von Kandidatengenerierung und Rangqualität; der SQLite-Befund ergänzt diese Empfehlung, ohne einen Widerspruch zu zeigen.
 
+## Praxisprobe: FTS5-Vokabular: Dokumenthäufigkeit ist keine Dokument-ID
+
+Bei der Fehlersuche oder bei Suchvorschlägen kann ein Entwickler das FTS5-Vokabular abfragen. Die Spalte `doc` hat aber je nach Variante von `fts5vocab` eine andere Bedeutung. Ein Join auf die falsche Variante kann selbst dann einen Begriff aus ausgeschlossenen Dokumenten zurückgeben, wenn die normale Volltextsuche korrekt auf erlaubte IDs begrenzt ist. Auch ein contentless Index ohne gespeicherten Volltext enthält indexierte Begriffe.
+
+**Quellenbefund (01.01.2027):** Die [FTS5-Vokabulardokumentation](https://www.sqlite.org/fts5.html#the_fts5vocab_virtual_table_module) unterscheidet die Modi `row` (pro Begriff über den Korpus aggregiert), `col` (nach Begriff und Spalte aggregiert) und `instance` (nach tatsächlichen Dokumenten und verfügbaren Positionen). Die Originalimplementierungen [SQLite 3.55.0](https://github.com/sqlite/sqlite/blob/65ceee7c97b1ec3db2c2e76a78f3c254abc1d473/ext/fts5/fts5_vocab.c#L575-L636) und [3.53.3](https://github.com/sqlite/sqlite/blob/92a6c5c3636faa021ecc3be5403a00f50f65eda7/ext/fts5/fts5_vocab.c#L543-L605) zählen im row/col-Modus Dokumente; bei instance wird die tatsächliche Iterator-Row-ID ausgegeben ([3.55.0](https://github.com/sqlite/sqlite/blob/65ceee7c97b1ec3db2c2e76a78f3c254abc1d473/ext/fts5/fts5_vocab.c#L783-L828), [3.53.3](https://github.com/sqlite/sqlite/blob/92a6c5c3636faa021ecc3be5403a00f50f65eda7/ext/fts5/fts5_vocab.c#L733-L763)). Dokumenthäufigkeit 1 bezeichnet also nicht das Dokument mit ID 1.
+
+**Tatsächlich ausgeführt:** Derselbe SQL-Satz und dieselbe Sollausgabe in Python 3.12.16/SQLite 3.55.0 und .NET SDK 10.0.404/Runtime 10.0.15, Microsoft.Data.Sqlite 10.0.15/SQLite 3.53.3, Linux x64. In drei frischen In-Memory-FTS5-Indizes (contentless, `detail=full/column/none`) gibt es zwei künstliche Dokumente: ID 1 mit Titel `orchid`, Text `orchid orchid common`, und ID 9 mit Titel `cedar`, Text `common common`. Nur ID 1 ist in der festen erlaubten Liste. Je sieben Abfragen pro Detailgrad unterscheiden normalen MATCH, Vokabulare, falschen Join, gefilterte Instanzen und Aggregation.
+
+| Beobachtung | full | column | none |
+| --- | --- | --- | --- |
+| Erlaubter MATCH common, Textspalte | ID 1, NULL | ID 1, NULL | ID 1, NULL |
+| Erlaubter MATCH cedar | leer | leer | leer |
+| Globale Vokabularbegriffe | cedar, common, orchid | gleich | gleich |
+| Globale Vorkommen common (`row.cnt`) | 3 | NULL | NULL |
+| Falscher Join über `row.doc = allowed.id` | cedar, orchid | gleich | gleich |
+| Expliziter Join über `instance.doc = allowed.id`, Begriffe | common, orchid | gleich | gleich |
+| Erlaubte orchid: `count(DISTINCT doc)` / `count(*)` | 1 / 3 | 1 / 2 | 1 / 1 |
+| `instance.offset` / `instance.col` | Tokenposition / Spalte | NULL / Spalte | NULL / NULL |
+
+Der falsche Join ist die negative Kontrolle. Er schließt sogar den erlaubten Begriff common aus, weil dieser global in zwei Dokumenten vorkommt; für cedar beträgt die globale Dokumenthäufigkeit 1, obwohl die tatsächliche ID 9 ist. Erst im Instance-Modus bedeutet doc eine Dokument-ID. Hier wird die Filterliste vor der Aggregation gejoint. Bei `detail=column` ist eine Zeile pro Begriff/Dokument/Spalte vorhanden, bei `none` pro Begriff/Dokument. `count(*)` misst daher nur verfügbare Indexeinträge und nicht in jedem Profil tatsächliche Wortvorkommen. SQL-NULL bei cnt bedeutet fehlende Information, nicht Häufigkeit 0. Die Positionsangabe im vollständigen Index zählt Tokens, keine Zeichen- oder Byte-Offsets.
+
+**Konsequenz:** Vokabulare, Suchvorschläge, Statistik- und Debug-Schnittstellen brauchen ihren eigenen Ausgabe- und Freigabevertrag. Globale row/col-Statistiken nicht als mandantenbezogene Ergebnisse ausgeben. Wenn Vokabularstatistiken je Scope erforderlich sind, ausschließlich aus der tatsächlich erlaubten Menge mit nachgewiesenem Dokument-ID-Bezug berechnen oder einen getrennten Index nutzen; eine feste Liste in einem Labor ersetzt weder eine korrekte Autorisierung noch die erneute Prüfung bei Widerruf. Das gilt auch bei contentless FTS5. Kein Nachweis physischer Löschung, tatsächlicher Leckage in einer Anwendung, Timing-/Nebenkanalisolation, konkurrierender Grants, vollständiger Phrasenrekonstruktion oder Modellqualität.
+
+[Gemeinsame Reproduktionsprobe in Python und C#](../../beispiele/fts5-vocab-scope/README.md). [Handbuch 8.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/08_Memory_RAG_und_Domain_Knowledge/05_Hybrid_Search_und_Reranking.md) trennt Kandidaten und Ranking; keine gegenteilige Vokabularbehauptung gefunden, keine Handbuchänderung.
+
 ## PostgreSQL 18: Abfrageplan und Antwortzeit getrennt messen
 
 **Quellenprüfung 12.12.2026.** [EXPLAIN in PostgreSQL 18](https://www.postgresql.org/docs/18/sql-explain.html) beschreibt zwei wichtige Grenzen: `EXPLAIN ANALYZE` führt die Abfrage wirklich aus, verschickt aber selbst mit der Option zur Serialisierung keine Ergebniszeilen an den Client. `TIMING OFF` schaltet die Zeitmessung pro Knoten ab, nicht die Gesamtlaufzeit des Statements. Bei wiederholten Knoten sind Zeilen und Zeiten laut [Using EXPLAIN](https://www.postgresql.org/docs/18/using-explain.html#USING-EXPLAIN-ANALYZE) durchschnittlich je Ausführung angegeben. Ein PostgreSQL-Block-Read ist laut [Statistikdokumentation](https://www.postgresql.org/docs/18/monitoring-stats.html) nicht automatisch ein physischer Plattenzugriff; der Betriebssystem-Cache kann ihn bedienen.

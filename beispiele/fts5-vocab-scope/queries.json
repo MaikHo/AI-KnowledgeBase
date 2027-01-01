@@ -1,0 +1,20 @@
+{
+  "schema": [
+    "CREATE VIRTUAL TABLE ft USING fts5(title, body, content='', detail={detail})",
+    "CREATE TABLE allowed(id INTEGER PRIMARY KEY)",
+    "INSERT INTO allowed VALUES(1)",
+    "INSERT INTO ft(rowid,title,body) VALUES(1,'orchid','orchid orchid common'),(9,'cedar','common common')",
+    "CREATE VIRTUAL TABLE vr USING fts5vocab(ft,row)",
+    "CREATE VIRTUAL TABLE vc USING fts5vocab(ft,col)",
+    "CREATE VIRTUAL TABLE vi USING fts5vocab(ft,instance)"
+  ],
+  "queries": [
+    ["allowed-match", "SELECT rowid,body FROM ft WHERE ft MATCH 'common' AND rowid IN (SELECT id FROM allowed) ORDER BY rowid"],
+    ["excluded-match", "SELECT rowid FROM ft WHERE ft MATCH 'cedar' AND rowid IN (SELECT id FROM allowed) ORDER BY rowid"],
+    ["global-row", "SELECT term,doc,cnt FROM vr ORDER BY term"],
+    ["global-col", "SELECT term,col,doc,cnt FROM vc ORDER BY term,col"],
+    ["wrong-join", "SELECT vr.term,vr.doc,vr.cnt FROM vr JOIN allowed ON vr.doc=allowed.id ORDER BY term"],
+    ["allowed-instances", "SELECT vi.term,vi.doc,vi.col,vi.offset FROM vi JOIN allowed ON vi.doc=allowed.id ORDER BY vi.term,vi.doc,vi.col,vi.offset"],
+    ["allowed-aggregate", "SELECT vi.term,count(DISTINCT vi.doc),count(*) FROM vi JOIN allowed ON vi.doc=allowed.id GROUP BY vi.term ORDER BY vi.term" ]
+  ]
+}
