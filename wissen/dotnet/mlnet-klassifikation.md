@@ -1,7 +1,7 @@
 ---
 title: "Machine Learning in C#: Ein Klassifikator mit ML.NET"
 kind: guide
-updated: 2026-12-29
+updated: 2027-01-01
 tags: [dotnet, csharp, machine-learning, mlnet, classification, evaluation]
 ---
 
@@ -401,3 +401,25 @@ public sealed record Row(bool Label, float Score)
 **Für den nächsten Evaluationslauf:** Speichere Fold-ID, Modellstand und Gruppenzuordnung mit jedem OOF-Score. Berichte ROC-AUC je Fold mit Anzahl positiver und negativer Fälle sowie die zuvor festgelegte Aggregation. Ein Fold ohne eine der beiden Klassen liefert keine interpretierbare ROC-AUC; nicht still durch null ersetzen. Wenn die Kennzahl die Rangfolge im Betrieb beschreiben soll, teste das finale Modell mit einer einheitlichen Score-Skala auf einem unberührten Holdout. Eine gepoolte OOF-ROC-AUC kann eine eigene Diagnose ergänzen, sollte aber nicht als Fold-Mittel oder als Abnahme des finalen Modells bezeichnet werden.
 
 **Primärquellen:** [scikit-learn 1.8.0: `cross_val_predict` und Grenzen der Auswertung zusammengelegter Vorhersagen](https://scikit-learn.org/1.8/modules/generated/sklearn.model_selection.cross_val_predict.html), [`roc_auc_score`](https://scikit-learn.org/1.8/modules/generated/sklearn.metrics.roc_auc_score.html), [ML.NET: `EvaluateNonCalibrated`](https://learn.microsoft.com/en-us/dotnet/api/microsoft.ml.binaryclassificationcatalog.evaluatenoncalibrated) und [binärer Evaluator in ML.NET 6.0.0](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Data/Evaluators/BinaryClassifierEvaluator.cs).
+
+
+## Praxisprobe: Der Evaluator bewertet nicht automatisch das ausgegebene PredictedLabel
+
+**Geprüft am 01.01.2027:** Nutzt eine Anwendung eine eigene Schwelle, eine nachgelagerte Fachregel oder das gespeicherte `PredictedLabel`, ist der Aufruf `ml.BinaryClassification.Evaluate(...)` allein kein Nachweis dieser konkreten Entscheidung. In ML.NET 6.0.0 binden beide öffentlichen Evaluationsmethoden zwar die Spalte `PredictedLabel`; der [Katalog erzeugt aber den Evaluator mit Standardargumenten](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Data/TrainCatalog.cs#L202-L233). Dessen [Standard ist Rohscore und Schwellwert 0](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Data/Evaluators/BinaryClassifierEvaluator.cs#L35-L39). Die [Zähler](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Data/Evaluators/BinaryClassifierEvaluator.cs#L500-L527) rechnen mit `score > threshold`, nicht mit der gelieferten booleschen Entscheidung. Genau 0 ist damit negativ. Auch der kalibrierte Evaluator verwendet bei diesen Standardargumenten den Rohscore für Accuracy/Precision/Recall; die [Wahrscheinlichkeit](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Data/Evaluators/BinaryClassifierEvaluator.cs#L663-L694) fließt separat in LogLoss (Logarithmus zur Basis 2) ein; ROC-AUC verwendet die Score-Rangfolge. Die beiden Originaldateien sind mit [ML.NET 5.0.0](https://github.com/dotnet/machinelearning/tree/efefa92f4486a43047c5b47618885a71bf7f0967/src/Microsoft.ML.Data) bytegleich; die folgende eigene Laufzeitprobe verwendet ausschließlich 6.0.0.
+
+**Eigener reproduzierbarer Versuch:** Vier künstliche Zeilen mit Labels negativ, negativ, positiv, positiv, Scores `-1`, `0,2`, `0`, `0,9` und Wahrscheinlichkeiten `0,1`, `0,2`, `0,8`, `0,9`. Die Varianten verändern jeweils nur die bezeichnete Spalte; die Nullgrenze verwendet separat zwei künstliche Zeilen. Die Label-Accuracy entsteht durch direkten Vergleich der übergebenen booleschen Werte mit den Labels. Beide echten ML.NET-Methoden laufen auf demselben `IDataView`. Python berechnet die erwarteten Kennzahlen separat anhand der Formeln; die probierten Wahrscheinlichkeiten sind bewusst nicht notwendigerweise eine echte Modellkalibrierung.
+
+| Profil | Accuracy tatsächlicher PredictedLabels | Accuracy beider Evaluatoren | Positive Precision | Positive Recall | ROC-AUC | Calibrated LogLoss (bit) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Basis | 0,50 | 0,50 | 0,50 | 0,50 | 0,75 | 0,236966 |
+| PredictedLabels alle korrekt | 1,00 | 0,50 | 0,50 | 0,50 | 0,75 | 0,236966 |
+| PredictedLabels alle falsch | 0,00 | 0,50 | 0,50 | 0,50 | 0,75 | 0,236966 |
+| Korrekte PredictedLabels, Probability invertiert | 1,00 | 0,50 | 0,50 | 0,50 | 0,75 | 2,821928 |
+| Korrekte PredictedLabels, Score + 2 | 1,00 | 0,50 | 0,50 | 1,00 | 0,75 | 0,236966 |
+| Zwei Zeilen: Score 0 negativ, Score 0,9 positiv | 0,50 | 1,00 | 1,00 | 1,00 | 1,00 | 0,152003 |
+
+Die ausgetauschten `PredictedLabel`-Werte ändern die Standardmetriken nicht. Ein veränderter Score kann bei gleicher Rangfolge und gleicher Accuracy eine andere Recall-Quote erzeugen. Das Umkehren der Wahrscheinlichkeiten verschlechtert hier LogLoss, ohne die Rohscore-Entscheidung zu ändern. Eine zunächst falsch angesetzte C#-Referenzformel mit natürlichem Logarithmus wurde durch die tatsächliche Abweichung und Quellprüfung korrigiert; für ML.NET wird hier `log2` verwendet.
+
+**Reproduktion:** [Gemeinsamer Prüfsatz, Lock, Python-Referenz und C#-Code](../../beispiele/mlnet-evaluator-label/README.md), .NET SDK 10.0.404, ML.NET 6.0.0/Linux x64, Python 3.12.16. Locked Restore, Release-Build ohne Warnungen/Fehler; je zweimal vollständige identische Ausgaben SHA256 `d20d36cb9cb8c979e1fd17b99eb8cf391ddafe5e91acedabc0164fab59878f9f`. Keine Aussage zu Modelltraining, Kalibrierung realer Scores, anderen Evaluator-Einstiegspunkten, Windows/macOS oder Produktivdaten.
+
+**Praxis:** Wenn das Produkt eine Fachentscheidung auf dem Modellscore aufbaut, speichere Score, Probability (sofern verfügbar), konkrete Entscheidung, Schwelle und Version getrennt. Prüfe Accuracy/Confusion-Matrix/Recall/Precision anhand der tatsächlich in der Anwendung ausgewerteten Entscheidung auf dem unangetasteten Holdout. Behalte ROC-AUC für die Rangqualität und LogLoss für die Wahrscheinlichkeitsqualität getrennt; die unterschiedlichen Logarithmusbasen nicht ungeprüft zwischen Bibliotheken vergleichen. Die [Evaluation im Handbuch 11.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md) empfiehlt bereits getrennte Bewertungsdimensionen und feste Testdaten. Die Probe konkretisiert das für ML.NET, ohne eine Änderung der Handbuchdatei zu erfordern.
