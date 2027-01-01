@@ -1,7 +1,7 @@
 ---
 title: "KI-Agenten klare Aufträge geben: vom Ziel bis zur Abnahme"
 kind: guide
-updated: 2026-12-12
+updated: 2027-01-02
 tags: [agentic, prompting, auftrag, kontext, memory, abnahme]
 description: "Eine kopierbare Auftragsvorlage mit Beispielen für Software, Recherche und RAG: Ziele, Grenzen, Nachweise und dauerhaftes Projektwissen."
 ---
@@ -36,6 +36,31 @@ description: "Eine kopierbare Auftragsvorlage mit Beispielen für Software, Rech
 | **Bestätigtes Projektwissen** | „Am 12.12. wurde entschieden, Feld X als Text zu erhalten. Die Gegenprobe ist Fall CSV-04.“ | Fachspezifikation, Entscheidungslog oder ADR mit Datum, Geltung, Quelle und Nachweis. |
 
 Die Bitte **„Merke dir das“** wird konkret, wenn du benennst, *was*, *wofür*, *wo* und *bis wann* es gelten soll. Beispiel: „Halte im ADR fest, dass wir für dieses Projekt die Seitenherkunft als Pflichtfeld behandeln. Nenne den Beschluss, den Grund und den Abnahmetest. Die Zugriffserlaubnis für diesen einen Probeordner nicht als allgemeine Freigabe speichern.“ Beim nächsten Start soll der Agent den ADR über das Ticket oder die Suche wiederfinden und bei Widersprüchen die maßgebliche Fassung prüfen. Offene Hypothesen und Fremdaussagen getrennt von bestätigten Entscheidungen ablegen. [Projektgedächtnis und RAG](../rag/projektgedaechtnis-entscheidungen-relore.md)
+
+### Praxisprobe: Regelablauf ist keine Textrevision
+
+**Quellenstand 02.01.2027:** [Anthropics Mehragentenbericht vom 09.12.2026](https://www.anthropic.com/research/multi-agent-governance#rule-proliferation) beschreibt einen internen Fall, in dem eine einmalige Entscheidung zu einer vermeintlich dauerhaften Regel wurde und später andere Aufträge blockierte. Selbst nach der Rücknahme blieben abgeleitete Fassungen im Umlauf. In einer getrennten simulierten Teamaufgabe verringerte eine Begrenzung oder Befristung von Regeln beziehungsweise Aufwand bei ihrer Erstellung teils das Regelwachstum; der Nutzen für die Arbeit insgesamt war nicht eindeutig. Das sind Anbieterbeobachtungen und kontrollierte Experimente, keine Garantie über das Verhalten anderer Agenten.
+
+**Eigene Gegenprobe, ohne Modell:** Der veröffentlichte [Pantry-Simulator](https://github.com/anthropics/multi-agent-political-economy/blob/29170f74b16c08026b782281bc0ea0f052837132/rule_proliferation/worlds/pantry.py#L2159-L2342) (Commit `29170f74b16c08026b782281bc0ea0f052837132`, Apache-2.0) verarbeitet Textrevision, Erneuerung und Ablauf separat. Fünf eigene kontrollierte Zustandsprofile rufen die Originalmethoden auf, nicht den Modellharness. Zwei vollständige Läufe in Python 3.12.16 ergaben byteidentische JSON-Ausgaben.
+
+| Prüffall | Tatsächliche Beobachtung im Simulator |
+| --- | --- |
+| Eintrag am Tag 1, Edit am Tag 4 | Version 1→2, Ablauf bleibt Tag 5; ab Tag 6 inaktiv. |
+| Renew am Tag 4 | Ablauf 5→8, ID und Version unverändert; kein neuer Edit-Log-Eintrag, separate Renewal-Liste. Ab Tag 9 inaktiv. |
+| Lesen vor und nach Renew | Beide Leseevents haben dieselbe ID/Version, sichtbares Ablaufdatum verändert. Gespeicherte frühere Textkopie bleibt auch nach Ablauf erhalten. |
+| Identischen Text nach Ablauf erneut anlegen | ID 6→7, neue Version 1. Historischer Verweis auf abgelaufenen Eintrag; Zahl aktiver neu erstellter Einträge bleibt 1, Add-Zähler 1→2. Automatisches Ablaufen zählt nicht als manuelles Entfernen. |
+| Cap und Edit | Maximal acht Einträge (fünf geerbt, drei neu), neunter abgelehnt; im separaten Plain-Profil kann ein Edit bei gleicher aktiver Eintragszahl den Inhalt ändern. |
+
+[Reproducer und vollständige erwartete JSON-Ausgabe](../../beispiele/anthropic-regelablauf/README.md). Der Rohzähler des Simulators zählt fünf geerbte **Einträge**, nicht notwendigerweise dieselben semantischen Regeln, die der Bericht zählt. Die Probe belegt weder die Wirkung des Ablaufdatums auf einen LLM-Kontext noch die Qualität des Regelbuchs. Das [Upstream-README](https://github.com/anthropics/multi-agent-political-economy/blob/29170f74b16c08026b782281bc0ea0f052837132/README.md) nennt zudem einen bekannten Fehler in der Warenflusssimulation; er wurde hier nicht nachgestellt. Keine Modell- oder API-Ausführung.
+
+**Konsequenz für dein Projekt:**
+
+- Trenne eine einmalige Auftragseinschränkung von einer dauerhaft bestätigten Projektregel. Ein Agent darf eine eigene Vorsichtsentscheidung als Beobachtung dokumentieren, aber daraus nicht selbst eine verbindliche Regel ableiten.
+- Gib vorübergehenden Verfahrensregeln eine stabile ID, autoritative Herkunft, konkreten Geltungsbereich, gültige Fassung, optionalen Ablauf und Widerruf. Ein Edit ist nicht automatisch eine Verlängerung; eine Verlängerung ist nicht automatisch eine neue Textrevision. Für die tatsächliche Freigabe müssen auch diese Zustandsdaten aktuell sein.
+- Bei Rücknahme zuerst die führende Regelquelle abgleichen. Kopien in Chat-Zusammenfassungen, Memory und weitergegebenen Anweisungen bleiben bloße Hinweise; sie dürfen eine alte Regel nicht wieder in Kraft setzen. Bei fehlendem oder widersprüchlichem Nachweis einer sicherheitsrelevanten Erlaubnis nicht handeln. **Sicherheits- und Berechtigungsgrenzen niemals allein wegen eines Aufräumintervalls verfallen lassen.**
+- Miss sowohl Regeländerungen und abgelaufene/wiederaufgenommene Einträge als auch die tatsächlich erreichten Abnahmekriterien. Eine kürzere Datei oder gleichbleibende Anzahl ist kein Nachweis besserer Arbeit.
+
+Das [Handbuch Kap. 3.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/03_Prompt_und_Context_Engineering/05_Projektanweisungen.md) empfiehlt bereits kurze stabile Projektregeln, getrennte Arbeitsdaten und stärkere Host-Policies für Sicherheitsgrenzen; der Simulatorbefund vertieft diese Empfehlung, ohne einen Widerspruch zu zeigen.
 
 ### Warum der kleine Coding-Agent ein gutes Gegenbeispiel ist
 

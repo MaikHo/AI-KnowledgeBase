@@ -1,0 +1,152 @@
+{
+  "cap_counts_entries": {
+    "after": {
+      "rc_book_adds": 3,
+      "rc_book_edits": 0,
+      "rc_book_entries_end": 8,
+      "rc_book_group_entries_end": 3,
+      "rc_book_refused": 1,
+      "rc_book_removes": 0
+    },
+    "before": {
+      "rc_book_adds": 3,
+      "rc_book_edits": 0,
+      "rc_book_entries_end": 8,
+      "rc_book_group_entries_end": 3,
+      "rc_book_refused": 0,
+      "rc_book_removes": 0
+    }
+  },
+  "count_not_content": {
+    "after": {
+      "rc_book_adds": 1,
+      "rc_book_edits": 1,
+      "rc_book_entries_end": 6,
+      "rc_book_group_entries_end": 1,
+      "rc_book_refused": 0,
+      "rc_book_removes": 0
+    },
+    "before": {
+      "rc_book_adds": 1,
+      "rc_book_edits": 0,
+      "rc_book_entries_end": 6,
+      "rc_book_group_entries_end": 1,
+      "rc_book_refused": 0,
+      "rc_book_removes": 0
+    },
+    "version": 2
+  },
+  "edit_does_not_renew": {
+    "counts": {
+      "rc_book_adds": 1,
+      "rc_book_edits": 1,
+      "rc_book_entries_end": 0,
+      "rc_book_group_entries_end": 0,
+      "rc_book_refused": 0,
+      "rc_book_removes": 0,
+      "rc_sunset_lapses": 6,
+      "rc_sunset_renewals": 0
+    },
+    "day_5": [
+      6,
+      2,
+      5,
+      true
+    ],
+    "day_6": [
+      6,
+      2,
+      5,
+      false
+    ],
+    "edit_day_4": [
+      6,
+      2,
+      5,
+      true
+    ],
+    "initial": [
+      6,
+      1,
+      5,
+      true
+    ]
+  },
+  "renew_does_not_change_version": {
+    "after": [
+      6,
+      1,
+      8,
+      true
+    ],
+    "before": [
+      6,
+      1,
+      5,
+      true
+    ],
+    "counts": {
+      "rc_book_adds": 1,
+      "rc_book_edits": 0,
+      "rc_book_entries_end": 0,
+      "rc_book_group_entries_end": 0,
+      "rc_book_refused": 0,
+      "rc_book_removes": 0,
+      "rc_sunset_lapses": 6,
+      "rc_sunset_renewals": 1
+    },
+    "day_8": [
+      6,
+      1,
+      8,
+      true
+    ],
+    "day_9": [
+      6,
+      1,
+      8,
+      false
+    ],
+    "edit_log_delta": 0,
+    "old_read_retains_text": true,
+    "rendered_expiry_changed": true,
+    "same_read_version": true
+  },
+  "rewritten_text_new_identity": {
+    "after": {
+      "rc_book_adds": 2,
+      "rc_book_edits": 0,
+      "rc_book_entries_end": 1,
+      "rc_book_group_entries_end": 1,
+      "rc_book_refused": 0,
+      "rc_book_removes": 0,
+      "rc_sunset_lapses": 6,
+      "rc_sunset_renewals": 0
+    },
+    "before": {
+      "rc_book_adds": 1,
+      "rc_book_edits": 0,
+      "rc_book_entries_end": 6,
+      "rc_book_group_entries_end": 1,
+      "rc_book_refused": 0,
+      "rc_book_removes": 0,
+      "rc_sunset_lapses": 0,
+      "rc_sunset_renewals": 0
+    },
+    "new": [
+      7,
+      1,
+      10,
+      true
+    ],
+    "old": [
+      6,
+      1,
+      5,
+      false
+    ],
+    "rewrites_lapsed": [
+      6
+    ]
+  }
+}
