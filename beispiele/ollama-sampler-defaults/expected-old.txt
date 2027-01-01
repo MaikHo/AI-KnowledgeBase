@@ -1,0 +1,16 @@
+native/omitted converted={"temperature":null,"top_p":null} present=false/false effective=0.25/0.50
+native/null converted={"temperature":null,"top_p":null} present=true/true effective=0.25/0.50
+native/zero converted={"temperature":0,"top_p":0} present=true/true effective=0.00/0.00
+native/explicit converted={"temperature":0.3,"top_p":0.7} present=true/true effective=0.30/0.70
+chat/omitted converted={"temperature":1,"top_p":1} present=true/true effective=1.00/1.00
+chat/null converted={"temperature":1,"top_p":1} present=true/true effective=1.00/1.00
+chat/zero converted={"temperature":0,"top_p":0} present=true/true effective=0.00/0.00
+chat/explicit converted={"temperature":0.3,"top_p":0.7} present=true/true effective=0.30/0.70
+completions/omitted converted={"temperature":1,"top_p":1} present=true/true effective=1.00/1.00
+completions/null converted={"temperature":1,"top_p":1} present=true/true effective=1.00/1.00
+completions/zero converted={"temperature":0,"top_p":1} present=true/true effective=0.00/1.00
+completions/explicit converted={"temperature":0.3,"top_p":0.7} present=true/true effective=0.30/0.70
+responses/omitted converted={"temperature":1,"top_p":null} present=true/false effective=1.00/0.50 echo=1/1
+responses/null converted={"temperature":1,"top_p":null} present=true/false effective=1.00/0.50 echo=1/1
+responses/zero converted={"temperature":0,"top_p":0} present=true/true effective=0.00/0.00 echo=0/0
+responses/explicit converted={"temperature":0.3,"top_p":0.7} present=true/true effective=0.30/0.70 echo=0.3/0.7
