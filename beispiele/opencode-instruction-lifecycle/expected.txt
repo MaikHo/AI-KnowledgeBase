@@ -1,0 +1,11 @@
+01-fresh|AGENTS.md:old|AGENTS.md:old
+02-edited|none|AGENTS.md:old
+03-deleted|none|AGENTS.md:old
+04-after-compaction|CLAUDE.md:fallback|CLAUDE.md:fallback
+05-higher-priority-appears|AGENTS.md:new|CLAUDE.md:fallback,AGENTS.md:new
+06-direct-agents-read|none|-
+07-exact-limit|AGENTS.md:524288bytes|AGENTS.md:524288bytes
+08-over-limit|CLAUDE.md:fallback|CLAUDE.md:fallback
+09-empty|AGENTS.md:0bytes|AGENTS.md:0bytes
+10-transient|unavailable|-
+11-denied|CLAUDE.md:fallback|CLAUDE.md:fallback

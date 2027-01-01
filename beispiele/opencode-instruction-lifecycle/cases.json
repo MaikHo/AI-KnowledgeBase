@@ -1,0 +1,13 @@
+[
+  {"id":"01-fresh","history":[],"agents":"old","claude":"fallback","direct":false},
+  {"id":"02-edited","history":["AGENTS.md:old"],"agents":"new","claude":"fallback","direct":false},
+  {"id":"03-deleted","history":["AGENTS.md:old"],"agents":"absent","claude":"fallback","direct":false},
+  {"id":"04-after-compaction","history":[],"agents":"absent","claude":"fallback","direct":false},
+  {"id":"05-higher-priority-appears","history":["CLAUDE.md:fallback"],"agents":"new","claude":"fallback","direct":false},
+  {"id":"06-direct-agents-read","history":[],"agents":"new","claude":"fallback","direct":true},
+  {"id":"07-exact-limit","history":[],"agents":"bytes:524288","claude":"fallback","direct":false},
+  {"id":"08-over-limit","history":[],"agents":"bytes:524289","claude":"fallback","direct":false},
+  {"id":"09-empty","history":[],"agents":"","claude":"fallback","direct":false},
+  {"id":"10-transient","history":[],"agents":"unavailable","claude":"fallback","direct":false},
+  {"id":"11-denied","history":[],"agents":"denied","claude":"fallback","direct":false}
+]
