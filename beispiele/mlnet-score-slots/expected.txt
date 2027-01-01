@@ -1,0 +1,8 @@
+occurrence-A: slots=zebra,amber,blue | winner-index(zebra,amber,blue)=0,1,2 | decoded=zebra,amber,blue | stale-A=zebra,amber,blue
+occurrence-B: slots=blue,amber,zebra | winner-index(zebra,amber,blue)=2,1,0 | decoded=zebra,amber,blue | stale-A=blue,amber,zebra
+value-A: slots=amber,blue,zebra | winner-index(zebra,amber,blue)=2,0,1 | decoded=zebra,amber,blue | stale-A=blue,zebra,amber
+value-B: slots=amber,blue,zebra | winner-index(zebra,amber,blue)=2,0,1 | decoded=zebra,amber,blue | stale-A=blue,zebra,amber
+multi-column-keyData: rejected
+explicit-map-B: slots=zebra,amber,blue | winner-index(zebra,amber,blue)=0,1,2 | decoded=zebra,amber,blue | stale-A=zebra,amber,blue
+reload-A: slots=zebra,amber,blue | winner-index(zebra,amber,blue)=0,1,2 | decoded=zebra,amber,blue | stale-A=zebra,amber,blue
+7/7 passed
