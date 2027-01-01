@@ -1,0 +1,6 @@
+repeated|flag=true|second=success|first=pending|worker=pending
+late-register|same-thread=true|first=pending
+callbacks-finished|first=success|worker=pending
+worker-finished|observed-cancel=true|slot=free
+callback-fault|first=faulted|other=1|second=success|flag=true
+no-callbacks|first=success|worker=pending

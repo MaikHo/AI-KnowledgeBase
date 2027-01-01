@@ -1,7 +1,7 @@
 ---
 title: "Timeout ist kein Worker-Stopp: C# und asyncio im Vergleich"
 kind: guide
-updated: 2026-12-29
+updated: 2027-01-01
 tags: [dotnet, python, timeout, cancellation, agent-host]
 ---
 
@@ -39,7 +39,27 @@ python3 probe.py
 
 ## C#: CancelAsync ist nicht das Ende der Worker-Task
 
-`CancellationTokenSource.CancelAsync()` markiert das Token als abgebrochen. Die erste Anforderung kann eine Task liefern, die auf die Ausführung der registrierten Cancellation-Callbacks wartet. Sie wartet **nicht** automatisch auf beliebige Worker-Tasks, die das Token nur beobachten. Im gepinnten .NET-10.0.15-Quellstand kann ein weiterer Aufruf auf derselben Quelle bereits abgeschlossen zurückkommen, während die Verarbeitung der ersten Anforderung noch läuft. Den Slot daher an der separat gespeicherten **Worker-Task** oder am bestätigten Ende des externen Runs freigeben, nicht an `CancelAsync()` allein. [Microsoft-API](https://learn.microsoft.com/de-de/dotnet/api/system.threading.cancellationtokensource.cancelasync?view=net-10.0) · [.NET 10.0.15, CancellationTokenSource.cs](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/System.Private.CoreLib/src/System/Threading/CancellationTokenSource.cs#L305-L354). Quellenprüfung am 10.12.2026; das Labor unten testet diese API nicht separat.
+`CancellationTokenSource.CancelAsync()` markiert das Token als abgebrochen. Die erste Anforderung kann eine Task liefern, die auf die Ausführung der registrierten Cancellation-Callbacks wartet. Sie wartet **nicht** automatisch auf beliebige Worker-Tasks, die das Token nur beobachten. Im gepinnten .NET-10.0.15-Quellstand kann ein weiterer Aufruf auf derselben Quelle bereits abgeschlossen zurückkommen, während die Verarbeitung der ersten Anforderung noch läuft. Den Slot daher an der separat gespeicherten **Worker-Task** oder am bestätigten Ende des externen Runs freigeben, nicht an `CancelAsync()` allein. [Microsoft-API](https://learn.microsoft.com/de-de/dotnet/api/system.threading.cancellationtokensource.cancelasync?view=net-10.0) · [.NET 10.0.15, CancellationTokenSource.cs](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/System.Private.CoreLib/src/System/Threading/CancellationTokenSource.cs#L305-L354). Quellenprüfung am 10.12.2026; das ursprüngliche gemeinsame Timeout-Labor testet diese API nicht separat. Die nachfolgende .NET-spezifische Probe holt das nach.
+
+## Praxisprobe: Wiederholtes CancelAsync ist keine Abschlussquittung
+
+Die [Runtime-Implementierung v10.0.15](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/System.Private.CoreLib/src/System/Threading/CancellationTokenSource.cs#L305-L354) setzt beim ersten `CancelAsync()` synchron IsCancellationRequested. Sind registrierte Callbacks vorhanden, übernimmt ein Task deren Ausführung und sammelt Callback-Ausnahmen. Ist Cancellation bereits beantragt, liefert der nächste Aufruf dagegen direkt einen abgeschlossenen Task; er wartet nicht auf die erste Ausführung. Auch [Register nach Cancellation](https://github.com/dotnet/runtime/blob/v10.0.15/src/libraries/System.Private.CoreLib/src/System/Threading/CancellationTokenSource.cs#L583-L689) kann den Callback unmittelbar im registrierenden Thread ausführen. Das ist relevant für Reentranz: Ein Codeabschnitt, der erst einen Callback registriert und dann seinen Zustand vorbereitet, darf nicht davon ausgehen, dass der Callback später läuft.
+
+**Tatsächliche .NET-Probe (01.01.2027):** SDK 10.0.404, Runtime 10.0.15, Linux x64. Ein registrierter Callback wird an einem expliziten Gate aufgehalten; eine separat laufende Worker-Task beobachtet das Token erst nach Freigabe ihres eigenen Gates. Drei Profile mit sechs protokollierten Zuständen, keine künstliche Wartezeitmessung.
+
+| Beobachtung | Tatsächliches Ergebnis |
+| --- | --- |
+| Erster CancelAsync, Callback bereits eingetreten | Token bereits abgebrochen, erster Task und Worker noch offen |
+| Zweiter CancelAsync während des blockierten Callbacks | erfolgreich abgeschlossen, erster Task und Worker noch offen |
+| Register nach bereits gesetztem Abbruchflag | Callback läuft auf dem registrierenden Thread vor Rückkehr; erster Task noch offen |
+| Callback-Gate freigegeben | erster Task erfolgreich, Worker weiterhin offen |
+| Worker-Gate freigegeben | Worker sieht beantragten Abbruch und endet |
+| Separater werfender Callback | erster Task faulted mit AggregateException, anderer Callback lief, zweiter CancelAsync erfolgreich |
+| Separater Lauf ohne registrierte Callbacks | erster CancelAsync bereits erfolgreich, Worker weiterhin offen |
+
+[Prüfcode, Startbefehle und erwartete Ausgabe](../../beispiele/cancelasync-worker-gate/README.md). Zwei unabhängige Release-Läufe bytegleich, SHA-256 `9187f33563abe2ad8151cc735abbfe4f78e282191caae849b1c5ac950b8072f1`; Locked Restore, Build ohne Warnungen/Fehler. Zehn-Sekunden-Watchdog lediglich für Testfehler, keine Zeitmessung. Kein tatsächlicher Prozess-Kill, keine Provider-/GPU-Freigabe, keine Aussage über beliebige konkurrierende Register-/Dispose-Interleavings oder externe Fachwirkungen. Python hat keine gleichwertige CancellationTokenSource-API; der separate asyncio-Vergleich oben bleibt unverändert.
+
+**Host-Entscheidung:** Bei einer Abbruchanforderung den laufenden Worker samt eigenem Zustands-/Beleg-Vertrag registriert lassen. Wenn der erste CancelAsync-Task für Callback-Fehler relevant ist, bewahre genau diesen Task auf und beobachte seinen Abschluss; der zweite Aufruf bestätigt ihn nicht. Den Ausführungsslot erst am tatsächlichen lokalen Task-Ende beziehungsweise am bestätigten externen Run-Ende freigeben und eine mögliche fachliche Wirkung separat abgleichen. Das [Handbuch 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) trennt externen Status und Checkpoint bereits konsistent davon; kein Handbuchänderungsbedarf.
 
 ## Was tatsächlich ausgeführt wurde
 
