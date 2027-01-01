@@ -1,7 +1,7 @@
 ---
 title: "ML.NET nach ONNX: Was darf das fertige Modell als Eingabe verlangen?"
 kind: guide
-updated: 2026-12-31
+updated: 2027-01-01
 tags: [dotnet, mlnet, onnx, serving, testing]
 description: "Ein C#-Labor trennt Trainingsschema, tatsächliche Ein- und Ausgaben des ONNX-Graphs und numerische Prüfung."
 ---
@@ -107,6 +107,31 @@ Die Paketprofile liefen mit .NET SDK 10.0.404 / Runtime 10.0.15 in je zwei endg�
 **Betriebsentscheidung:** Modell in einer separaten Generation vorbereiten, Dateipfad/Hash und Schema bestimmen, ggf. den neuen Provider ausdrücklich laden, dieselben Golden Cases am tatsächlich genutzten Inferenzpfad prüfen und erst danach den aktiven Generationseintrag ändern. Ein Watcher ist ein Anlass zum erneuten Abgleich, kein dauerhaftes Journal erfolgreicher Modellaktivierungen. Diese Empfehlung passt zu den getrennten Bewertungskriterien in [Handbuch 11.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md); das Handbuch ist hier kein Nachweis für Dateiwächter oder Modellwechsel.
 
 **Grenzen:** Keine allgemeine Garantie für ausbleibende Events nach mehr als einer Sekunde; keine quantitative Verzögerungs-, Event-Verlust- oder Lastmessung, keine Übertragung auf macOS/Windows/Netzlaufwerke. Kein Crash-/fsync-/Dauerhaftigkeitsnachweis, keine sichere Schreiboperation in fremden Ordnern, kein produktiver Live-Wechsel oder Parallel-Predict-Test. Der Versuch enthält nur synthetische native ML.NET-Transformationen, keine ONNX-Inferenz. Er behauptet keinen Upstream-Fix.
+
+## Praxisprobe: Fehlende Ausgabespalten können still gültige DTO-Werte hinterlassen
+
+**Geprüft am 01.01.2027:** Ein erfolgreich konstruiertes `PredictionEngine<TSrc,TDst>`-Objekt und ein erfolgreiches Predict bestätigen nicht automatisch, dass der Transformer alle fachlich erwarteten Ausgaben produziert hat. ML.NET bindet das Output-DTO (den C#-Ergebnistyp) an die tatsächlichen Ausgabespalten des Transformers. Die Option `IgnoreMissingColumns` ist in 5.0.0 und 6.0.0 standardmäßig true; das [API-Dokument](https://learn.microsoft.com/dotnet/api/microsoft.ml.modeloperationscatalog.createpredictionengine) allein lässt die Richtung des Fehlens weniger deutlich erkennen als die Implementierung.
+
+In den gepinnten [PredictionEngine-Quellen 5.0.0](https://github.com/dotnet/machinelearning/blob/efefa92f4486a43047c5b47618885a71bf7f0967/src/Microsoft.ML.Data/Prediction/PredictionEngine.cs#L108-L129) und [6.0.0](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Data/Prediction/PredictionEngine.cs#L108-L129) wird das Mapping mit dem tatsächlichen Schema aufgebaut. Der jeweils bytegleiche [TypedCursorable 5.0.0](https://github.com/dotnet/machinelearning/blob/efefa92f4486a43047c5b47618885a71bf7f0967/src/Microsoft.ML.Data/DataView/TypedCursor.cs#L98-L124) / [6.0.0](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Data/DataView/TypedCursor.cs#L98-L124) iteriert die angeforderten DTO-Spalten. Fehlt eine davon im tatsächlichen `IDataView`, überspringt er sie mit der Standardoption. Bei false wirft er stattdessen einen Schemafehler. Vorhandene, aber inkompatibel typisierte Spalten werden auch mit true zurückgewiesen. Die [FillValues-Implementierung](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Data/DataView/TypedCursor.cs#L529-L533) schreibt ausschließlich die akzeptierten Setter. Das [Predict(ref)-Verfahren](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Data/Prediction/PredictionEngine.cs#L67-L81) kann ein existierendes DTO wiederverwenden; das [Predict ohne ref](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Data/Prediction/PredictionEngine.cs#L153-L162) erstellt ein neues.
+
+Bei `PredictionEnginePool` ist die Option ebenfalls relevant. Die [Pool-Policy 5.0.0](https://github.com/dotnet/machinelearning/blob/efefa92f4486a43047c5b47618885a71bf7f0967/src/Microsoft.Extensions.ML/PredictionEnginePoolPolicy.cs#L35-L40) nutzt den Standardaufruf. [6.0.0](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.Extensions.ML/PredictionEnginePoolPolicy.cs#L35-L42) setzt OwnsTransformer bewusst auf false; die [Option IgnoreMissingColumns](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Data/Prediction/PredictionEngine.cs#L182-L202) bleibt damit auf true. Die Korrektur der Engine-Generationen ist kein striktes Schema-Gate.
+
+Unser [ausführbares C#-Labor](../../beispiele/mlnet-output-schema/README.md) verwendet zwei echte, gesperrte Paketprofile mit Microsoft.ML und Microsoft.Extensions.ML 5.0.0 / 6.0.0 sowie zwei deterministische CopyColumns-Transformer (kein Training). Beide liefern Score, nur einer liefert Probability. Die vollständige Variante berechnet für Eingabe A=11 und B=0.75 die Werte 11 und 0.75; diese Zahlen sind reine Testdaten und keine Modellwahrscheinlichkeit. Das fehlende Feld wird am tatsächlichen Schema vor dem Aufruf nachgewiesen. Beide Versionen ergaben in je zwei abschließenden lokalen Läufen dieselbe Ausgabe:
+
+| Fall | Score | Probability / Ergebnis |
+| --- | ---: | --- |
+| Vollständiges Schema, strict | 11 | 0.75 |
+| Fehlende Spalte, Standard, frischer DTO | 11 | 0, nicht geschrieben |
+| Fehlende Spalte, Standard, ref auf vorher vollständigen DTO | 22 | 0.75, alter Wert derselben Instanz |
+| Fehlende Spalte, Standard, DTO mit Initialwert −1 | 11 | −1, nicht geschrieben |
+| Fehlende Spalte, strict | – | ArgumentOutOfRangeException bei Engine-Erstellung |
+| Vorhandene float-Spalte gegen int-Member, Standard | – | InvalidOperationException bei Engine-Erstellung |
+| Vollständiges Modell, strict, DTO verlangt nur Score | 11 | Modell-Zusatzspalte erlaubt |
+| Tatsächlicher Pool mit fehlender Spalte, frischer DTO | 22 | 0, nicht geschrieben |
+
+**Konsequenz:** Null bzw. 0 kann ein fachlich gültiger Wert sein, und ein alter Wert kann plausibel aussehen. Ein erfolgreiches Predict, ein plausibler numerischer Wert oder ein HTTP 200 genügen daher nicht als Ausgabevertrag. Lege vor Aktivierung und pro Modellgeneration explizit fest, welche Namen, Roh-/Vektortypen und Formen erforderlich sind, und prüfe diese gegen das tatsächliche Ausgabeschema der Serving-Eingabe. Für die direkte Engine ist `IgnoreMissingColumns = false` ein zusätzliches defensives Gate für die **angeforderten** DTO-Spalten, kein vollständiger Gleichheitsvergleich aller Modellspalten und kein Form-/Wertevalidierungsnachweis. Ein Pool mit Standardoption benötigt dieselbe explizite Schemaabnahme vor Freigabe und Golden Cases durch den tatsächlich genutzten Inferenzpfad. Initialwerte oder NaN als Sentinel sind kein Ersatz für die Schemaprüfung. Validierung der fachlichen Bedeutung und Schwellenlogik ist ein getrenntes Erfolgskriterium.
+
+**Grenze:** .NET SDK 10.0.404 / Runtime 10.0.15, Linux x64, beide Profile Locked Restore und Release-Build 0 Warnungen/0 Fehler. Keine tatsächliche Klassifikation, kein trainiertes Modell, kein ONNX-/HTTP-, Nebenläufigkeits-, Reload-, Windows-/macOS- oder Leistungstest. Keine Belege für jeden möglichen Vektor- und Schemafehler; der Typ- und Namensbefund wurde nur in diesen kontrollierten Fällen ausgeführt. Die betriebliche Empfehlung passt zu den separaten harten Gates und repräsentativen Aufgaben in [Handbuch 11.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md), das Handbuch ist kein Beleg für den ML.NET-DTO-Vertrag. Keine upstream Korrektur behauptet.
 
 ## Quellen
 

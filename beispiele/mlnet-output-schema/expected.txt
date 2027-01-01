@@ -1,0 +1,11 @@
+full schema contains Probability
+partial schema lacks Probability
+strict complete: Score=11 Probability=0.75
+default fresh: Score=11 Probability=0 (not written)
+default ref: Score=22 Probability=0.75 (old member)
+default ref initialized: Score=11 Probability=-1 (initializer)
+strict missing: rejected (ArgumentOutOfRangeException)
+default wrong type: rejected (InvalidOperationException)
+strict narrow DTO: Score=11, extra model columns allowed
+pool default fresh: Score=22 Probability=0 (not written)
+PASS all assertions
