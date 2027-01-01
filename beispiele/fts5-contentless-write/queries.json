@@ -1,0 +1,17 @@
+{
+  "profiles": [
+    ["contentless", "content=''"],
+    ["contentless-delete", "content='', contentless_delete=1"]
+  ],
+  "cases": [
+    ["baseline", "SELECT 1"],
+    ["partial", "UPDATE ft SET title='cedar' WHERE rowid=1"],
+    ["complete", "UPDATE ft SET title='cedar', body='violet' WHERE rowid=1"],
+    ["self-assignment", "UPDATE ft SET title='cedar', body=body WHERE rowid=1"],
+    ["replace", "INSERT OR REPLACE INTO ft(rowid,title,body) VALUES(1,'cedar','spruce')"],
+    ["delete", "DELETE FROM ft WHERE rowid=1"],
+    ["special-delete", "INSERT INTO ft(ft,rowid,title,body) VALUES('delete',1,'orchid','violet')"],
+    ["secure-delete-config", "INSERT INTO ft(ft,rank) VALUES('secure-delete',1)"]
+  ],
+  "terms": ["orchid", "violet", "cedar", "spruce"]
+}

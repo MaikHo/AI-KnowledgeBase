@@ -79,9 +79,32 @@ Der fehlerhafte REPLACE ist die entscheidende Negativkontrolle: Ein normales SEL
 
 **Nicht mehr als Treffer sichtbar ist nicht physisch gelöscht.** Die [FTS5-Spezifikation](https://www.sqlite.org/fts5.html#the_secure_delete_configuration_option) unterscheidet den persistenten FTS5-Schalter `secure-delete` vom SQLite-Kernschalter [`PRAGMA secure_delete`](https://www.sqlite.org/pragma.html#pragma_secure_delete). Der erste betrifft alte Volltext-Indexeinträge, nicht automatisch andere Kopien. Nach einem Update oder Delete mit aktivem FTS5-Schalter kann laut Doku ein FTS5 vor SQLite 3.42.0 den Index nicht mehr lesen oder schreiben. Bei einer Migration die tatsächlich geladene SQLite-Version aller vorgesehenen Leser prüfen. Suchtreffer, Dateiformat und Aufbewahrung von Backups getrennt abnehmen: `MATCH` beweist keine Löschung aus WAL, Backups oder Exporten. Quellenprüfung, kein Datenbanklauf.
 
-**Sonderfall bei eigener Inhaltsablage:** [`contentless-delete`](https://www.sqlite.org/fts5.html#contentless_delete_tables) ist seit SQLite 3.43.0 ein eigener FTS5-Tabellentyp. Er unterstützt normales `DELETE`, aber weder das ältere FTS5-Spezialkommando `delete` noch die FTS5-Option `secure-delete`. Die zuvor beschriebene Trigger- und Löschstrategie einer externen Inhaltstabelle daher nicht unverändert darauf übertragen. Die Abnahme muss zuerst den tatsächlichen Tabellentyp prüfen; ein verschwundener Treffer belegt auch hier keine physische Löschung. Quellenprüfung 13.12.2026, kein Datenbanklauf.
+**Sonderfall bei eigener Inhaltsablage:** [`contentless-delete`](https://www.sqlite.org/fts5.html#contentless_delete_tables) ist seit SQLite 3.43.0 ein eigener FTS5-Tabellentyp. Er unterstützt normales `DELETE`, aber nicht das ältere FTS5-Spezialkommando `delete`. Die aktuelle Dokumentation schließt auch `secure-delete` aus; die tatsächliche Abweisung hängt vom Versionsstand ab (siehe folgende Laufzeitprobe). Die Trigger- und Löschstrategie einer externen Inhaltstabelle daher nicht unverändert übertragen. Ein verschwundener Treffer belegt keine physische Löschung.
 
 **Sortierung separat prüfen:** [SQLite FTS5](https://www.sqlite.org/fts5.html#the_bm25_function) liefert für bessere Treffer kleinere `bm25()`-Werte. Für die FTS5-Kandidatenliste deshalb aufsteigend sortieren, bevor RRF die Ränge verarbeitet. Eine umgedrehte Liste kann trotz korrekter Fusion schlechtere Treffer nach vorne setzen. Testvorschlag: zwei eindeutig verschieden bewertete Treffer prüfen; bei vertauschter Sortierrichtung muss dieselbe Abnahme fehlschlagen. Geprüft 11.12.2026 anhand der Herstellerdokumentation, kein Laufzeittest.
+
+## Praxisprobe: Ein inhaltsloser FTS5-Index kennt den alten Text nicht
+
+**Quellenstand 01.01.2027:** Die [FTS5-Dokumentation](https://www.sqlite.org/fts5.html#contentless_tables) unterscheidet gewöhnliche inhaltslose Tabellen von solchen mit `contentless_delete=1`. Für zwei normal indexierte Textspalten muss beim UPDATE des zweiten Typs für beide Spalten ein Wert angegeben werden. Der [3.53.3-Quellcode](https://github.com/sqlite/sqlite/blob/92a6c5c3636faa021ecc3be5403a00f50f65eda7/ext/fts5/fts5_main.c#L1872-L1930) und [3.55.0-Quellcode](https://github.com/sqlite/sqlite/blob/65ceee7c97b1ec3db2c2e76a78f3c254abc1d473/ext/fts5/fts5_main.c#L1898-L1955) prüfen, welche indexierten Spalten geändert werden. Eine Selbstzuweisung wie `body=body` ist kein Abruf des alten Originaltexts: eine inhaltslose Textspalte liefert SQL-NULL zurück.
+
+**Ausgeführt:** Python 3.12.16/SQLite 3.55.0 und .NET 10.0.15/Microsoft.Data.Sqlite 10.0.15/SQLite 3.53.3 (Linux x64), je zwei Tabellentypen und acht unabhängige Fälle. Jede neue In-Memory-Datenbank startet mit ID 1, Titel `orchid`, Text `violet`. Die Probe fragt nach jedem Befehl alle vier Suchwörter mit gebundenem Parameter ab und prüft ID und beide Inhaltsspalten. In sämtlichen Treffern sind die beiden Inhaltswerte NULL.
+
+| Operation | Contentless: Treffer der ID 1 | Contentless-delete: Treffer der ID 1 |
+| --- | --- | --- |
+| Ausgangszustand | orchid, violet | orchid, violet |
+| Nur Titel auf cedar setzen | Fehler 1; orchid, violet | Fehler 1; orchid, violet |
+| Titel cedar, Text explizit violet | Fehler 1; orchid, violet | OK; cedar, violet |
+| Titel cedar, Text `body=body` | Fehler 1; orchid, violet | OK; **nur cedar** |
+| INSERT OR REPLACE: cedar, spruce | OK; **orchid, violet, cedar, spruce** | OK; cedar, spruce |
+| Normales DELETE | Fehler 1; orchid, violet | OK; keine Treffer |
+| Spezialbefehl delete mit alten Originalwerten | OK; keine Treffer | Fehler 1; orchid, violet |
+| secure-delete=1 (nur Konfiguration) | OK; orchid, violet | 3.53.3 OK; 3.55.0 Fehler 1; beide Treffer unverändert |
+
+Der REPLACE-Gegenfall beim alten Tabellentyp lässt beide alten Begriffe unter derselben ID auffindbar. Beim neueren Tabellentyp ist die erfolgreiche Selbstzuweisung die Negativkontrolle: Der alte Textbegriff verschwindet, obwohl er fachlich erhalten bleiben sollte. Den vollständigen Text aus der **autoritativen Quelle** laden und als Werte binden, nicht aus den inhaltslosen Spalten zurückkopieren. Den alten und neuen Begriff jeweils prüfen. Die Tabelle im Test enthält keine UNINDEXED-Spalten oder andere besondere Inhaltsoptionen.
+
+**Versionsunterschied beim Löschschalter:** Die zunächst gemeinsame Erwartung (Abweisung bei contentless-delete) schlug unter .NET/SQLite 3.53.3 fehl. Der [Konfigurationscode in 3.53.3](https://github.com/sqlite/sqlite/blob/92a6c5c3636faa021ecc3be5403a00f50f65eda7/ext/fts5/fts5_config.c#L1019-L1030) nimmt den numerischen Wert an; die [3.55.0-Version](https://github.com/sqlite/sqlite/blob/65ceee7c97b1ec3db2c2e76a78f3c254abc1d473/ext/fts5/fts5_config.c#L1023-L1038) verweigert das Aktivieren bei contentless-delete ausdrücklich. Der Test liest den Konfigurationswert in der isolierten internen ft_config-Tabelle: 3.53.3 speichert 1, 3.55.0 belässt keinen Eintrag. Der Erfolg der Konfiguration in 3.53.3 ist **kein Beleg für ihre Unterstützung oder physische Löschung**. Nicht als Ausweichweg einsetzen.
+
+[Gemeinsame Reproduktionsprobe mit beiden tatsächlichen Adaptern](../../beispiele/fts5-contentless-write/README.md), versionsgetrennte Sollausgaben, zwei identische lokale Läufe je Adapter. Keine produktive Datenbank, keine physische Datei/WAL/Backup-Löschung, kein Zugriffstest, keine Konkurrenzmessung und kein Backend-Wechsel behauptet. Handbuch 8.5 behandelt den Rangvertrag; die konkrete Index-Schreibsemantik ist eine abgeleitete Implementierungsentscheidung, keine Korrektur des dortigen RRF-Beispiels.
 
 ## Praxisprobe: Berechtigte Treffer sind noch keine isolierten BM25-Ränge
 

@@ -1,0 +1,16 @@
+contentless/baseline=OK|orchid:1,NULL,NULL|violet:1,NULL,NULL|cedar:|spruce:
+contentless/partial=ERROR:1|orchid:1,NULL,NULL|violet:1,NULL,NULL|cedar:|spruce:
+contentless/complete=ERROR:1|orchid:1,NULL,NULL|violet:1,NULL,NULL|cedar:|spruce:
+contentless/self-assignment=ERROR:1|orchid:1,NULL,NULL|violet:1,NULL,NULL|cedar:|spruce:
+contentless/replace=OK|orchid:1,NULL,NULL|violet:1,NULL,NULL|cedar:1,NULL,NULL|spruce:1,NULL,NULL
+contentless/delete=ERROR:1|orchid:1,NULL,NULL|violet:1,NULL,NULL|cedar:|spruce:
+contentless/special-delete=OK|orchid:|violet:|cedar:|spruce:
+contentless/secure-delete-config=OK|orchid:1,NULL,NULL|violet:1,NULL,NULL|cedar:|spruce:|config:1
+contentless-delete/baseline=OK|orchid:1,NULL,NULL|violet:1,NULL,NULL|cedar:|spruce:
+contentless-delete/partial=ERROR:1|orchid:1,NULL,NULL|violet:1,NULL,NULL|cedar:|spruce:
+contentless-delete/complete=OK|orchid:|violet:1,NULL,NULL|cedar:1,NULL,NULL|spruce:
+contentless-delete/self-assignment=OK|orchid:|violet:|cedar:1,NULL,NULL|spruce:
+contentless-delete/replace=OK|orchid:|violet:|cedar:1,NULL,NULL|spruce:1,NULL,NULL
+contentless-delete/delete=OK|orchid:|violet:|cedar:|spruce:
+contentless-delete/special-delete=ERROR:1|orchid:1,NULL,NULL|violet:1,NULL,NULL|cedar:|spruce:
+contentless-delete/secure-delete-config=OK|orchid:1,NULL,NULL|violet:1,NULL,NULL|cedar:|spruce:|config:1
