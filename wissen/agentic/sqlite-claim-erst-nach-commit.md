@@ -1,7 +1,7 @@
 ---
 title: "SQLite-Queue: Ein Claim gilt erst nach dem Commit"
 kind: guide
-updated: 2026-12-31
+updated: 2027-01-01
 tags: [sqlite, queue, worker, python, csharp, orchestration]
 description: "Vier lokale Tests zeigen, wann ein reservierter Auftrag sichtbar wird und warum ein belegter Schreibslot keine leere Queue bedeutet."
 ---
@@ -56,6 +56,27 @@ Der frühere Testentwurf wurde nun ausgeführt. Eine temporäre WAL-Datenbank en
 **Konsequenz:** Alle angebotenen Claim-IDs kontrolliert erfassen und bis zum Ende lesen, Reader freigeben, Commit bestätigen und erst dann Aufträge starten. Close ohne vollständiges Lesen bedeutet in diesem Test nicht, dass die zweite Zeile unverändert geblieben wäre; sie ist nach Commit ebenfalls reserviert. Darum nicht bereits gelieferte IDs als vollständigen Batch behandeln und bei unklarem Transaktionsergebnis keinen Effekt starten. Bei SQLITE_BUSY nicht automatisch einen anderen Writer vermuten.
 
 [Reproduktionsprojekt mit fünf Fällen und erwarteten Ausgaben](../../beispiele/wiederanlauf/returning-commit/README.md) (Python ohne Zusatzpaket, C# Locked Restore / .NET SDK 10.0.404). Beide Profile mehrfach identisch auf Linux x64; kein Last-, Absturz-, externer Effekt- oder plattformübergreifender Test. Das im Handbuch Kapitel 7.6 beschriebene separate Persistenz-/Seiteneffektproblem bleibt unabhängig davon bestehen.
+
+## Praxisprobe: Ein Foreign Key kann den Commit nach RETURNING verhindern
+
+Ein Auftrag und sein Prüfnachweis gehören in einer Arbeitsakte fachlich zusammen. Ein Datenbankschema kann das mit einem Fremdschlüssel ausdrücken. Doch bei SQLite reicht die Definition im Schema allein nicht: Die Durchsetzung wird pro Verbindung festgelegt. Eine Verbindung kann ablehnen, während eine andere denselben ungültigen Nachweis akzeptiert. Wird ein Constraint erst am Ende der Transaktion geprüft (DEFERRABLE INITIALLY DEFERRED), kann INSERT … RETURNING sogar eine ID liefern, obwohl der spätere Commit scheitert.
+
+**Ausgeführt am 01.01.2027:** Sechs gemeinsame künstliche Ledger-Fälle, CPython 3.12.16 mit SQLite 3.55.0 und C# mit Microsoft.Data.Sqlite 10.0.15/SQLite 3.53.3 (SDK 10.0.404, Runtime 10.0.15). Pro Fall eine eigene temporäre Datei mit zwei Verbindungen A und B, eine Task-Tabelle und zwei Tabellen mit unmittelbarem bzw. verzögertem Fremdschlüssel auf die Task-ID. A aktiviert die Prüfung explizit, B zunächst nicht; in C# ist Pooling ausdrücklich aus. Alle RETURNING-Zeilen werden gelesen, der Reader freigegeben. Keine Nebenläufigkeit, keine zufällige Wartezeit. Die zweite Verbindung beobachtet nur bestätigte Zustände; SQLITE_CONSTRAINT_FOREIGNKEY (787) wird ausdrücklich geprüft.
+
+| Versuch | Tatsächliche Beobachtung in beiden Profilen |
+| --- | --- |
+| A prüft Fremdschlüssel, B nicht | A lehnt verwaisten Nachweis ab. B schreibt einen; nach Aktivierung der Prüfung bleibt er vorhanden, foreign_key_check meldet eine Verletzung. |
+| Aktivierung erst innerhalb einer Transaktion | Einstellung bleibt aus; ungültiger Nachweis wird committet und anschließend erkannt. |
+| Unmittelbarer Constraint, Eltern-Task fehlt | INSERT … RETURNING scheitert sofort, B sieht null Nachweiszeilen. |
+| Deferred Constraint, ungültiger Nachweis, fehlgeschlagener Commit, dann Reparatur | RETURNING liefert ID 1. Commit meldet Constraint; A sieht die eigene Zeile noch, B null. Fehlenden Task innerhalb derselben Transaktion anlegen, erneut committen: B sieht genau eine gültige Zeile. |
+| Deferred Constraint, ungültiger Nachweis, fehlgeschlagener Commit, dann Rollback | RETURNING liefert ID 1, Commit scheitert, B sieht null. Nach Rollback bleibt es bei null Zeilen. |
+| Deferred Constraint, fehlenden Task vor Commit ergänzen | RETURNING liefert ID 1; B sieht zuerst null, nach erfolgreichem Commit eine gültige Zeile. |
+
+**Umsetzung für eine Arbeitsakte:** Lege die Foreign-Key-Politik beim Öffnen jeder Verbindung fest und lies PRAGMA foreign_keys zurück, bevor du mit der fachlichen Transaktion beginnst. In C# kann der ConnectionStringBuilder ForeignKeys=true setzen; in Python muss die Einstellung außerhalb einer offenen Transaktion erfolgen. Vertraue nicht auf den Build-Default. Bei übernommenen Altbeständen prüfe die bestehenden Referenzen ausdrücklich (foreign_key_check). Die Aktivierung allein repariert oder prüft sie nicht rückwirkend. Ein fehlgeschlagener Commit bedeutet hier nicht automatisch ein Rollback: Entscheide gezielt zwischen fachlich zulässiger Reparatur im selben Arbeitsschritt und Rollback; beginne keine externe Aktion auf Basis der ID aus RETURNING. Der isolierte Nachweis ist erst nach erfolgreichem Commit freigegeben.
+
+**Quellen:** [SQLite: Fremdschlüssel, pro Verbindung und verzögerte Prüfung](https://www.sqlite.org/foreignkeys.html#fk_deferred), [PRAGMA foreign_keys/foreign_key_check](https://www.sqlite.org/pragma.html#pragma_foreign_keys), [Microsoft.Data.Sqlite: Foreign Keys](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/connection-strings#foreign-keys). Die SQLite-Dokumentation und die tatsächlichen Adapterprofile belegen diesen Vertrag. Das [Handbuch 7.6 Checkpoints](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) trennt interne Transaktionen und externe Wirkungen bereits korrekt; der Versuch ergänzt den Verbindungs-/Integritätsnachweis.
+
+[Reproduktionsprojekt mit sechs Fällen und Sollausgabe](../../beispiele/sqlite-fk-commit/README.md). Kein produktiver Ledger- oder Datenmigrationstest, keine Pooling-, Parallelitäts-, Last-, Crash-, Multi-Host- oder externe Wirkungsprüfung. Ein erfolgreicher Fremdschlüsseltest belegt die Referenzintegrität der geprüften Fälle, keine Autorisierungs- oder Exactly-once-Garantie.
 
 ## Was das für deine Queue bedeutet
 

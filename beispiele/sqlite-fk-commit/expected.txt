@@ -1,0 +1,6 @@
+per-connection A=on B=off orphan=1 after-enable=1 check=1
+enable-in-transaction inside=off committed-orphan=1 check=1
+immediate RETURNING=constraint outside=0
+deferred-repair returned=1 failed-commit=constraint outside=0 repaired-commit=ok outside-after=1
+deferred-rollback returned=1 failed-commit=constraint outside=0 rollback=ok outside-after=0
+deferred-valid returned=1 outside-before=0 commit=ok outside-after=1
