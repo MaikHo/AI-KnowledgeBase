@@ -1,7 +1,7 @@
 ---
 title: "Lokale Embeddings mit Ollama und LM Studio wechseln"
 kind: guide
-updated: 2026-12-31
+updated: 2027-01-01
 tags: [rag, embeddings, ollama, lm-studio, postgresql, pgvector]
 ---
 
@@ -232,6 +232,27 @@ Für einen späteren Vorher-Nachher-Vergleich je Index die aktive Einstellung (z
 **Quellenprüfung 11.12.2026, pgvector 1.0.0.** Die Referenz nennt für [HNSW](https://github.com/pgvector/pgvector/blob/5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc/README.md#L889-L900) und [IVFFlat](https://github.com/pgvector/pgvector/blob/5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc/README.md#L907-L919) zwei Sonderfälle: SQL-`NULL` wird nicht indiziert; Nullvektoren (alle Komponenten null) bleiben bei Cosine Distance ebenfalls außerhalb des Index. Eine Zeile kann also vorhanden sein und durch die Zugriffsprüfung kommen, ohne bei der ANN-Suche einen Kandidaten zu liefern. Iterative Scans können solche nicht indizierten Zeilen nicht zurückholen.
 
 Für einen Indexlauf daher getrennt zählen: Dokumente ohne Embedding, abgelehnte Nullvektoren bei Cosine und gültige indexierbare Embeddings. Prüfe Dimension und Norm vor dem Schreiben; ersetze ein fehlgeschlagenes Embedding nicht still durch einen Nullvektor. Der zulässige Volltextpfad bleibt davon getrennt. Das folgt aus dem dokumentierten Indexverhalten; in dieser Nachprüfung wurde kein Laufzeit- oder Recall-Test ausgeführt.
+
+## Praxisprobe: Ein endlicher Float32-Vektor garantiert keine brauchbare Cosine Distance
+
+**Quellenstand 01.01.2027:** Im [pgvector-Original 0.8.7](https://github.com/pgvector/pgvector/blob/v0.8.7/src/vector.c#L650-L695) werden das Skalarprodukt und beide Quadratsummen für `<=>` zunächst in Float32 akkumuliert. Erst danach wird für die Division nach Double konvertiert. Dagegen multipliziert [vector_norm](https://github.com/pgvector/pgvector/blob/v0.8.7/src/vector.c#L767-L786) die Komponenten bereits als Double. Der [1.0.0-Stand](https://github.com/pgvector/pgvector/blob/5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc/src/vecutils.c#L47-L63) enthält die gleiche Akkumulationsform im ausgelagerten `vecutils.c`. In beiden Fällen kann der mathematische Wert definiert sein, obwohl ein Float32-Zwischenergebnis unter- oder überläuft. Die [mathematische Erklärung in Handbuch 8.2](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/08_Memory_RAG_und_Domain_Knowledge/02_Embeddings.md) ist konsistent; sie ist keine Zusicherung der numerischen Implementierung.
+
+**Tatsächlich ausgeführt:** [Reproducer im vorhandenen Vektorlabor](../../beispiele/rag-ann-rls/README.md#cosine-distance-und-float32-grenzen), PGlite 0.6.1 (PostgreSQL 19.0/WASM), pgvector 0.8.7 aus dem bestehenden gelockten Paket, Node 24.24.0/Linux x64. Acht künstliche zweidimensionale Vektorpaare. SQL prüft `vector_norm(a)`, `a <=> b` sowie `l2_normalize(a) <=> l2_normalize(b)`. Die C#/.NET-10.0.15- und Python-3.12.16-Referenzen runden die Eingaben erst auf Float32 und berechnen anschließend die Einheitvektoren und deren Distanz in Double. Sie sind unabhängige mathematische Kontrollen, keine Reimplementierung des SQL-Operators.
+
+| Vektor a / b | Norm a | Rohe SQL-Distanz | SQL nach Normalisierung | mathematische Referenz |
+| --- | --- | --- | --- | --- |
+| (1,0) / (1,0) | 1 | 0 | 0 | 0 |
+| (1,0) / (-1,0) | positiv | 2 | 2 | 2 |
+| (1,0) / (0,1) | positiv | 1 | 1 | 1 |
+| (10⁻³⁰,0) / (1,0) | positiv | 0 | 0 | 0 |
+| (10³⁰,0) / (1,0) | positiv | 1 | 0 | 0 |
+| (10³⁰,0) / (10³⁰,0) | positiv | NaN | 0 | 0 |
+| (10⁻³⁰,0) / (10⁻³⁰,0) | positiv | NaN | 0 | 0 |
+| (0,0) / (1,0) | 0 | NaN | NaN | nicht definiert |
+
+Im großen Einheitvektor-Fall ist die **rohe Distanz sogar endlich, aber fachlich falsch**: Der große Vektor zeigt in dieselbe Richtung, die SQL-Distanz meldet trotzdem 1. Das kleine asymmetrische Paar trifft hier den Sollwert 0; das beweist nicht, dass andere kleine Vektoren unproblematisch sind. In der 0.8.7-Probe liefert der vorherige `l2_normalize`-Schritt für die sieben nichtleeren Paare die mathematisch erwartete Distanz. Der echte Nullvektor bleibt undefiniert und ist kein Normalisierungserfolg. Positive `vector_norm` allein ist kein Distanznachweis.
+
+**Für die eigene Abnahme:** Endliche Werte, Dimension, positive Norm und die zum Modell/Metrik-Profil passende Normalisierung getrennt prüfen. Wenn Cosine vorgesehen ist, Query- und Dokumentpfad gemeinsam festlegen und eine repräsentative Stichprobe mit tatsächlicher SQL-Distanz gegen eine unabhängige Referenz vergleichen; nicht nur NaN/Infinity, sondern auch endlich-falsche Werte als Fehler erfassen. Unzulässige Nullvektoren nicht als gültige Kandidaten zählen. Die vorhandene Index-/Metrik-Konfiguration entscheidet, ob Normalisierung passend ist; diese acht Achsenbeispiele begründen keine allgemeine Umstellung des produktiven Modells oder der Metrik. **Grenze:** nur 0.8.7-WASM-Laufzeit, 1.0.0 nur Quelle; kein nativer PostgreSQL-, ANN-/Indexplan-, Modell-, Last-, allgemeiner Numerik- oder Produktionsnachweis.
 
 ## Suchanfrage und Dokument unterschiedlich vorbereiten
 

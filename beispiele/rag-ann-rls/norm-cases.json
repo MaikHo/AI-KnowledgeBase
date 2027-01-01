@@ -1,0 +1,122 @@
+[
+  {
+    "id": "normal",
+    "a": [
+      1,
+      0
+    ],
+    "b": [
+      1,
+      0
+    ],
+    "norm": "positive",
+    "sql": "0",
+    "normalized": "0",
+    "reference": "0"
+  },
+  {
+    "id": "opposite",
+    "a": [
+      1,
+      0
+    ],
+    "b": [
+      -1,
+      0
+    ],
+    "norm": "positive",
+    "sql": "2",
+    "normalized": "2",
+    "reference": "2"
+  },
+  {
+    "id": "orthogonal",
+    "a": [
+      1,
+      0
+    ],
+    "b": [
+      0,
+      1
+    ],
+    "norm": "positive",
+    "sql": "1",
+    "normalized": "1",
+    "reference": "1"
+  },
+  {
+    "id": "tiny-unit",
+    "a": [
+      1e-30,
+      0
+    ],
+    "b": [
+      1,
+      0
+    ],
+    "norm": "positive",
+    "sql": "0",
+    "normalized": "0",
+    "reference": "0"
+  },
+  {
+    "id": "huge-unit",
+    "a": [
+      1e+30,
+      0
+    ],
+    "b": [
+      1,
+      0
+    ],
+    "norm": "positive",
+    "sql": "1",
+    "normalized": "0",
+    "reference": "0"
+  },
+  {
+    "id": "huge-self",
+    "a": [
+      1e+30,
+      0
+    ],
+    "b": [
+      1e+30,
+      0
+    ],
+    "norm": "positive",
+    "sql": "NaN",
+    "normalized": "0",
+    "reference": "0"
+  },
+  {
+    "id": "tiny-self",
+    "a": [
+      1e-30,
+      0
+    ],
+    "b": [
+      1e-30,
+      0
+    ],
+    "norm": "positive",
+    "sql": "NaN",
+    "normalized": "0",
+    "reference": "0"
+  },
+  {
+    "id": "zero",
+    "a": [
+      0,
+      0
+    ],
+    "b": [
+      1,
+      0
+    ],
+    "norm": "zero",
+    "sql": "NaN",
+    "normalized": "NaN",
+    "reference": "undefined"
+  }
+]

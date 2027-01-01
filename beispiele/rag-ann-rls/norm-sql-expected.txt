@@ -1,0 +1,9 @@
+PostgreSQL 19.0; pgvector 0.8.7 (PGlite/WASM)
+normal norm=positive raw=0 normalized=0
+opposite norm=positive raw=2 normalized=2
+orthogonal norm=positive raw=1 normalized=1
+tiny-unit norm=positive raw=0 normalized=0
+huge-unit norm=positive raw=1 normalized=0
+huge-self norm=positive raw=NaN normalized=0
+tiny-self norm=positive raw=NaN normalized=0
+zero norm=zero raw=NaN normalized=NaN

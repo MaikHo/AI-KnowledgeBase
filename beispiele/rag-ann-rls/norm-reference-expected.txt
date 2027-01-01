@@ -1,0 +1,8 @@
+normal reference=0
+opposite reference=2
+orthogonal reference=1
+tiny-unit reference=0
+huge-unit reference=0
+huge-self reference=0
+tiny-self reference=0
+zero reference=undefined
