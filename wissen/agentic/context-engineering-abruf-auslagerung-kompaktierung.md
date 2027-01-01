@@ -1,7 +1,7 @@
 ---
 title: "Context Engineering: Werkzeugabruf, Auslagerung und Kompaktierung vergleichen"
 kind: guide
-updated: 2026-12-11
+updated: 2027-01-01
 tags: [context-engineering, tools, compaction, agent-harness, evaluation]
 description: "Forschungs- und Erfahrungsbefunde vergleichen und in einen prüfbaren Entwurf für lokale Agenten übersetzen."
 ---
@@ -38,6 +38,31 @@ Direkte Studien zur Übertragbarkeit auf ein bestimmtes lokales Modellprofil, ei
 4. **Erst bei nachweislichem Bedarf weiter verdichten.** Eine Modellsummarization separat budgetieren; vermeintlich eingesparte Input-Tokens gegen ihre eigenen Aufrufe, zusätzliche Nachfragen, Zeit und Fehler rechnen. Zusammenfassungen referenzieren Belege und dürfen aktuellen Zustand nicht still überschreiben. Kann nach dem Wiederanlauf der nächste Schritt deterministisch rekonstruiert werden, ist ein zweiter Modellaufruf oft unnötig.
 
 Damit greifen die [drei Budgets für Request, Run und Maschine](kontext-und-run-budgets.md) an unterschiedlichen Stellen. Ein konkretes Beispiel: Ein Build gibt 18.000 Zeilen aus. Für den nächsten Schritt sind Exitcode, Testmanifest, wenige relevante Diagnosezeilen und der exakte Commit nötig. Der Rest bleibt eine autorisierte Referenz. Ein Budgetabbruch mitten im Build beendet das Warten des Agenten, ersetzt aber nicht die Prüfung, ob der Build-Prozess tatsächlich geendet hat.
+
+## Praxisprobe: Gekürzte Werkzeugausgabe ist kein abrufbarer Nachweis
+
+**Quellenstand:** OpenCode v2.6.7, Commit `e78283a2217c8c7501c5b45a4687ab1781f8e8c2`. [ToolOutput](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/src/tool-output.ts), [FileRetention](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/src/file-retention.ts) und [Originaltests](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/test/tool-output.test.ts), gelesen am 01.01.2027, nicht ausgeführt.
+
+- `ToolOutput.truncate` prüft standardmäßig 2.000 Zeilen und 50 KiB UTF-8-Text, wenn noch kein `metadata.truncated` gesetzt ist. Bei vorhandenem Wert (auch `false`) gibt dieser Dienst das Ergebnis unverändert zurück. Deshalb ist die Schwelle **kein allgemeiner garantierter Ausgabe- oder Token-Grenzwert**. Der Code unterstützt außerdem abweichende Limits und behält bei Kürzung andere Content-Teile sowie das strukturierte Output-Feld bei.
+- Bei zu viel Text versucht der Dienst, den vollständigen zusammengefügten Text in den eigenen `tool-output`-Ordner zu schreiben. Anfang und Ende plus Kürzungsvermerk bleiben als Vorschau. Bei erfolgreichem Schreiben kommt `outputPath` hinzu; bei einem Schreibfehler bleibt `truncated: true`, aber der Dienst erzeugt keinen neuen Pfad und vermerkt den Fehler im Text. Vorhandene andere Metadaten können bestehen bleiben.
+- Die Aufbewahrung beträgt sieben Tage bezogen auf Dateiänderungszeit. Die Bereinigung prüft passende Dateinamen beim Start und über einen auf vorhandene Dateien reagierenden Stundenlauf; sie versucht Dateien mit mtime älter als dem Cutoff zu entfernen und ignoriert Löschfehler. Das ist weder ein genau terminiertes Ablaufereignis noch eine dauerhafte Belegsicherung. Ausgelagerter Text, Einträge der Sitzungs-Historie und gespeicherter fachlicher Testnachweis sind verschiedene Objekte.
+
+**Eigene ausgeführte Gegenprobe:** Mit Python 3.12.16 und .NET 10.0.15 (SDK 10.0.404, Linux x64) vergleicht ein unabhängiger Host-Prüfvertrag tatsächlich gelesene synthetische Dateien mit festen erwarteten Bytes (Länge und SHA-256). Der kleine Demo-Inline-Grenzwert von 16 Bytes ist absichtlich unabhängig von OpenCode. Vor dem Lesen werden simulierte Scope- und Ablaufzustände geprüft.
+
+| Eingabe | Beobachtetes Prüfergebnis | Dateileseversuch |
+| --- | --- | --- |
+| Vollständiger kleiner Inline-Text, `false` | bestätigt | 0 |
+| Übergroßer Inline-Text, trotzdem `false` | Inline-Budget abgewiesen | 0 |
+| Inline-Bytes falsch bzw. Flag fehlt | Digest falsch bzw. unbestätigt | 0 |
+| Schreibfehler, `true`, kein Pfad | keine Referenz | 0 |
+| Kürzung und passende Datei | Artefakt bestätigt | 1 |
+| Pfad existiert nicht oder wurde nach guter Prüfung gelöscht | nicht verfügbar | je 1 |
+| Datei mit gleich vielen, aber anderen Bytes | Digest falsch | 1 |
+| Simulierter entzogener Zugriff oder Ablauf | abgewiesen | je 0 |
+
+Alle elf Einzelfälle in beiden Sprachen zweimal mit bytegleicher Ausgabe (SHA-256 `1ce0527d456b30d028f8bf6f8db0ee53cbf642379b73b084b8ef89a60585e14f`), .NET Locked Restore/Release-Build ohne Warnungen/Fehler. Der Schreibfehler wird durch eine reguläre Datei an Stelle des erwarteten Ordners tatsächlich ausgelöst; die geänderte Datei hat dieselbe Länge. Die Berechtigungs- und Ablaufwerte sind bewusst boolesche Fixtures, keine echte Policy, Uhr-, Netzwerk-, OpenCode-, Modell- oder Tokenmessung. Die Dateipfade werden im eigenen Temp-Ordner gebildet, nicht vom Modell übernommen; kein Symlink-, Race-, atomarer Publikations- oder Produktionsnachweis. [Vollständiger Prüfcode, Startbefehle und Sollausgabe](../../beispiele/opencode-output-evidence/README.md).
+
+**Konsequenz:** Vor einer zwingenden Verifikation müssen ein eigener Inline-Grenzwert, eine verifizierte Ressourcen-ID, aktueller Zugriff, Aufbewahrung, erwartete Revision und ein in einem vertrauenswürdigen Manifest gesicherter Digest zusammenpassen. Der Host sollte fehlende Unterlagen als offene Abnahme markieren und sie aus der tatsächlich zulässigen Quelle neu erzeugen, falls möglich. Eine reine Tool-Aussage, ein Pfad oder ein erfolgreicher früherer Abruf darf nicht den nächsten Prüfstatus setzen. Größe vor und während des tatsächlichen Abrufs begrenzen; ein Hash ist ein Integritätsvergleich, kein Nachweis der Herkunft oder fachlichen Richtigkeit. Das [Handbuch 3.4](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/03_Prompt_und_Context_Engineering/04_Context_Compaction.md) trennt bereits Artefaktversion/Hash von der Zusammenfassung; kein Widerspruch, kein Handbuchänderungsbedarf.
 
 ## Was wir konkret vergleichen würden
 

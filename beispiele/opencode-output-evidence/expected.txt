@@ -1,0 +1,11 @@
+inline-valid|verified-inline|reads=0
+inline-oversize-marked-false|inline-budget|reads=0
+inline-wrong-digest|digest-mismatch|reads=0
+metadata-missing|unconfirmed|reads=0
+save-failed-no-reference|no-reference|reads=0
+artifact-valid|verified-artifact|reads=1
+artifact-missing|unavailable|reads=1
+artifact-changed-same-length|digest-mismatch|reads=1
+scope-denied|denied|reads=0
+expired|denied|reads=0
+artifact-deleted-after-read|unavailable|reads=1

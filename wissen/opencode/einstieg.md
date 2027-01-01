@@ -62,6 +62,8 @@ Die zusätzliche Ordnerliste `additionalDirectories` ist an die Sitzung gebunden
 
 **OpenCode 2.6.7 (Regel-Lebenszyklus):** [Verschachtelte AGENTS.md und Fallback](../agentic/coding-harness-erinnerung-nachweis-freigabe.md#opencode-267-agentsmd-auf-der-platte-ist-nicht-automatisch-aktueller-modellkontext) trennt Dateistand, Pfadmarkierung in der Modellhistorie, globale Updates und technische Host-Policy. Die eigene C#/Python-Probe enthält synthetische Auswahlfälle, keinen OpenCode-Modelllauf.
 
+**OpenCode 2.6.7 (Werkzeugausgabe und Nachweis):** [Kürzung, Speicherfehler und Retention](../agentic/context-engineering-abruf-auslagerung-kompaktierung.md#praxisprobe-gekürzte-werkzeugausgabe-ist-kein-abrufbarer-nachweis) trennt das vorhandene `truncated`-Metadatum, eine erfolgreiche Speicherung und den später noch zulässigen, vollständigen Abruf. Die kleine eigene Python/.NET-Dateiprobe prüft einen unabhängigen Host-Vertrag, keinen OpenCode-Runtime-Lauf.
+
 ## Primärquellen und Pflege
 
 - [OpenCodeBuch: Tools, MCP und Plugins, Kap. 23](https://github.com/MaikHo/OpenCodeBuch/blob/107c062873a797f6aa952b38936c2689cba27e66/Buch/23-tools-mcp-plugins.md) und [OpenCode-Release v2.5.1](https://github.com/anomalyco/opencode/releases/tag/v2.5.1). Versionsgebundene Belege vor die Behauptung setzen, dass ein Flag in einem bestimmten Build verfügbar ist.
