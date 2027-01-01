@@ -1,7 +1,7 @@
 ---
 title: "OpenAI Python SDK: Was bei Ollama und LM Studio wirklich kompatibel ist"
 kind: guide
-updated: 2026-12-29
+updated: 2027-01-01
 tags: [openai, python, ollama, lm-studio, streaming, dotnet]
 ---
 
@@ -36,6 +36,8 @@ Geprüfter Stand am 09.12.2026: [openai-python v3.66.0](https://github.com/opena
 - **Adresse absichtlich festlegen.** Im normalen Schlüsselpfad ohne Sonderprovider oder mTLS verwendet das SDK ohne explizite URL zunächst `OPENAI_BASE_URL`, ansonsten den öffentlichen OpenAI-Endpunkt. [Quellcode](https://github.com/openai/openai-python/blob/bad7d98b0ae4702a5ce4c7db48552fca25637095/src/openai/lib/_client_auth.py#L219-L256). Für einen lokalen Adapter URL und zulässigen Host vor der ersten Inferenz prüfen. Proxy-/Netz- und Modellfreigaben getrennt durchsetzen: Ein Loopback-Server kann laut [Ollama-Doku](https://docs.ollama.com/api/openai-compatibility#local-server-usage) auch Cloud-Modelle vermitteln. Der Dummy-Key im lokalen Ollama-Beispiel ist keine Serverauthentifizierung.
 - **Retries sind Transportverhalten, kein fachliches Exactly-once.** [SDK-Konstanten](https://github.com/openai/openai-python/blob/bad7d98b0ae4702a5ce4c7db48552fca25637095/src/openai/_constants.py) setzen zwei zusätzliche Versuche und einen großzügigen Timeout (600 s, Connect 5 s). [Retry-Entscheidung](https://github.com/openai/openai-python/blob/bad7d98b0ae4702a5ce4c7db48552fca25637095/src/openai/_base_client.py#L932-L975): u. a. 408, 409, 429 und 5xx, mit Header-Override; [Request-Schleife](https://github.com/openai/openai-python/blob/bad7d98b0ae4702a5ce4c7db48552fca25637095/src/openai/_base_client.py#L1156-L1231) behandelt auch bestimmte Verbindungsfehler. Für Probe und messbare Budgets Retries ausdrücklich abschalten oder nur an einer Stelle verwalten. Eine verlorene Antwort beweist nicht, dass die Gegenstelle nichts getan hat. Externe Tool-Effekte separat autorisieren, korrelieren und bei Unklarheit abgleichen statt den ganzen Agentenlauf automatisch zu wiederholen.
 - **Streamlesen und fachlicher Abschluss sind getrennt.** Der [SSE-Iterator](https://github.com/openai/openai-python/blob/bad7d98b0ae4702a5ce4c7db48552fca25637095/src/openai/_streaming.py#L55-L105) kann bei `[DONE]` abbrechen oder bei Ende seiner Eingabe enden. Bei einem lesenden Timeout kann der Iterator einen `APITimeoutError` melden. Eine beendete Schleife allein beweist weder einen beobachteten Terminal-Status noch validierte Ausgabe. Für Chat Completions und Responses getrennte Parser-/Abnahmeregeln definieren; ein `tool_calls`-Finish ist eine Werkzeuganforderung, kein abgeschlossener Auftrag.
+
+**Nachprüfung 01.01.2027:** Die [ausgeführte gemeinsame Python-/C#-SDK-Gegenprobe](../dotnet/openai-dotnet-lokaler-chat-adapter.md#praxisprobe-ein-sdk-aufruf-kann-mehrere-post-versuche-auslösen) zeigt am kontrollierten HTTP-Transport unter anderem unterschiedliche Reaktionen auf 409 und `x-should-retry`; ein dauerhafter 503 löst im Standardpfad drei bzw. vier Requests aus. Kein echter Netzwerk-/Modellserverlauf.
 
 ## Zwei lokale Implementierungen, verschiedene Zustandsgarantien
 
@@ -128,7 +130,7 @@ if (!results.every(Boolean)) throw new Error(JSON.stringify(results));
 console.table(results);
 ```
 
-[Handbuch 11.2: Modell-Routing](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/02_Modell-Routing.md) behandelt erlaubte Endpunkte und begrenzte Fallbacks. [Tool Calling mit kleinen Modellen](../agentic/tool-calling-kleine-modelle.md) vertieft die Validierung auf Anwendungsebene. Keine Installation oder reale SDK-, Ollama-, LM-Studio- oder Cloud-Aufrufe.
+[Handbuch 11.2: Modell-Routing](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/02_Modell-Routing.md) behandelt erlaubte Endpunkte und begrenzte Fallbacks. [Tool Calling mit kleinen Modellen](../agentic/tool-calling-kleine-modelle.md) vertieft die Validierung auf Anwendungsebene. Die ursprüngliche Mini-Probe lief ohne SDK-Installation; die separat verlinkte Retry-Gegenprobe nutzt reale SDK-Pakete, aber keinen Ollama-, LM-Studio- oder Cloud-Aufruf.
 
 [Rapid-MLX auf Apple Silicon](rapid-mlx-agenten-benchmark-mac.md) vertieft den Vergleich von Tokenrate, Agentenabschluss und verschiedenen Tool-Nachweisen.
 

@@ -1,7 +1,7 @@
 ---
 title: "openai-dotnet: Lokaler Chat-Adapter mit explizitem Fehlervertrag"
 kind: guide
-updated: 2026-12-14
+updated: 2027-01-01
 tags: [openai, dotnet, csharp, ollama, lm-studio, streaming]
 ---
 
@@ -9,7 +9,7 @@ tags: [openai, dotnet, csharp, ollama, lm-studio, streaming]
 
 Der offizielle .NET-Client ist der direkte C#-Kandidat, wenn der **konkret benötigte** Teil der OpenAI-API zum Modellserver passt. Für einen eigenen Agenten ist er ein typisierter **Infrastrukturadapter**, kein Agentenframework. Klein anfangen: ein Client für den bestätigten lokalen Chat-Endpunkt, stabile Anwendungs-DTOs, keine Server-spezifischen Response-IDs in Domänenobjekten und keine automatische Cloud-Ausweichroute. Native Ollama- oder LM-Studio-Schnittstellen separat anbinden, wenn sie einen nachgewiesenen Vorteil liefern.
 
-Geprüft am 09.12.2026: [OpenAI_2.15.0](https://github.com/openai/openai-dotnet/releases/tag/OpenAI_2.15.0) vom 05.11.2026, Commit `df2ac26b0f46`, [MIT](https://github.com/openai/openai-dotnet/blob/df2ac26b0f466aa022d5418833cdf70d86cfd40a/LICENSE). Das ist der geprüfte stabile GitHub-Release, kein Nachweis einer lokal installierten NuGet-Version.
+Geprüft am 09.12.2026: [OpenAI_2.15.0](https://github.com/openai/openai-dotnet/releases/tag/OpenAI_2.15.0) vom 05.11.2026, Commit `df2ac26b0f46`, [MIT](https://github.com/openai/openai-dotnet/blob/df2ac26b0f466aa022d5418833cdf70d86cfd40a/LICENSE). Das war zunächst der geprüfte stabile GitHub-Release; die nachstehende SDK-Gegenprobe vom 01.01.2027 verwendet nun auch das tatsächliche NuGet-Paket.
 
 ## LM Studio: Sitzungs-ID ist keine Auftrags-ID
 
@@ -30,6 +30,27 @@ LM Studio dokumentiert mehrere Verträge. Beim nativen [`POST /api/v1/chat`](htt
 - [StreamingChatCompletionUpdate](https://github.com/openai/openai-dotnet/blob/df2ac26b0f466aa022d5418833cdf70d86cfd40a/OpenAI/src/Custom/Chat/Streaming/StreamingChatCompletionUpdate.cs#L42-L102) unterscheidet `FinishReason`, Inhalts- und Werkzeugupdates. Tool-Argumentfragmente erst vollständig je Aufruf zusammensetzen, vor jedem Effekt deterministisch gegen das Schema und die Autorisierung prüfen. `Length` und fehlenden Abschluss nicht als Erfolg markieren. `Stop` beendet eine Ausgabe; er besagt nichts über weiterhin offene Aufgaben oder externe Effekte.
 
 **Quellen-Nachprüfung 10.12.2026:** Die nun verlinkte Methode ist der generierte POST-Pfad `CreateCompleteChatRequest`, nicht die GET-Listenabfrage. Das belegt den Quellpfad, aber keinen echten HTTP-Aufruf. Bei Ollama bleibt das [Kontextprofil vom Ausgabe-Budget getrennt](../lokal/openai-python-lokale-api-vertraege.md#ollama-eine-ausgabegrenze-ersetzt-kein-kontextfenster).
+
+## Praxisprobe: Ein SDK-Aufruf kann mehrere POST-Versuche auslösen
+
+**Ausgeführt am 01.01.2027:** Python 3.12.16 mit OpenAI 3.66.0 und HTTPX2 2.18.4; C# mit OpenAI 2.15.0, System.ClientModel 1.16.0, SDK 10.0.404 und Laufzeit 10.0.15 (Linux x64). Beide echten SDKs rufen jeweils einmal `chat/completions` auf, mit eigens kontrolliertem Transport: Python `MockTransport`, C# `HttpClientPipelineTransport` und selbst implementiertem `HttpMessageHandler`. Kein Socket, kein Modellserver, kein echter Schlüssel. Die künstliche Antwort liefert zuerst den bezeichneten Fehler, danach 200 (außer beim dauerhaften 503). Eine Fixture zählt jeden tatsächlich am Transport angekommenen POST; Modell, Pfad, Nachricht und innerhalb jedes Falls identische Requestbytes sind überprüft.
+
+| Erster Fehler / Konfiguration | Python: Requests / Ergebnis | C#: Requests / Ergebnis |
+| --- | --- | --- |
+| 503, danach 200, Standard | 2 / 200 | 2 / 200 |
+| 409, danach 200, Standard | 2 / 200 | 1 / 409 |
+| 429 mit `x-should-retry: false`, danach 200 | 1 / 429 | 2 / 200 |
+| 400 mit `x-should-retry: true`, danach 200 | 2 / 200 | 1 / 400 |
+| 503, Retry ausdrücklich 0 | 1 / 503 | 1 / 503 |
+| Dauerhafter 503, Standard | 3 / 503 | 4 / 503 |
+
+Die Header-Gegenfälle sind besonders wichtig: Das Python-SDK 3.66.0 wertet `x-should-retry` aus, während der hier getestete Standard-C#-Pfad dem Status folgt. Ein Hinweis, der in einem Adapter Wiederholungen verhindert, genügt nicht in jedem anderen Adapter. Für alle Fehler setzte die Fixture `retry-after-ms: 1`; es wurden keine Wartezeiten gemessen und keine Aussage über die Unterstützung oder Prio dieses Zeitheaders durch .NET abgeleitet. In allen geprüften Requests fehlte `Idempotency-Key`. Die Python-Quelle erzeugt intern einen Schlüssel für Nicht-GET-Aufrufe und hält ihn bei Retries fest; der Header wird aber nur ausgegeben, wenn der konkrete Client den Headerpfad konfiguriert. Weder ein interner Schlüssel noch ein empfangener POST bescheinigt die Deduplizierung durch einen Server.
+
+**Architekturfolge:** Wenn der Agent Host selbst das Budget für Provideraufrufe und Wiederholungen verwaltet, schalte SDK-Retries explizit ab (`max_retries=0`, `RetryPolicy = new ClientRetryPolicy(0)`). Zähle für verbleibende Transportschichten die tatsächlichen Versuche, nicht bloß die Anzahl der Agent-Methodenaufrufe. Prüfe Status- und Headerverträge je SDK-Version. Nach unklarer externer Wirkung erst den Zielzustand abgleichen; kein pauschaler Retry des gesamten Agenten. Handbuch [11.2 Modell-Routing](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/02_Modell-Routing.md) fordert bereits begrenzte, zulässige Fallbacks; der Transportbefund präzisiert die Messgrenze, widerspricht dem nicht.
+
+**Originalquellen:** [Python 3.66.0, Retry-Entscheidung und interne ID](https://github.com/openai/openai-python/blob/bad7d98b0ae4702a5ce4c7db48552fca25637095/src/openai/_base_client.py#L932-L977), [bedingte Header-Erstellung](https://github.com/openai/openai-python/blob/bad7d98b0ae4702a5ce4c7db48552fca25637095/src/openai/_base_client.py#L549-L551), [.NET 2.15.0 README](https://github.com/openai/openai-dotnet/blob/df2ac26b0f466aa022d5418833cdf70d86cfd40a/README.md#automatically-retrying-errors), [System.ClientModel 1.16.0, ClientRetryPolicy](https://github.com/Azure/azure-sdk-for-net/blob/dcd5b3aadd7fe3ebc73a22408cb514bd18ec3e6f/sdk/core/System.ClientModel/src/Pipeline/ClientRetryPolicy.cs#L251-L270).
+
+[Reproduzierbare Probe mit Paketständen und Sollausgabe](../../beispiele/openai-sdk-retry/README.md). Dieser Test misst die echte SDK-/Pipelineentscheidung am kontrollierten HTTP-Ersatz, nicht eine reale Netzwerkübertragung, Kosten, Inferenz, Serveridempotenz oder Tool-Ausführung. Streaming, Verbindungsfehler, tatsächliche Verzögerungen, andere SDK-Versionen und produktive Provider bleiben getrennte Abnahmen.
 
 ## Kleines Beispiel für die Adapterschicht
 
@@ -62,7 +83,7 @@ static ChatClient CreateLocalChatClient(string approvedLocalModel)
 
 [NetworkTimeout](https://learn.microsoft.com/en-us/dotnet/api/system.clientmodel.primitives.clientpipelineoptions.networktimeout) gilt für eine einzelne Netzwerkoperation, nicht als globales Run-Budget. [ClientRetryPolicy](https://learn.microsoft.com/en-us/dotnet/api/system.clientmodel.primitives.clientretrypolicy) ist die Pipeline-Erweiterung. In einer echten Anwendung an einer Stelle konfigurieren und den Client wiederverwenden; für eine Remote-Instanz den Endpunkt nicht stillschweigend austauschen. Normierte Fehler im Application Layer können etwa `Unavailable`, `Cancelled`, `IncompleteStream`, `UnsupportedFeature` und `InvalidToolArguments` unterscheiden. Provider-Rohtext nicht ungeprüft als Nutzerstatus oder Tool-Anweisung behandeln.
 
-## Geplante Abnahme ohne Modellserver
+## Weitere geplante Abnahme ohne Modellserver
 
 | Lokaler Stub | Erwartete Prüfung |
 | --- | --- |
@@ -72,7 +93,7 @@ static ChatClient CreateLocalChatClient(string approvedLocalModel)
 | Tool-Argumente in mehreren Deltas, gültiges Ende | Zusammengehörigkeit per Aufruf prüfen, Schema und Allowlist anwenden; fehlerhafte/abgebrochene Variante führt zu null Tool-Aufrufen. |
 | Abbruch vor bzw. nach erstem Delta | Token durchreichen, Ergebnis als abgebrochen werten, keinen Neustart im Hintergrund unterstellen. |
 
-Danach die gleiche Matrix erst mit der **installierten** Ollama- oder LM-Studio-Version und einem ausgewählten Modell wiederholen. Die [Servergrenzen für Responses und gespeicherten Gesprächszustand](../lokal/openai-python-lokale-api-vertraege.md) gelten für beide Sprachen. Ein echter Responses-Adapter ist ein eigener, separat abgenommener Pfad. Keine Pakete installiert, keine Netzwerk-/Modellläufe und keine SDK-Kompatibilität aus einem eigenen Lauf behauptet.
+Danach die gleiche Matrix erst mit der **installierten** Ollama- oder LM-Studio-Version und einem ausgewählten Modell wiederholen. Die [Servergrenzen für Responses und gespeicherten Gesprächszustand](../lokal/openai-python-lokale-api-vertraege.md) gelten für beide Sprachen. Ein echter Responses-Adapter ist ein eigener, separat abgenommener Pfad. Die übrigen geplanten Fälle wurden nicht ausgeführt. Die obige kontrollierte SDK-Probe ist kein Netzwerk-/Modelllauf oder Nachweis der Kompatibilität mit einem realen Modellserver.
 
 [Handbuch 11.2: Modell-Routing](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/02_Modell-Routing.md) und [Agents SDK: Session und RunState](../agentic/openai-agents-sdk-zustandsgrenzen.md) vertiefen Betriebsgrenzen bzw. den darüberliegenden Agentenablauf.
 
