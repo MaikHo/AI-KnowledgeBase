@@ -1,7 +1,7 @@
 ---
 title: "Ollama-Streaming: Teilantwort, Fehler und Abschluss sicher trennen"
 kind: guide
-updated: 2026-12-24
+updated: 2027-01-01
 tags: [ollama, streaming, ndjson, sse, dotnet, python]
 description: "Native Ollama-Streams von OpenAI-kompatiblen SSE-Streams unterscheiden und Abbruchfälle in beiden Clients prüfen."
 ---
@@ -72,6 +72,35 @@ Der Aufruf setzt voraus, dass die Datei aus dem verlinkten Beispielverzeichnis v
 **C#-Gegenprobe (Prüfplan, nicht ausgeführt):** Einen `HttpMessageHandler` mit denselben NDJSON-Datensätzen und denselben nicht gestreamten JSON-Antworten verwenden. Der Adapter soll Textdeltas unabhängig vom terminalen Zustand behandeln, `length` als Ausgabegrenze und EOF vor `done` als unvollständig melden. Ein fehlender oder unbekannter Grund ist ohne separaten Versionsvertrag kein normaler Abschluss. Ein eigener Abnahmetest muss zusätzlich beweisen, dass bei allen diesen negativen Fällen kein Tool aufgerufen und kein Gespräch als vollständig abgeschlossen gespeichert wird. Die Python-Probe prüft nur den Modellantwort-Vertrag, nicht die tatsächliche fachliche Wirkung.
 
 Der [Provider-Vertrag im technischen Handbuch, Kapitel 2.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/06_Provider_und_APIs.md) fordert bereits eine explizite Behandlung unbekannter Abschlussgründe. Der konkrete Ollama-Versuch vertieft diese Empfehlung, ohne einen Fehler im Handbuch nachzuweisen. Kein tatsächlicher Modell-, .NET-, Go- oder Lasttest.
+
+### Praxisprobe: Ein SDK-Boolean ist kein Rohfeldnachweis
+
+**Quellenvergleich, 01.01.2027.** Die native [ChatResponse in Ollama v0.40.26](https://github.com/ollama/ollama/blob/e26e8ad74e547a85e3c723c7410cee2ffe87cedf/api/types.go#L665-L685) definiert `done` als bool und `done_reason` als optional ausgegebenen String. Das [Python-Response-Modell 0.6.5](https://github.com/ollama/ollama-python/blob/e49895cccdcb4d97550563519482d78baadf2cbc/ollama/_types.py#L230-L241) verwendet dagegen `Optional[bool]` und `Optional[str]`. Der [synchron aufgerufene SDK-Pfad](https://github.com/ollama/ollama-python/blob/e49895cccdcb4d97550563519482d78baadf2cbc/ollama/_client.py#L178-L204) deserialisiert die Zeile zunächst mit `json.loads`, prüft beim Streaming die Truthiness eines Fehlerfelds und bindet anschließend in das Response-Modell. Beim nicht gestreamten Pfad erfolgt hingegen nach der [HTTP-Statusprüfung](https://github.com/ollama/ollama-python/blob/e49895cccdcb4d97550563519482d78baadf2cbc/ollama/_client.py#L141-L149) direkt die Modellbindung. [Pydantic 2.14.4: Booleans](https://github.com/pydantic/pydantic/blob/1642a816171707dd8c58da6fff8061a59348402c/docs/api/standard_library_types.md#booleans) beschreibt zulässige Typumwandlungen und den strengen Modus. Ein typisiertes boolean nach dieser Konvertierung beweist daher nicht den ursprünglichen JSON-Typ oder eindeutige Schlüssel.
+
+In .NET prüft das bestehende Labor den JSON-Typ mit `JsonValueKind.True` bzw. `False`, aber beim DOM ist die Annahme mehrerer gleichnamiger Eigenschaften standardmäßig erlaubt. [.NET 10.0.15: JsonDocumentOptions.AllowDuplicateProperties](https://github.com/dotnet/runtime/blob/a3788b71495457354b64ca8040b6ded5ff6ca4f9/src/libraries/System.Text.Json/src/System/Text/Json/Document/JsonDocumentOptions.cs#L73-L87) beschreibt die strengere Option. [`TryGetProperty`](https://github.com/dotnet/runtime/blob/a3788b71495457354b64ca8040b6ded5ff6ca4f9/src/libraries/System.Text.Json/src/System/Text/Json/Document/JsonElement.cs#L231-L264) sucht den letzten gleichnamigen Eintrag und ist allein keine Dublettenprüfung.
+
+**Eigene ausgeführte Gegenprobe:** Dieselben 20 künstlichen Einzelobjekte wurden mit der tatsächlich installierten Python-SDK-Version 0.6.5 (Python 3.12.16, HTTPX 0.29.0, Pydantic 2.14.4) jeweils über Streaming- und Batch-`chat` getestet, HTTP 200 über `MockTransport` ohne Netzwerk. Parallel wurde jedes unveränderte Rohobjekt mit Python und mit .NET 10.0.15 / SDK 10.0.404 `JsonDocument` geprüft. Der .NET-Pfad hat keinen Anbieter-SDK und keine HTTP-Schicht. Die Zellen geben die tatsächliche Entscheidung des vereinfachten Anwendungsprüfers wieder; `Candidate` bedeutet nur Übergabe an eine weitere Prüfung, nie fachlichen Erfolg oder Tool-Freigabe.
+
+| Synthetisches Rohfeld (übrige Felder passend) | Python SDK Stream / Batch | .NET DOM Standard | Strenger Rohpfad Python/.NET |
+| --- | --- | --- | --- |
+| `done:true, done_reason:"stop"` | Candidate / Candidate | Candidate | Candidate |
+| `done:false` | Incomplete / Incomplete | Incomplete | Incomplete |
+| `done` fehlt oder null | Incomplete / Incomplete | ProtocolError | ProtocolError |
+| `done:"true"`, `1` oder `"yes"` | Candidate / Candidate | ProtocolError | ProtocolError |
+| `done:2` | ValidationError / ValidationError | ProtocolError | ProtocolError |
+| Doppelt `done:false, done:true` (auch escaped Name) | Candidate / Candidate | Candidate | ProtocolError |
+| Doppelt `done:true, done:false` | Incomplete / Incomplete | Incomplete | ProtocolError |
+| Doppelt Grund `"length", "stop"` | Candidate / Candidate | Candidate | ProtocolError |
+| Grund `"length"` | OutputLimit / OutputLimit | OutputLimit | OutputLimit |
+| Unbekannter oder fehlender Grund | UnknownEnd / UnknownEnd | UnknownEnd | UnknownEnd |
+| Grund null | UnknownEnd / UnknownEnd | ProtocolError | ProtocolError |
+| Grund Zahl oder Array | ValidationError / ValidationError | ProtocolError | ProtocolError |
+| Terminal plus `error:"synthetic"` | ProviderError / Candidate | ProviderError | ProviderError |
+| Terminal plus `error:""` | Candidate / Candidate | ProviderError | ProviderError |
+
+**Anwendung:** Eindeutigkeit der Namen und exakten JSON-Typ von `done` vor einer verlustbehafteten DTO-Bindung prüfen. In Python zeigt die Probe `object_pairs_hook` und `type(frame.get("done")) is bool`, in .NET `JsonDocumentOptions { AllowDuplicateProperties = false }` plus `ValueKind`-Prüfung. Das Rohprofil behandelt ein vorhandenes Fehlerfeld vorsorglich als Fehler, auch wenn es leer ist; das ist eine bewusst strengere Host-Regel. Eine unvollständige Einzel-Fixture ist noch kein Beweis für einen abgebrochenen Gesamtstream. Der konkrete Providervertrag, vollständige Framing-/Schema-Prüfung, Byte-/Zeitbudget und bestätigtes Ende bleiben weitere Schritte. Insbesondere können nach der SDK-Normalisierung doppelte Namen nicht nachträglich wiederhergestellt werden. Das Handbuch fordert bereits [Kapitel 2.6: Provider- und Fehlervertrag](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/06_Provider_und_APIs.md), sicherheitsrelevante Informationen nicht still zu verwerfen; dieser Nachweis konkretisiert das ohne einen dortigen Fehler zu belegen.
+
+[Vollständige Probe, Sollausgaben und Startbefehle](../../beispiele/ollama-terminal-wire/README.md). In diesem Test gibt es keinen Modellserver, keine echten Tool-Aufrufe, keine reale Inferenz, keine Produktionslast, keine Prüfung der asynchronen Python-SDK-Klasse oder des tatsächlichen Speicherns/Abbrechens eines Agentenauftrags. Die bewusst widersprüchlichen HTTP-200-Objekte belegen die Decodergrenze, nicht dass ein echter Ollama-Server solche Antworten erzeugt.
 
 ## Neu verbinden oder neu ausführen?
 

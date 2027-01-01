@@ -1,0 +1,82 @@
+[
+  {
+    "name": "literal-true",
+    "wire": "{\"message\":{\"role\":\"assistant\",\"content\":\"fixture\"},\"done\":true,\"done_reason\":\"stop\"}"
+  },
+  {
+    "name": "literal-false",
+    "wire": "{\"message\":{\"role\":\"assistant\",\"content\":\"fixture\"},\"done\":false,\"done_reason\":\"stop\"}"
+  },
+  {
+    "name": "missing-done",
+    "wire": "{\"message\":{\"role\":\"assistant\",\"content\":\"fixture\"},\"done_reason\":\"stop\"}"
+  },
+  {
+    "name": "null-done",
+    "wire": "{\"message\":{\"role\":\"assistant\",\"content\":\"fixture\"},\"done\":null,\"done_reason\":\"stop\"}"
+  },
+  {
+    "name": "string-true",
+    "wire": "{\"message\":{\"role\":\"assistant\",\"content\":\"fixture\"},\"done\":\"true\",\"done_reason\":\"stop\"}"
+  },
+  {
+    "name": "number-one",
+    "wire": "{\"message\":{\"role\":\"assistant\",\"content\":\"fixture\"},\"done\":1,\"done_reason\":\"stop\"}"
+  },
+  {
+    "name": "string-yes",
+    "wire": "{\"message\":{\"role\":\"assistant\",\"content\":\"fixture\"},\"done\":\"yes\",\"done_reason\":\"stop\"}"
+  },
+  {
+    "name": "number-two",
+    "wire": "{\"message\":{\"role\":\"assistant\",\"content\":\"fixture\"},\"done\":2,\"done_reason\":\"stop\"}"
+  },
+  {
+    "name": "duplicate-done-last-true",
+    "wire": "{\"message\":{\"role\":\"assistant\",\"content\":\"fixture\"},\"done\":false,\"done\":true,\"done_reason\":\"stop\"}"
+  },
+  {
+    "name": "duplicate-done-last-false",
+    "wire": "{\"message\":{\"role\":\"assistant\",\"content\":\"fixture\"},\"done\":true,\"done\":false,\"done_reason\":\"stop\"}"
+  },
+  {
+    "name": "duplicate-reason-last-stop",
+    "wire": "{\"message\":{\"role\":\"assistant\",\"content\":\"fixture\"},\"done\":true,\"done_reason\":\"length\",\"done_reason\":\"stop\"}"
+  },
+  {
+    "name": "escaped-duplicate-done",
+    "wire": "{\"message\":{\"role\":\"assistant\",\"content\":\"fixture\"},\"done\":false,\"d\\u006fne\":true,\"done_reason\":\"stop\"}"
+  },
+  {
+    "name": "length",
+    "wire": "{\"message\":{\"role\":\"assistant\",\"content\":\"fixture\"},\"done\":true,\"done_reason\":\"length\"}"
+  },
+  {
+    "name": "unknown",
+    "wire": "{\"message\":{\"role\":\"assistant\",\"content\":\"fixture\"},\"done\":true,\"done_reason\":\"future\"}"
+  },
+  {
+    "name": "missing-reason",
+    "wire": "{\"message\":{\"role\":\"assistant\",\"content\":\"fixture\"},\"done\":true}"
+  },
+  {
+    "name": "error-and-terminal",
+    "wire": "{\"message\":{\"role\":\"assistant\",\"content\":\"fixture\"},\"done\":true,\"done_reason\":\"stop\",\"error\":\"synthetic\"}"
+  },
+  {
+    "name": "empty-error-and-terminal",
+    "wire": "{\"message\":{\"role\":\"assistant\",\"content\":\"fixture\"},\"done\":true,\"done_reason\":\"stop\",\"error\":\"\"}"
+  },
+  {
+    "name": "null-reason",
+    "wire": "{\"message\":{\"role\":\"assistant\",\"content\":\"fixture\"},\"done\":true,\"done_reason\":null}"
+  },
+  {
+    "name": "numeric-reason",
+    "wire": "{\"message\":{\"role\":\"assistant\",\"content\":\"fixture\"},\"done\":true,\"done_reason\":1}"
+  },
+  {
+    "name": "array-reason",
+    "wire": "{\"message\":{\"role\":\"assistant\",\"content\":\"fixture\"},\"done\":true,\"done_reason\":[]}"
+  }
+]
