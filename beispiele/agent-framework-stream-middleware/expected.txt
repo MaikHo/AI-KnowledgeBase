@@ -1,0 +1,5 @@
+native-stream: middleware_batch=0 middleware_stream=0 middleware_shared=0 client_batch=0 client_stream=1 first_text_before_release=True text=first-final
+batch-only: middleware_batch=1 middleware_stream=0 middleware_shared=0 client_batch=1 client_stream=0 first_text_before_release=False text=first-final
+both: middleware_batch=0 middleware_stream=1 middleware_shared=0 client_batch=0 client_stream=1 first_text_before_release=True text=first-final
+shared: middleware_batch=0 middleware_stream=0 middleware_shared=1 client_batch=0 client_stream=1 first_text_before_release=True text=first-final
+stream-only-batch: middleware_batch=0 middleware_stream=1 middleware_shared=0 client_batch=0 client_stream=1 first_text_before_release=False text=first-final

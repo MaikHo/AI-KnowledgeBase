@@ -44,6 +44,24 @@ Am [gepinnten Quellstand `05e5fe82`](https://github.com/microsoft/agent-framewor
 
 **Praktische Prüfung:** Prüfe den ersten sichtbaren Teil der Antwort und den Abschluss getrennt. Vergleiche einen Lauf ohne Middleware mit dem vorgesehenen Middleware-Aufbau. Wenn du sowohl Eingaben als auch gestreamte Ausgaben prüfen musst, verwende ausdrücklich die dafür vorgesehenen Callbacks und teste beide Wege. Das ist eine Auswertung der offiziellen Dokumentation am 10.12.2026, kein eigener Lauf und keine Aussage über jeden historischen Paketstand.
 
+### Praxisprobe: Streaming-Middleware und erstes sichtbares Update
+
+Am 01.01.2027 mit dem tatsächlichen .NET-SDK Microsoft.Agents.AI 1.29.0 und Microsoft.Extensions.AI 11.0.1 überprüft. Der [AIAgentBuilder](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI/AIAgentBuilder.cs) unterstützt getrennte und einen gemeinsamen Callback. Die [Implementierung des Wrappers](https://github.com/microsoft/agent-framework/blob/05e5fe82a560672d6a04d688e294f5d1732daefc/dotnet/src/Microsoft.Agents.AI/AnonymousDelegatingAIAgent.cs) erklärt den Wechsel der tatsächlichen Aufrufmethode. Die aktuelle offizielle Microsoft-Dokumentation bestätigt diese Auswahl.
+
+Der [reproduzierbare C#-Prüfling](../../beispiele/agent-framework-stream-middleware/README.md) lässt einen synthetischen Client am Ende einer Antwort an einer expliziten Barriere warten. Die Streaming-Methode gibt vor dieser Barriere bereits den Text `first` aus. Die Batch-Methode kann erst nach Freigabe `first-final` zurückgeben. Die Probe prüft den tatsächlichen Client-Aufruf, den Middleware-Callback und den ersten **Text**, nicht nur ein mögliches Metadaten-Update.
+
+| Aufruf des Agenten | Registrierte Agent-Run-Middleware | Tatsächlicher Clientpfad | Text vor Freigabe sichtbar |
+| --- | --- | --- | --- |
+| RunStreamingAsync | keine | Streaming | ja |
+| RunStreamingAsync | nur runFunc | Batch | nein |
+| RunStreamingAsync | beide Callbacks | Streaming | ja |
+| RunStreamingAsync | sharedFunc | Streaming | ja |
+| RunAsync | nur runStreamingFunc | Streaming, dann gesammelt | nein |
+
+Alle fünf Profile lieferten am Ende denselben Text `first-final`. Die unterschiedliche Sichtbarkeit wird nicht über eine vermutete Mindestlatenz, sondern an der kontrollierten Barriere geprüft. Der gemeinsame Callback ruft den nächsten Agenten einmal auf; der Wrapper kann dabei weiterhin Updates liefern, ohne dass dieser Callback deren Inhalt verarbeitet. Wenn du dagegen Ausgaben in der Middleware prüfen oder verändern musst, sind separate passende Batch- und Streaming-Callbacks sinnvoll.
+
+**Grenze:** Der Test läuft auf Linux x64 mit SDK 10.0.404 und Runtime 10.0.15, ohne Modell, Netzwerk, Tools, Abbruch, persistente Historie oder Produktionslast. Die fünf Profile sind eigene SDK-Laufzeitbelege; aus ihnen folgt keine tatsächliche Millisekunden-, Throughput- oder Tokenmessung und kein allgemeiner Vertrag für andere Middlewareebenen oder Python. Diese Unterscheidung ist konsistent mit [Handbuch Kap. 4.1](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/04_Agenten_und_Subagenten/01_Agentenarchitektur.md), das beobachtbare Fähigkeiten als Entscheidungsgrundlage verlangt.
+
 ## Python 1.27.0: Ein Freigabedialog ersetzt keine aktuelle Policy-Prüfung
 
 **Quellenstand 12.12.2026; nicht ausgeführt.** Die [Python-Release-Notes für 1.27.0](https://github.com/microsoft/agent-framework/releases/tag/python-1.27.0) und der [versionierte Function-Calling-Vertrag](https://github.com/microsoft/agent-framework/blob/5aac71c017b46647006afc475825accb54694523/docs/specs/004-python-function-calling-loop.md#approval-request-and-resume) unterscheiden zwei Entscheidungen. In einer gespeicherten gemischten Aufrufgruppe kann bereits feststehen, dass ein einzelner lokaler Aufruf nach damaliger Einstufung keine Rückfrage braucht. Eine spätere Änderung von `approval_mode` widerruft diese Einstufung nicht rückwirkend. Der gespeicherte Status setzt vorhandene Funktions- und Sicherheitsmiddleware laut Vertrag nicht außer Kraft. Das Framework liefert damit aber nicht automatisch eine Fachprüfung: [Der Quellcode](https://github.com/microsoft/agent-framework/blob/5aac71c017b46647006afc475825accb54694523/python/packages/core/agent_framework/_tools.py#L2528-L2548) ruft das Werkzeug direkt auf, wenn keine Middleware konfiguriert ist. Wartet der Aufruf dagegen nur auf Host-Eingaben und nicht auf eine Freigabegruppe, beschreibt der Vertrag eine neue Einstufung nach der aktuellen Tool-Policy. Die Quelle weist für den kombinierten Fall einschließlich Sitzungsserialisierung eine noch nicht zugeordnete dedizierte Regression aus. Daraus folgt weder dieselbe Semantik in .NET noch ein eigener Laufzeitnachweis.
