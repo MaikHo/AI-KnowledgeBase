@@ -52,6 +52,31 @@ Die Header-Gegenfälle sind besonders wichtig: Das Python-SDK 3.66.0 wertet `x-s
 
 [Reproduzierbare Probe mit Paketständen und Sollausgabe](../../beispiele/openai-sdk-retry/README.md). Dieser Test misst die echte SDK-/Pipelineentscheidung am kontrollierten HTTP-Ersatz, nicht eine reale Netzwerkübertragung, Kosten, Inferenz, Serveridempotenz oder Tool-Ausführung. Streaming, Verbindungsfehler, tatsächliche Verzögerungen, andere SDK-Versionen und produktive Provider bleiben getrennte Abnahmen.
 
+## Praxisprobe: Ein normal beendeter SSE-Iterator ist kein Abschlussnachweis
+
+**Ausgeführt am 01.01.2027:** Die beiden tatsächlichen SDKs aus der Retry-Probe empfangen zehn identische künstliche SSE-Bodies (Python 3.66.0 mit HTTPX2 2.18.4, C# 2.15.0 mit System.ClientModel 1.16.0, .NET 10.0.15). MockTransport bzw. HttpClientPipelineTransport mit eigenem HttpMessageHandler liefert jeweils HTTP 200 und text/event-stream. Die Fixture erzwingt genau einen POST, den erwarteten Modellnamen und normalen Chat-Request mit stream=true. Es wird weder ein Socket geöffnet noch ein Modell aufgerufen.
+
+Drei Dinge sind getrennt: Ein vollständig gerahmtes SSE-Ereignis, der fachliche Ausgabegrund finish_reason und das Marker-Ereignis `[DONE]`. Ein normal beendeter Iterator verrät nicht zwingend, weshalb er beendet wurde. In den folgenden Fällen ist A der einzige Text; stop ist der vom Adapter beobachtete Abschlussgrund, „normal“ bedeutet ausschließlich Ende ohne Exception.
+
+| SSE-Body | Python: Updates / Finish / Ende | C#: Updates / Finish / Ende |
+| --- | --- | --- |
+| Text, Stop, exakter Marker | 2 / stop / normal | 2 / stop / normal |
+| Text, EOF | 1 / fehlt / normal | 1 / fehlt / normal |
+| Text, Stop, EOF ohne Marker | 2 / stop / normal | 2 / stop / normal |
+| Text, Stop ohne abschließende Leerzeile | 1 / fehlt / normal | 1 / fehlt / normal |
+| Nur exakter Marker | 0 / fehlt / normal | 0 / fehlt / normal |
+| Text, ungültiges [DONE]junk, danach Stop | 1 / fehlt / normal | 1 / fehlt / JsonReaderException |
+| JSON über zwei data-Zeilen, Kommentar, Stop, Marker | 2 / stop / normal | 2 / stop / normal |
+| CRLF, Stop, Marker | 2 / stop / normal | 2 / stop / normal |
+| Text, Marker ohne Stop | 1 / fehlt / normal | 1 / fehlt / normal |
+| Text, Stop, ungültiges [DONE]junk | 2 / stop / normal | 2 / stop / JsonReaderException |
+
+Die [HTML-SSE-Spezifikation](https://html.spec.whatwg.org/multipage/server-sent-events.html#parsing-an-event-stream) verlangt eine Leerzeile zum Auslösen eines Ereignisses; ein am EOF unvollständiges Ereignis wird verworfen. Mehrere data-Zeilen desselben Ereignisses werden mit LF verbunden. In den gepinnten [Python-Quellen](https://github.com/openai/openai-python/blob/bad7d98b0ae4702a5ce4c7db48552fca25637095/src/openai/_streaming.py#L63-L118) beendet startswith("[DONE]") die Ausgabe, auch bei ungültigem Nachsatz. Der [asynchrone C#-Enumerator](https://github.com/openai/openai-dotnet/blob/df2ac26b0f466aa022d5418833cdf70d86cfd40a/OpenAI/src/Utility/AsyncSseUpdateCollection.cs#L141-L243) vergleicht die Markerbytes exakt und leitet sonst das Ereignis zur Deserialisierung weiter. Auch der [synchrone Quellpfad](https://github.com/openai/openai-dotnet/blob/df2ac26b0f466aa022d5418833cdf70d86cfd40a/OpenAI/src/Utility/SseUpdateCollection.cs) verwendet den exakten Vergleich; ausgeführt wurde hier nur der asynchrone C#-Pfad.
+
+**Konsequenz:** Verwerfe unvollständige Streams, auch wenn sie ohne Exception enden. Falls für deinen konkreten Provider das exakte Marker-Ereignis verbindlich ist, muss der Adapter es an einer beobachtbaren Roh-SSE-Grenze separat nachweisen; ein Stop-Update plus normales Iteratorende beweist es im Python-Profil nicht. Die bloße Existenz eines Markers wiederum beweist keinen Stop-Grund. Definiere die erforderlichen Abschlussfelder pro Route und Provider, validiere Tool-Argumente separat, und speichere einen Auftrag erst nach fachlicher Abnahme als erledigt. Das ist keine Aussage darüber, dass alle kompatiblen Provider zwingend denselben Marker-Vertrag besitzen.
+
+[Reproduzierbare Probe mit Paketständen und Sollausgaben](../../beispiele/openai-sdk-sse/README.md). Kein realer HTTP-/TCP-/Framing-Verlust-/Timeout-/Modell-/Tool-/Responses-Test, keine Lastmessung. Der [Handbuchabschnitt 6 Provider und APIs](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/02_KI-Entwicklungswerkzeuge/06_Provider_und_APIs.md) fordert bereits getrennte Fehler-/Streaming-Verträge und HTTP-Fixtures. Die Probe konkretisiert diese Anforderung; sie belegt keinen Handbuchfehler.
+
 ## Kleines Beispiel für die Adapterschicht
 
 Quellcodebasiertes C#-Muster, **nicht kompiliert oder ausgeführt**. Es setzt einen bereits lokal installierten Ollama-Server und den exakten Namen eines ausdrücklich zugelassenen lokalen Modells voraus. `local-placeholder` ist für den von Ollama dokumentierten Dummy-Key-Pfad und keine Zugriffskontrolle. Für die streng lokale Variante Remote-Modelle und externe Erreichbarkeit auch serverseitig begrenzen.
@@ -89,11 +114,11 @@ static ChatClient CreateLocalChatClient(string approvedLocalModel)
 | --- | --- |
 | Erfasst Ziel-URL, Session- und Modellfelder | Genau `POST /v1/chat/completions`; kein externer Host und kein echter Schlüssel. Zwei Requests mit identischem Verlauf liefern nachvollziehbar denselben Stub-Fall. |
 | 503 und danach eine mögliche Antwort | Bei Retry 0 genau ein HTTP-Aufruf. Bei ausdrücklich getrennter Retry-Probe Obergrenze und Gesamtfrist kontrollieren. |
-| Zwei Deltas, dann EOF ohne Finish | Ausgabe nur als unvollständig markieren; kein Tool ausführen und keinen Task abschließen. |
+| Zwei Deltas, dann EOF ohne Finish | Ausgabe nur als unvollständig markieren; kein Tool ausführen und keinen Task abschließen. Ein Text-Delta mit EOF ist oben als SDK-Gegenprobe belegt; der konkrete Anwendungsabschluss bleibt offen. |
 | Tool-Argumente in mehreren Deltas, gültiges Ende | Zusammengehörigkeit per Aufruf prüfen, Schema und Allowlist anwenden; fehlerhafte/abgebrochene Variante führt zu null Tool-Aufrufen. |
 | Abbruch vor bzw. nach erstem Delta | Token durchreichen, Ergebnis als abgebrochen werten, keinen Neustart im Hintergrund unterstellen. |
 
-Danach die gleiche Matrix erst mit der **installierten** Ollama- oder LM-Studio-Version und einem ausgewählten Modell wiederholen. Die [Servergrenzen für Responses und gespeicherten Gesprächszustand](../lokal/openai-python-lokale-api-vertraege.md) gelten für beide Sprachen. Ein echter Responses-Adapter ist ein eigener, separat abgenommener Pfad. Die übrigen geplanten Fälle wurden nicht ausgeführt. Die obige kontrollierte SDK-Probe ist kein Netzwerk-/Modelllauf oder Nachweis der Kompatibilität mit einem realen Modellserver.
+Danach die gleiche Matrix erst mit der **installierten** Ollama- oder LM-Studio-Version und einem ausgewählten Modell wiederholen. Die [Servergrenzen für Responses und gespeicherten Gesprächszustand](../lokal/openai-python-lokale-api-vertraege.md) gelten für beide Sprachen. Ein echter Responses-Adapter ist ein eigener, separat abgenommener Pfad. Die übrigen geplanten Anwendungsfälle wurden nicht ausgeführt. Die kontrollierten SDK-Proben sind kein Netzwerk-/Modelllauf oder Nachweis der Kompatibilität mit einem realen Modellserver.
 
 [Handbuch 11.2: Modell-Routing](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/02_Modell-Routing.md) und [Agents SDK: Session und RunState](../agentic/openai-agents-sdk-zustandsgrenzen.md) vertiefen Betriebsgrenzen bzw. den darüberliegenden Agentenablauf.
 

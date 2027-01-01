@@ -1,0 +1,10 @@
+complete updates=2 text=A finish=stop end=normal
+text-eof updates=1 text=A finish=- end=normal
+finish-eof updates=2 text=A finish=stop end=normal
+unframed-finish updates=1 text=A finish=- end=normal
+marker-only updates=0 text=- finish=- end=normal
+malformed-marker-prefix updates=1 text=A finish=- end=normal
+multiline-json updates=2 text=A finish=stop end=normal
+crlf updates=2 text=A finish=stop end=normal
+marker-after-text updates=1 text=A finish=- end=normal
+finish-then-malformed-marker updates=2 text=A finish=stop end=normal
