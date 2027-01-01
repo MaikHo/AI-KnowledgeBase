@@ -1,7 +1,7 @@
 ---
 title: "RAG: Chunking und Hybrid Search mit überprüfbaren Fundstellen"
 kind: guide
-updated: 2026-12-29
+updated: 2027-01-01
 tags: [rag, chunking, hybrid-search, postgresql, pgvector, evaluation]
 description: "Textabschnitte so indexieren und Stichwort- und Vektorsuche so zusammenführen, dass Fundstellen überprüfbar bleiben."
 ---
@@ -102,6 +102,30 @@ Alle Werte sind die tatsächlich ausgegebenen Scores, auf acht Nachkommastellen 
 **Praktische Abnahme:** Bei gemeinsamem Index zuerst den Zugriff unabhängig vom Ranking absichern. Dann zwei kontrollierte Teststände verwenden, in denen ausschließlich der nicht berechtigte Teil geändert wird. Erlaubte IDs und Texte, Reihenfolge, Top-k und Score getrennt prüfen. Wenn fremde Inhalte die erlaubte Auswahl nicht beeinflussen dürfen, sind ein Index pro passender Isolationsgrenze oder eine tatsächlich auf dem zulässigen Korpus berechnete Rangfunktion mögliche Lösungen. Die erste Variante wurde mit zwei synthetischen Zeilen geprüft; Aufwand, inkrementelle Pflege, wechselnde Freigaben, Cache-Invalidierung, Speicher und Mehrbenutzerbetrieb bleiben eigene Architektur- und Prüffragen. Bei Freigaben, die feiner als die Indexpartition sind, ist eine Partition pro Mandant allein nicht automatisch ausreichend. Weder Indexpartition noch SQL-Filter ersetzen die erneute Berechtigungsprüfung vor der Quellen- und Kontextausgabe.
 
 [Reproduktionsprobe und SQL-Abfragen](../../beispiele/fts5-ranking-scope/README.md): `python3 beispiele/fts5-ranking-scope/test_ranking_scope.py -v` im Repository-Stamm. Die SQL-Abfragen sind unabhängig vom Host-Client; ein eingebetteter .NET-Treiber muss in der tatsächlich ausgelieferten SQLite-Version denselben Vertrag separat prüfen. Kein .NET-Treiber, Produktionsbestand, RAG-Dienst, Modell oder daraus abgeleiteter allgemeiner Seitenkanalnachweis.
+
+## Praxisprobe: FTS5-Snippets sind keine Originalfundstelle
+
+Wer Treffer in einer Wissenswerkbank hervorhebt oder als Fundstelle an einen Agenten übergibt, darf Suchtreffer, Darstellungstext und unveränderten Quelltext nicht gleichsetzen. Die [SQLite-FTS5-Referenz](https://www.sqlite.org/fts5.html#the_highlight_function) beschreibt, dass `highlight()` die gewählten Markierungstexte an passende Tokenbereiche anfügt; überlappende Phrasen können denselben markierten Bereich bilden. [`snippet()`](https://www.sqlite.org/fts5.html#the_snippet_function) wählt einen Ausschnitt aus und kann zusätzlich Auslassungsmarkierungen einfügen. Die geprüften Originalimplementierungen [3.55.0](https://github.com/sqlite/sqlite/blob/65ceee7c97b1ec3db2c2e76a78f3c254abc1d473/ext/fts5/fts5_aux.c) bzw. [3.53.3](https://github.com/sqlite/sqlite/blob/92a6c5c3636faa021ecc3be5403a00f50f65eda7/ext/fts5/fts5_aux.c) hängen in den Highlight- und Snippet-Pfaden Textstücke direkt aneinander. Es wird keine separat typisierte Liste von Treffer- und Kürzungspositionen zurückgegeben.
+
+**Ausgeführt am 01.01.2027:** Sieben künstliche Datensätze, echte `unicode61`-FTS5-Tabelle im Speicher, gleiche gebundene SQL-Parameter und Solltexte in Python 3.12.16/SQLite 3.55.0 und Microsoft.Data.Sqlite 10.0.15/.NET 10.0.15/SQLite 3.53.3 unter Linux x64. Keine echte Wissensdatenbank. Die Programme prüfen auch die Row-ID und den unveränderten Originalspaltentext.
+
+| Gegenprobe | Tatsächlich zurückgegebener Darstellungstext |
+| --- | --- |
+| `alpha beta`, Suche alpha | `[[H]]alpha[[/H]] beta` |
+| `[[H]]beta[[/H]] alpha`, Suche alpha | `[[H]]beta[[/H]] [[H]]alpha[[/H]]` |
+| Derselbe Text, anderer Marker | `[[H]]beta[[/H]] {MATCH-1}alpha{/MATCH-1}` |
+| `red blue green`, zwei überlappende Phrasen red blue / blue green | `[[H]]red blue green[[/H]]` |
+| `one two three needle four five six`, Snippet mit einem Token | `…[[H]]needle[[/H]]…` |
+| `…needle…`, gleicher Snippet-Aufruf | `…[[H]]needle[[/H]]…` |
+| `A & B <note> alpha`, HTML-artige Marker | `A & B <note> <b>alpha</b>` |
+
+In der zweiten Zeile ist eine vorhandene Markierung um beta nicht vom neu eingefügten Markertext um alpha typisiert unterscheidbar. Ein Parser, der jedes Marker-Paar als Suchtreffer interpretiert, zählt hier zwei statt einem Treffer. Im dritten Fall wurden bewusst andere Marker verwendet und ihre Abwesenheit im **konkreten Original** nachgewiesen; das Entfernen des eingefügten Paars stellt diesen Originaltext exakt wieder her. Das ist eine begrenzte Positivkontrolle, keine allgemeine Kollisionsvermeidung für beliebige Strings.
+
+Besonders wichtig: Die fünfte und sechste Zeile liefern **identische Snippet-Zeichenfolgen bei verschiedenen Quellen und gleichem Tokenbudget**. Ein bloßer Vergleich der Vorschau kann daher nicht einmal entscheiden, ob die Auslassungszeichen bereits im Original standen. Auch ein HTML-ähnliches Marker-Paar bewirkt nicht, dass die SQLite-Funktion den Originaltext für HTML kodiert.
+
+**Empfehlung und Abnahme:** Originaltext und seine Revision behalten. Treffer, Anzeige-Teilstücke und ein maschinenlesbarer Fundstellenvertrag sind getrennte Daten. Falls Marker vorerst verwendet werden, die konkrete vollständige Spalte desselben konsistenten Datenstands berücksichtigen, eindeutige Marker wählen und die Rekonstruktion kontrollieren; bei Uneindeutigkeit lieber unmarkierte Vorschau als falsche Treffermarkierung. Für echte Zitate die Quell-ID, Revision und unabhängig geprüfte Textspanne mitführen, nicht den dargestellten Snippet-String als Beleg verwenden. In einer UI Textsegmente als Text rendern und nur kontrollierte Markierungen formatieren, nie ungeprüften Highlight-Text als fertiges HTML interpretieren. Die Berechtigungs- und Revisionskontrolle wird dadurch nicht ersetzt.
+
+[Reproduktionsprobe in Python und C#](../../beispiele/fts5-markierungen/README.md) mit einem gemeinsamen Sollsatz; beide Profile je dreimal. Kein Webrenderer, XSS-Angriff, External-Content-Schema, Offset-API, paralleler Datenstandswechsel, echtes Retrieval-Produkt oder Modell ausgeführt. [Handbuch 8.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/08_Memory_RAG_und_Domain_Knowledge/05_Hybrid_Search_und_Reranking.md) trennt Kandidaten und Relevanz; es macht keine gegenteilige FTS5-Darstellungsaussage. Keine Handbuchänderung.
 
 ## PostgreSQL 18: Abfrageplan und Antwortzeit getrennt messen
 

@@ -1,0 +1,9 @@
+[
+  {"id":"clean","body":"alpha beta","query":"alpha","start":"[[H]]","end":"[[/H]]","ellipsis":"…","tokens":8,"highlight":"[[H]]alpha[[/H]] beta","snippet":"[[H]]alpha[[/H]] beta"},
+  {"id":"literal-marker","body":"[[H]]beta[[/H]] alpha","query":"alpha","start":"[[H]]","end":"[[/H]]","ellipsis":"…","tokens":8,"highlight":"[[H]]beta[[/H]] [[H]]alpha[[/H]]","snippet":"[[H]]beta[[/H]] [[H]]alpha[[/H]]"},
+  {"id":"other-marker","body":"[[H]]beta[[/H]] alpha","query":"alpha","start":"{MATCH-1}","end":"{/MATCH-1}","ellipsis":"…","tokens":8,"highlight":"[[H]]beta[[/H]] {MATCH-1}alpha{/MATCH-1}","snippet":"[[H]]beta[[/H]] {MATCH-1}alpha{/MATCH-1}"},
+  {"id":"overlap","body":"red blue green","query":"\"red blue\" OR \"blue green\"","start":"[[H]]","end":"[[/H]]","ellipsis":"…","tokens":3,"highlight":"[[H]]red blue green[[/H]]","snippet":"[[H]]red blue green[[/H]]"},
+  {"id":"truncated","body":"one two three needle four five six","query":"needle","start":"[[H]]","end":"[[/H]]","ellipsis":"…","tokens":1,"highlight":"one two three [[H]]needle[[/H]] four five six","snippet":"…[[H]]needle[[/H]]…"},
+  {"id":"literal-ellipsis","body":"…needle…","query":"needle","start":"[[H]]","end":"[[/H]]","ellipsis":"…","tokens":1,"highlight":"…[[H]]needle[[/H]]…","snippet":"…[[H]]needle[[/H]]…"},
+  {"id":"raw-text","body":"A & B <note> alpha","query":"alpha","start":"<b>","end":"</b>","ellipsis":"…","tokens":8,"highlight":"A & B <note> <b>alpha</b>","snippet":"A & B <note> <b>alpha</b>"}
+]

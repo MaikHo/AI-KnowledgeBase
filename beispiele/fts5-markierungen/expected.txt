@@ -1,0 +1,8 @@
+clean: [[H]]alpha[[/H]] beta | [[H]]alpha[[/H]] beta
+literal-marker: [[H]]beta[[/H]] [[H]]alpha[[/H]] | [[H]]beta[[/H]] [[H]]alpha[[/H]]
+other-marker: [[H]]beta[[/H]] {MATCH-1}alpha{/MATCH-1} | [[H]]beta[[/H]] {MATCH-1}alpha{/MATCH-1}
+overlap: [[H]]red blue green[[/H]] | [[H]]red blue green[[/H]]
+truncated: one two three [[H]]needle[[/H]] four five six | …[[H]]needle[[/H]]…
+literal-ellipsis: …[[H]]needle[[/H]]… | …[[H]]needle[[/H]]…
+raw-text: A & B <note> <b>alpha</b> | A & B <note> <b>alpha</b>
+cross-check: literal marker retained, equal snippets from unequal sources
