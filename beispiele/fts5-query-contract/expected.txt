@@ -1,0 +1,17 @@
+raw-or: 1,2,3,4,5
+quoted-or: 3
+raw-not: 1,4,5
+quoted-not: <empty>
+raw-column: 1,3
+quoted-column: 4
+raw-prefix: 1,3,4,5,6
+quoted-star: <empty>
+quoted-prefix-star-outside: 1,3,4,5,6
+literal-hyphen: 7,8
+raw-hyphen: SQLITE_ERROR
+literal-quote: 9,10
+raw-unbalanced-quote: SQLITE_ERROR
+literal-empty: <empty>
+literal-punctuation: <empty>
+raw-empty: SQLITE_ERROR
+16/16 passed

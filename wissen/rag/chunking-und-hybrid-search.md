@@ -198,6 +198,31 @@ Der falsche Join ist die negative Kontrolle. Er schließt sogar den erlaubten Be
 
 [Gemeinsame Reproduktionsprobe in Python und C#](../../beispiele/fts5-vocab-scope/README.md). [Handbuch 8.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/08_Memory_RAG_und_Domain_Knowledge/05_Hybrid_Search_und_Reranking.md) trennt Kandidaten und Ranking; keine gegenteilige Vokabularbehauptung gefunden, keine Handbuchänderung.
 
+## Praxisprobe: Ein MATCH-Parameter ist kein Literalsuchvertrag
+
+**Quellenstand 01.01.2027:** Ein gebundener SQL-Parameter trennt Werte vom SQL-Text. FTS5 wertet den gebundenen Wert bei `MATCH` jedoch als eigene Suchsprache aus. Die [SQLite-Dokumentation zu FTS5-Strings](https://www.sqlite.org/fts5.html#fts5_strings) unterscheidet unquotierte Schlüsselwörter und doppelt quotierte Strings; innere Anführungszeichen werden verdoppelt. [Phrasen](https://www.sqlite.org/fts5.html#fts5_phrases) bestehen aus Tokenfolgen, nicht aus unveränderten Bytes. [Präfixsyntax](https://www.sqlite.org/fts5.html#fts5_prefix_queries), [Spaltenfilter](https://www.sqlite.org/fts5.html#fts5_column_filters) und [Boolesche Operatoren](https://www.sqlite.org/fts5.html#fts5_boolean_operators) wirken innerhalb der FTS-Sprache. Ein Stern außerhalb des quotierten Strings kann eine Präfixsuche auslösen; derselbe Stern innerhalb der Anführungszeichen wird dem Tokenizer übergeben.
+
+Die Originalgrammatik [3.53.3](https://github.com/sqlite/sqlite/blob/92a6c5c3636faa021ecc3be5403a00f50f65eda7/ext/fts5/fts5parse.y) und [3.55.0](https://github.com/sqlite/sqlite/blob/65ceee7c97b1ec3db2c2e76a78f3c254abc1d473/ext/fts5/fts5parse.y) ist bytegleich. In den beiden unterschiedlichen Implementierungen des Expression-Parsers ([3.53.3](https://github.com/sqlite/sqlite/blob/92a6c5c3636faa021ecc3be5403a00f50f65eda7/ext/fts5/fts5_expr.c), [3.55.0](https://github.com/sqlite/sqlite/blob/65ceee7c97b1ec3db2c2e76a78f3c254abc1d473/ext/fts5/fts5_expr.c)) behandeln der Lexerschritt die Operatoren/Quotes und der Phrase-Schritt die dequotierten Token; das Präfix-Flag wird gesondert geführt. Der Quellvergleich belegt nicht, dass alle sonstigen Parseränderungen gleich wirken.
+
+Die [gemeinsame Python- und C#-Probe](../../beispiele/fts5-query-contract/README.md) legt zehn synthetische Zeilen in einer jeweils frischen FTS5-Tabelle mit `unicode61` an. Beide Programme binden den Suchtext immer an denselben SQL-Parameter. Bei ausdrücklich gewählter Phrasensuche wird eine einzige doppelt quotierte FTS-String-Konstante erzeugt (`"` innerhalb des Textes durch `""` ersetzen, anschließend äußere Anführungszeichen). Bei ausdrücklich gewählter Abfragesyntax wird der Ausdruck unverändert übergeben. So bleiben die zwei Ebenen sichtbar.
+
+| Eingabe | Roher FTS-Ausdruck: Row-IDs | Als quotierte Phrase: Row-IDs |
+| --- | --- | --- |
+| `orchid OR cedar` | 1, 2, 3, 4, 5 | 3 |
+| `orchid NOT cedar` | 1, 4, 5 | keine |
+| `title:orchid` | 1, 3 | 4 |
+| `orch*` | 1, 3, 4, 5, 6 | keine |
+| `ERR-17` | SQLITE_ERROR | 7, 8 (`ERR-17` und `ERR 17`) |
+| `alpha"beta` | SQLITE_ERROR | 9, 10 (`alpha"beta` und `alpha beta`) |
+| leer | SQLITE_ERROR | keine |
+| `***` | nicht geprüft | keine |
+
+Die zusätzliche Positivkontrolle `"orch"*` (Stern außerhalb der Phrase, als FTS-Ausdruck gebunden) ergibt dieselben fünf IDs wie `orch*`. Das ist keine Suche nach einem wörtlichen Stern. Die quotierte Form von `ERR-17` trifft zugleich `ERR 17`: Phrasensuche verhindert hier die Operatorinterpretation, aber der Tokenizer trennt beide Texte in dieselben Wörter. Leer und nur Satzzeichen können null Suchtoken ergeben, ohne dass ein Fehler auftritt. Der zurückgegebene leere Trefferbestand ist daher nicht automatisch ein Beleg dafür, dass ein semantisch sinnvoller Suchbegriff verarbeitet wurde.
+
+**Abnahme im Betrieb:** Entscheide ausdrücklich, ob das Suchfeld freie FTS-Syntax, eine einfache Wort-/Phrasensuche oder fachlich exakte IDs anbietet. Binde den Wert in jedem Fall an SQL-Parameter; erzeuge für Phrasen die geprüfte FTS-Quoting-Regel, und für Identifikatoren gegebenenfalls einen separaten exakten Lookup mit definierter Normalisierung (siehe die [Kennungsprobe](lokale-embeddings.md)). Prüfe Query-Typ, leere Werte, Länge, Fehlerbehandlung und Suchabdeckung separat. Quell-/Workspace-Berechtigungen müssen unabhängig vom MATCH-Ausdruck durch den tatsächlichen Zugriffspfad erzwungen werden. Die hier beobachtete breitere Kandidatenmenge ist kein Nachweis einer Umgehung von Berechtigungen oder einer SQL-Injection. [Handbuch 8.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/08_Memory_RAG_und_Domain_Knowledge/05_Hybrid_Search_und_Reranking.md) fordert Kandidatengenerierung und Ranking getrennt; die Eingabegrammatik ist eine zusätzliche Implementierungsentscheidung, kein Widerspruch.
+
+**Prüfumfang:** 16 gemeinsame tatsächliche Fälle je Python 3.12.16/SQLite 3.55.0 und .NET 10.0.15/Microsoft.Data.Sqlite 10.0.15/SQLite 3.53.3 (Linux x64), je zwei bytegleiche lokale Läufe. Nur geordnete künstliche Row-IDs und SQLite-Fehlercode geprüft; alle zehn Zeilen bleiben in beiden Datenbanken vorhanden. Kein allgemeiner Parserfuzzing-, Unicode-/Tokenlength-, Timing-, ACL-, Produkt- oder SQL-Injection-Nachweis. Andere Tokenizer und zukünftige Parserstände separat prüfen.
+
 ## PostgreSQL 18: Abfrageplan und Antwortzeit getrennt messen
 
 **Quellenprüfung 12.12.2026.** [EXPLAIN in PostgreSQL 18](https://www.postgresql.org/docs/18/sql-explain.html) beschreibt zwei wichtige Grenzen: `EXPLAIN ANALYZE` führt die Abfrage wirklich aus, verschickt aber selbst mit der Option zur Serialisierung keine Ergebniszeilen an den Client. `TIMING OFF` schaltet die Zeitmessung pro Knoten ab, nicht die Gesamtlaufzeit des Statements. Bei wiederholten Knoten sind Zeilen und Zeiten laut [Using EXPLAIN](https://www.postgresql.org/docs/18/using-explain.html#USING-EXPLAIN-ANALYZE) durchschnittlich je Ausführung angegeben. Ein PostgreSQL-Block-Read ist laut [Statistikdokumentation](https://www.postgresql.org/docs/18/monitoring-stats.html) nicht automatisch ein physischer Plattenzugriff; der Betriebssystem-Cache kann ihn bedienen.

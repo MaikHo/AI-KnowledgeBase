@@ -1,0 +1,18 @@
+[
+  {"name":"raw-or","input":"orchid OR cedar","literal":false,"expected":"1,2,3,4,5"},
+  {"name":"quoted-or","input":"orchid OR cedar","literal":true,"expected":"3"},
+  {"name":"raw-not","input":"orchid NOT cedar","literal":false,"expected":"1,4,5"},
+  {"name":"quoted-not","input":"orchid NOT cedar","literal":true,"expected":""},
+  {"name":"raw-column","input":"title:orchid","literal":false,"expected":"1,3"},
+  {"name":"quoted-column","input":"title:orchid","literal":true,"expected":"4"},
+  {"name":"raw-prefix","input":"orch*","literal":false,"expected":"1,3,4,5,6"},
+  {"name":"quoted-star","input":"orch*","literal":true,"expected":""},
+  {"name":"quoted-prefix-star-outside","input":"\"orch\"*","literal":false,"expected":"1,3,4,5,6"},
+  {"name":"literal-hyphen","input":"ERR-17","literal":true,"expected":"7,8"},
+  {"name":"raw-hyphen","input":"ERR-17","literal":false,"expected":"SQLITE_ERROR"},
+  {"name":"literal-quote","input":"alpha\"beta","literal":true,"expected":"9,10"},
+  {"name":"raw-unbalanced-quote","input":"alpha\"beta","literal":false,"expected":"SQLITE_ERROR"},
+  {"name":"literal-empty","input":"","literal":true,"expected":""},
+  {"name":"literal-punctuation","input":"***","literal":true,"expected":""},
+  {"name":"raw-empty","input":"","literal":false,"expected":"SQLITE_ERROR"}
+]
