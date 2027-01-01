@@ -1,0 +1,9 @@
+occurrence-A: zebra,amber,blue | 2:amber,3:blue,1:zebra,0:<empty>,0:<empty>
+occurrence-B: blue,amber,zebra | 2:amber,1:blue,3:zebra,0:<empty>,0:<empty>
+value-A: amber,blue,zebra | 1:amber,2:blue,3:zebra,0:<empty>,0:<empty>
+value-B: amber,blue,zebra | 1:amber,2:blue,3:zebra,0:<empty>,0:<empty>
+capped-A: amber,zebra | 1:amber,0:<empty>,2:zebra,0:<empty>,0:<empty>
+capped-B: amber,blue | 1:amber,2:blue,0:<empty>,0:<empty>,0:<empty>
+explicit-map-B: zebra,amber,blue | 2:amber,3:blue,1:zebra,0:<empty>,0:<empty>
+reloaded-A: zebra,amber,blue | 2:amber,3:blue,1:zebra,0:<empty>,0:<empty>
+8/8 passed
