@@ -1,0 +1,10 @@
+batch serial-stop-first: requests=1 calls=stop-id,write-id results=stop-id write=0 effects=0 denied=0 final=False
+batch serial-stop-last: requests=1 calls=stop-id,write-id results=stop-id,write-id write=1 effects=1 denied=0 final=False
+batch parallel-stop: requests=1 calls=stop-id,write-id results=stop-id,write-id write=1 effects=1 denied=0 final=False
+batch parallel-host-gate: requests=1 calls=stop-id,write-id results=stop-id,write-id write=1 effects=0 denied=1 final=False
+batch parallel-continue: requests=2 calls=stop-id,write-id results=stop-id,write-id write=1 effects=1 denied=0 final=True
+stream serial-stop-first: requests=1 calls=stop-id,write-id results=stop-id write=0 effects=0 denied=0 final=False
+stream serial-stop-last: requests=1 calls=stop-id,write-id results=stop-id,write-id write=1 effects=1 denied=0 final=False
+stream parallel-stop: requests=1 calls=stop-id,write-id results=stop-id,write-id write=1 effects=1 denied=0 final=False
+stream parallel-host-gate: requests=1 calls=stop-id,write-id results=stop-id,write-id write=1 effects=0 denied=1 final=False
+stream parallel-continue: requests=2 calls=stop-id,write-id results=stop-id,write-id write=1 effects=1 denied=0 final=True
