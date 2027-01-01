@@ -84,3 +84,5 @@ Keine Aufgabenliste für ein bestimmtes Produkt. Neue Fragen aufnehmen, wenn sie
 
 
 - **Agent Framework .NET Streamingabbruch:** [Sechs tatsächliche SDK-Profile](wissen/dotnet/agent-framework-tool-aufrufe-und-freigaben.md#praxisprobe-ein-abgebrochener-agent-stream-ist-kein-bestätigter-chat-turn) prüfen Agent-/Run-Option, Cancellation gegenüber Break/Abschluss, Teilmarker als JsonElement und exakten Folgekontext nach JSON-Rundlauf. Offen bei Integrationsbedarf: persistenter Host-Store, Fehler bei Teilablage, Per-Service-Call/Continuation und tatsächliche Tool-Wirkung getrennt prüfen.
+
+- **FTS5-Detailgrad und Inhalt:** [Sechs tatsächliche SQLite-Profile](wissen/rag/chunking-und-hybrid-search.md#praxisprobe-ein-kompakter-fts5-index-kann-die-rangliste-verändern), je sieben Abfragen in Python und C#. Wort-MATCH bleibt gleich, Phrasen/NEAR/Spaltenfilter können abgewiesen werden; contentless/reduzierter Detailgrad ergibt im geprüften Fall flache BM25-Ränge. Größen-, Laufzeit-, Produkt- und externe Inhaltsprüfung bleiben getrennt.

@@ -1,0 +1,6 @@
+stored/full | word=1,2 | phrase=2 | near=2 | title=2 | and=1,2 | highlight=[alpha] filler,[alpha] [alpha] filler | snippet=[alpha] filler,[alpha] [alpha] filler | bm25=negative,distinct | top1=2
+stored/column | word=1,2 | phrase=SQLITE_ERROR | near=SQLITE_ERROR | title=2 | and=1,2 | highlight=[alpha] filler,[alpha] [alpha] filler | snippet=[alpha] filler,[alpha] [alpha] filler | bm25=negative,distinct | top1=2
+stored/none | word=1,2 | phrase=SQLITE_ERROR | near=SQLITE_ERROR | title=SQLITE_ERROR | and=1,2 | highlight=[alpha] filler,[alpha] [alpha] filler | snippet=[alpha] filler,[alpha] [alpha] filler | bm25=negative,distinct | top1=2
+contentless/full | word=1,2 | phrase=2 | near=2 | title=2 | and=1,2 | highlight=NULL,NULL | snippet=NULL,NULL | bm25=negative,distinct | top1=2
+contentless/column | word=1,2 | phrase=SQLITE_ERROR | near=SQLITE_ERROR | title=2 | and=1,2 | highlight=NULL,NULL | snippet=NULL,NULL | bm25=zero,zero | top1=1
+contentless/none | word=1,2 | phrase=SQLITE_ERROR | near=SQLITE_ERROR | title=SQLITE_ERROR | and=1,2 | highlight=NULL,NULL | snippet=NULL,NULL | bm25=zero,zero | top1=1
