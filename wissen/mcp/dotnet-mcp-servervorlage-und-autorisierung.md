@@ -1,7 +1,7 @@
 ---
 title: "Die .NET-MCP-Servervorlage richtig absichern"
 kind: guide
-updated: 2026-12-12
+updated: 2027-01-02
 tags: [mcp, dotnet, security, authorization]
 description: "Die Servervorlage erleichtert das Anlegen eines MCP-Projekts, ersetzt aber keine Endpunkt- und Fachrechteprüfung."
 ---
@@ -32,3 +32,24 @@ description: "Die Servervorlage erleichtert das Anlegen eines MCP-Projekts, erse
 Anstoß: [Florian Baders LinkedIn-Beitrag](https://lnkd.in/p/ejcsku5D), dessen Vorschau das Anlagenbeispiel beschreibt. Belegt sind hier die referenzierten Sicherheitsprinzipien, nicht die Implementierung des dort genannten Serviceportals. Keine eigenen Interoperabilitäts- oder Laufzeittests.
 
 Ein [Praxisbeispiel für die Trennung von Entwurf und Aktivierung](relationflow-entwurf-und-aktivierung.md) veranschaulicht, warum der Transport selbst keine fachliche Freigabe belegt.
+
+
+## Praxisprobe: SQLite-Leseschutz ist keine wirkungsfreie Tool-Ausführung
+
+Ein lesendes MCP-Tool kann seine Daten aus SQLite beziehen. Der Datenbank-Schutz ist sinnvoll, aber er beantwortet eine andere Frage als die Freigabe des Tools oder die Wirkung einer vom Host registrierten Funktion. Ein SQL-SELECT kann eine solche Funktion ausführen, auch wenn der vorbereitete Befehl als read-only klassifiziert ist.
+
+**Ausgeführt am 02.01.2027:** Python 3.12.16/SQLite 3.55.0 und .NET 10/Microsoft.Data.Sqlite 10.0.15/SQLite 3.53.3 unter Linux x64. Drei getrennte temporäre Datenbanken mit den Werten 1 und 2; eine harmlose SQL-Funktion protokolliert ausschließlich ihre Aufrufe in einer In-Memory-Liste. Dieselbe direkte SELECT-Abfrage sowie der SELECT mit Funktion liefern beide Zeilen. Danach versucht der Test ein UPDATE von 2 auf 3. Abschließend werden die Daten aus einer wieder geöffneten Verbindung kontrolliert.
+
+| Profil | Native Datenbankklassifikation (.NET) | Funktionsaufrufe | UPDATE und wieder geöffnete Daten |
+| --- | --- | --- | --- |
+| ReadWrite | 0 (read/write) | 2 | Erfolg, 1 und 3 |
+| ReadWrite + query_only | 0 (read/write) | 2 | SQLITE_READONLY (8), 1 und 2 |
+| ReadOnly | 1 (read-only) | 2 | SQLITE_READONLY (8), 1 und 2 |
+
+In .NET liefert die echte native Statement-Prüfung für den SELECT mit registrierter Funktion in allen drei Profilen 1. Das alleinige Vorbereiten führt die Funktion hier noch nicht aus (0 Aufrufe); nach Ausführung sind es 2. Die gemeinsame Python/.NET-Ausgabe war in je drei Wiederholungen byteidentisch; Restore im Locked Mode und .NET-Release-Build ohne Fehler oder Warnungen.
+
+**Quellen und Geltungsbereich:** [SQLite query_only](https://www.sqlite.org/pragma.html#pragma_query_only) schützt vor Datenänderungen, ist aber keine tatsächlich schreibgeschützt geöffnete Datenbank. [sqlite3_db_readonly](https://www.sqlite.org/c3ref/db_readonly.html) prüft den Datenbankmodus; [sqlite3_stmt_readonly](https://sqlite.org/c3ref/stmt_readonly.html) erfasst direkte Änderungen an Datenbankinhalten, nicht beliebige indirekte Wirkungen einer registrierten Funktion. Die Implementierungen der Statement-Prüfung in [3.53.3](https://github.com/sqlite/sqlite/blob/92a6c5c3636faa021ecc3be5403a00f50f65eda7/src/vdbeapi.c#L2029-L2031) und [3.55.0](https://github.com/sqlite/sqlite/blob/65ceee7c97b1ec3db2c2e76a78f3c254abc1d473/src/vdbeapi.c#L2145-L2147) lesen das vorbereitete readOnly-Flag. Die Öffnungsmodi sind in der [SQLite-URI-Referenz](https://sqlite.org/uri.html) und [Microsoft.Data.Sqlite-Verbindungszeichenfolgen](https://learn.microsoft.com/de-de/dotnet/standard/data/sqlite/connection-strings) beschrieben.
+
+**Empfehlung für einen lesenden Tool-Dienst:** Einen fest ausgewählten, parametrisierten Lesevorgang auf einer gezielt geöffneten Verbindung ausführen. Die vom Host angebotenen SQL-Funktionen auf die benötigten, wirkungsfreien Funktionen beschränken; Nutzereingaben nicht als SQL-Text übernehmen. Die Identität, die erlaubten Datensätze und den fachlichen Wirkungsspielraum unabhängig prüfen. Der [SQLite Authorizer](https://www.sqlite.org/c3ref/set_authorizer.html) kann eine zusätzliche Schranke für SQL-Operationen sein, ersetzt aber keine Fachrechteprüfung. Bei der Abnahme Datenwerte, tatsächlich aufgerufene Funktionen und ausgegebene Referenzen jeweils getrennt beobachten.
+
+[Python- und C#-Reproduktion](../../beispiele/sqlite-readonly-tool-grenze/README.md) mit Sollausgabe. Handbuch [6.2 MCP](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/06_MCP_Tool_Calling_und_Integrationen/02_MCP.md) fordert bereits gezielt registrierte Operationen; keine Änderung erforderlich. Keine externe Nebenwirkung, kein Produkt-/MCP-/Modelllauf, keine Aussage über OS-Dateirechte, SQL-Erweiterungen, echte Mandantenisolation, Last oder vollständige SQL-Sandbox.
