@@ -102,6 +102,32 @@ Beim Verarbeiten von Arbeitsaufträgen ist `rowcount == 1` oder `ExecuteNonQuery
 
 [Reproduktionsprojekt in Python und C# mit Sollausgabe](../../beispiele/sqlite-changes-evidence/README.md). Keine reale Task-Queue, kein produktiver Autorisierungstest, keine physische IO-/Crash-/Parallelitäts-, Pooling-, Mehrfachstatement- oder Exactly-once-Prüfung. Das einfache Beispiel verwendet NOT NULL für den Zustandswert; NULL- und Revisionslogik eines echten Ledgers müssen separat definiert und geprüft werden.
 
+## Praxisprobe: Ein inneres RELEASE ist kein bestätigter Checkpoint
+
+Ein Unterauftrag kann eine Savepoint-Grenze erfolgreich freigeben, obwohl der aufrufende Workflow noch eine Datenbanktransaktion offenhält. Ein nach außen übergebener "abgeschlossen"-Status wäre dann verfrüht. Die SQLite-Dokumentation unterscheidet den inneren Savepoint vom äußersten, der selbst die Transaktion eröffnet hat. Auch `ROLLBACK TO` beendet die Transaktion nicht; die benannte Marke bleibt bestehen.
+
+**Eigene ausgeführte Gegenprobe am 02.01.2027:** Vier separate künstliche SQLite-Dateien mit je zwei physischen Verbindungen A/B. A führt explizite SQL-Befehle aus, B liest die bestätigte Zeilenzahl ohne offenen Snapshot. Python 3.12.16/SQLite 3.55.0 mit `isolation_level=None`; .NET SDK 10.0.404, Runtime 10.0.15, Microsoft.Data.Sqlite 10.0.15/SQLite 3.53.3, kein Pooling und kein ADO.NET-Transaktionsobjekt. Tatsächlicher Transaktionsstatus von A über `in_transaction` bzw. `sqlite3_get_autocommit`. Fremdschlüssel auf A explizit aktiviert.
+
+| Aktion | A: Zeilen | B: Zeilen | Transaktion A aktiv |
+| --- | ---: | ---: | --- |
+| BEGIN, SAVEPOINT step, INSERT, RELEASE step | 1 | 0 | ja |
+| Danach ROLLBACK außen | 0 | 0 | nein |
+| SAVEPOINT root ohne BEGIN, INSERT, RELEASE root | 1 | 1 | nein |
+| Innerer ROLLBACK TO nach zweitem INSERT | 1 | 0 | ja |
+| Neuer INSERT, wieder ROLLBACK TO derselben Marke | 1 | 0 | ja |
+| RELEASE step, RELEASE root | 1 | 1 | nein |
+| Deferred FK verletzt, inneres RELEASE step | 1 | 0 | ja |
+| Äußerstes RELEASE root scheitert mit 787 | 1 | 0 | ja |
+| Fehlenden Elternsatz ergänzen, RELEASE root erneut | 1 | 1 | nein |
+
+Die letzten drei Zeilen zählen die Kind-/Nachweiszeilen. In beiden Laufzeitprofilen liefert das innere RELEASE trotz ungültiger verzögerter Fremdschlüsselreferenz keinen Fehler; das äußerste RELEASE scheitert dagegen mit SQLITE_CONSTRAINT_FOREIGNKEY (787). Die Transaktion und der unbestätigte Kind-Datensatz bleiben erhalten; nach kontrollierter Reparatur gelingt derselbe äußere Abschluss. Eine Wiederholung des ursprünglichen INSERT wäre hier falsch.
+
+**Primärquellen:** [SQLite SAVEPOINT, RELEASE und ROLLBACK TO](https://www.sqlite.org/lang_savepoint.html), [verzögerte Fremdschlüssel](https://www.sqlite.org/foreignkeys.html#fk_deferred), [Autocommit](https://www.sqlite.org/c3ref/get_autocommit.html). In beiden geprüften Originalständen [SQLite 3.53.3 vdbe.c, OP_Savepoint](https://github.com/sqlite/sqlite/blob/92a6c5c3636faa021ecc3be5403a00f50f65eda7/src/vdbe.c#L3873-L3956) und [3.55.0](https://github.com/sqlite/sqlite/blob/65ceee7c97b1ec3db2c2e76a78f3c254abc1d473/src/vdbe.c#L4062-L4145) ist der Commit-Pfad ausdrücklich an den äußersten Transaktions-Savepoint gekoppelt; der Deferred-FK-Check liegt vor dem AutoCommit-Wechsel. Innere Savepoints laufen über den separaten Btree-Savepoint-Pfad. Das stimmt mit den tatsächlichen Tests überein.
+
+**Konsequenz für den Agent-Host:** Der Aufrufer einer untergeordneten SQLite-Funktion muss wissen, wem die äußere Transaktion gehört. Markiere einen zwischengespeicherten Arbeitsschritt nicht als bestätigt, solange noch eine äußere Transaktion offen ist. Erst deren bestätigter Abschluss (und gegebenenfalls das gezielte erneute Lesen des bestätigten Zustands) darf als Ledger-Nachweis gelten. Bei unklarem oder fehlgeschlagenem Abschluss den Zustand klären, keine externe Aktion starten. Das [Handbuch 7.6 Checkpoints](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) grenzt interne Transaktionen und externe Wirkungen bereits korrekt ab.
+
+[Reproduktionsprojekt in Python und C# mit Sollausgabe](../../beispiele/sqlite-savepoint-evidence/README.md). Kein Prozessabsturz, keine Stromausfall-, fsync-, Parallelitäts-, Multi-Host-, echte Queue- oder Exactly-once-Prüfung; Sichtbarkeit auf B ist keine physische Dauerhaftigkeitsmessung. Die Kernversionen unterscheiden sich, daher kein isolierter Treibervergleich.
+
 ## Was das für deine Queue bedeutet
 
 - **Kurz reservieren, dann arbeiten.** Den Claim in einer kurzen Transaktion abschließen. Erst danach die Inferenz oder einen Tool-Aufruf starten.
