@@ -1,0 +1,48 @@
+[
+  {
+    "case": "initial",
+    "exit": 0,
+    "stdout": "Imported session: ses_probe_source",
+    "stderr": "",
+    "readback": 200,
+    "messages": 1
+  },
+  {
+    "case": "same_session",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "Session already exists",
+    "api": 409,
+    "api_message": "Session already exists: ses_probe_source",
+    "readback": 200,
+    "source_unchanged": true
+  },
+  {
+    "case": "new_session_old_message",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "Session already exists",
+    "api": 409,
+    "api_message": "Session messages already exist: ses_probe_clone",
+    "readback": 404,
+    "source_unchanged": true
+  },
+  {
+    "case": "duplicate_within_payload",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "Session already exists",
+    "api": 409,
+    "api_message": "Session messages already exist: ses_probe_duplicate",
+    "readback": 404,
+    "source_unchanged": true
+  },
+  {
+    "case": "fresh_ids",
+    "exit": 0,
+    "stdout": "Imported session: ses_probe_fresh",
+    "stderr": "",
+    "readback": 200,
+    "messages": 1
+  }
+]

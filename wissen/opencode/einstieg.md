@@ -1,7 +1,7 @@
 ---
 title: "OpenCode: Einrichtung, Projektregeln und überprüfbare Agentenläufe"
 kind: guide
-updated: 2027-01-01
+updated: 2027-01-02
 tags: [opencode, coding-agents, context-engineering, mcp, code-mode]
 ---
 
@@ -34,6 +34,28 @@ Die CLI dokumentiert [den Import aus einer JSON-Datei oder URL](https://github.c
 Ein normaler JSON-Export kann Transkript- und Dateidaten enthalten. `--sanitize` ist die dokumentierte Option zum Entfernen sensibler Exportinhalte, kein Nachweis vollständiger Anonymisierung oder eines vollständig wiederherstellbaren Arbeitsstands. Ein Sitzungs-Export ersetzt weder Repository-Änderungen noch eine versionierte Aufgabenakte. Vor der Anwendung die Hilfe der installierten CLI prüfen. **Quellenprüfung 15.12.2026:** [Dokumentationsstand v2.5.1](https://github.com/anomalyco/opencode/blob/v2.5.1/services/site/src/docs/content/cli/commands.mdx#session); kein Lösch-, Import- oder Restore-Test.
 
 **OpenCode 2.6.7: Undo, Redo und Dateistand.** Das Zurücksetzen des Verlaufs, ausgewählte lokale Dateien und bereits wirksame externe Aktionen sind getrennte Zustände. Die [versionsgebundene Revert-Vertiefung](../agentic/opencode-autonomer-langlauf.md#opencode-267-session-revert-ist-kein-transaktionsrollback) erklärt Staging, Clear, Commit und die Grenzen von Snapshots sowie ein eigenes synthetisches Host-Labor. Kein Nachweis eines vollständigen Rollbacks oder einer Sicherung durch `/undo`.
+
+## Praxisprobe: Exitcode 0 ist kein Sitzungsimportnachweis
+
+**Stand 02.01.2027, OpenCode 2.6.7.** Wer eine exportierte Sitzung unter einer neuen ID importiert, muss anschließend prüfen, ob sie tatsächlich existiert. Ein Exitcode von null ist hier kein hinreichender Wiederherstellungsnachweis. Das gilt auch beim automatisierten Import aus einer eigenen Aufgabenverwaltung.
+
+**Quellenbefund:** Der [Importdienst](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/src/session/transfer.ts) unterscheidet eine vorhandene Session-ID von mehrfach vorkommenden oder bereits belegten Message-IDs. Die [Message-Tabelle](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/core/src/session/sql.ts) verwendet die Nachrichten-ID als globalen Primärschlüssel; eine andere Session-ID allein macht diese IDs nicht frei. Der [HTTP-Handler](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/server/src/handlers/session.ts) liefert in beiden Fällen HTTP 409, aber unterschiedliche Fehlermeldungen. Die [TypeScript-CLI](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/cli/src/commands/handlers/session/import.ts) sowie die [Rust-CLI](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/cli-rs/crates/cli/src/commands/session.rs) behandeln dagegen jeden 409 als vorhandene Sitzung und beenden den Befehl ohne Fehlerstatus. Der [Original-HTTP-Test](https://github.com/anomalyco/opencode/blob/e78283a2217c8c7501c5b45a4687ab1781f8e8c2/packages/server/test/session-import.test.ts) erwartet bei doppelten Message-IDs ausdrücklich eine fehlende Zielsitzung. Der öffentliche [Fehlerbericht #75799](https://github.com/anomalyco/opencode/issues/75799) ist ein weiterer Hinweis, nicht unser eigener Laufzeitnachweis.
+
+**Eigene Laufzeitprobe:** Offizielles Linux-x64-Release-Archiv 2.6.7 (SHA256 `528ca8f31e1260ac12e3a1898227637fec5254fd0286f0b56dbe740b8ba87217` bestätigt, tatsächliches `opencode --version`), Python 3.12 Standardbibliothek, je Lauf eigener lokaler OpenCode-Server auf 127.0.0.1, leeres HOME/XDG und keine Provider-Zugangsdaten. Die CLI importiert zunächst eine synthetische Nachricht, exportiert sie wieder und verarbeitet Kopien. Für die Konfliktfälle wird zusätzlich die entsprechende HTTP-Anfrage gestellt und die Ziel-ID unmittelbar gelesen.
+
+| Fall | CLI Exit | CLI-Meldung | API-Konflikt | Zielsitzung über GET |
+| --- | ---: | --- | --- | ---: |
+| Neue Sitzung und Nachricht | 0 | Imported session (stdout) | – | 200 |
+| Vorhandene Session-ID, geänderter Titel und Text | 0 | Session already exists (stderr) | 409: Session-ID | 200 (alter Inhalt) |
+| Neue Session-ID, alte Message-ID | 0 | Session already exists (stderr) | 409: Message-IDs | 404 |
+| Neue Session-ID, Message-ID doppelt im Payload | 0 | Session already exists (stderr) | 409: Message-IDs | 404 |
+| Neue Session-ID und neue Message-ID | 0 | Imported session (stdout) | – | 200 |
+
+In den drei Konfliktfällen blieben Nachrichten und Titel des synthetischen Originals unverändert. Drei vollständige Läufe lieferten identische JSON-Ausgaben. Das ist ein Befund am realen CLI-/Serverpfad, kein Vergleich der Laufzeit beider separater CLI-Implementierungen; deren Gleichbehandlung wurde am Sourcecode geprüft.
+
+**Konsequenz für den Host:** Nach Import die erwartete Sitzungs-ID, Zugehörigkeit und den benötigten Transkriptinhalt zurücklesen. Eine bereits vorhandene Sitzung mit anderer Revision ist keine Bestätigung der gewünschten Daten. Bei 409 die konkrete Fehlerursache prüfen, nicht allein Prozessstatus oder STDERR interpretieren, nicht blind erneut importieren oder IDs komplexer Transkripte umschreiben. Der positive Test betrifft nur eine künstliche User-Nachricht. Dateien, Kind-Sitzungen, laufende Turns, externe Effekte, Tool- und Berechtigungszustand oder Wiederaufnahme nach einem Crash waren nicht Gegenstand der Ausführung. Das passt zur Trennung von Sitzung und fachlichem Checkpoint in [Handbuch 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md); dort ist keine spezielle Korrektur erforderlich.
+
+[Reproduzierbarer Versuch mit Startbefehl und Sollausgabe](../../beispiele/opencode-session-import-konflikt/README.md) · [Offizielles Release](https://github.com/anomalyco/opencode/releases/tag/v2.6.7) · [CLI-Dokumentation](https://opencode.ai/docs/cli/commands/#session).
 
 ## Code Mode: Was sich aus dem Leitfaden tatsächlich übernehmen lässt
 
