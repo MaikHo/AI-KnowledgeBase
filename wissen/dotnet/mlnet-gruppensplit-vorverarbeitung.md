@@ -1,7 +1,7 @@
 ---
 title: "ML.NET: Ein Gruppensplit schützt nicht vor Datenleckage in der Vorverarbeitung"
 kind: guide
-updated: 2026-12-20
+updated: 2027-01-02
 tags: [dotnet, mlnet, cross-validation, data-leakage, testing]
 description: "Ein ML.NET-Labor zeigt, wie ein vorab gefitteter Normalisierer einen zurückgehaltenen Testwert einfließen lässt."
 ---
@@ -57,6 +57,27 @@ In [ML.NET 6.0.0](https://github.com/dotnet/machinelearning/blob/6eff5ccedce8172
 Der [Quellstand von scikit-learn 1.9.0](https://github.com/scikit-learn/scikit-learn/blob/77def0ed6e3beab57244885d2a584470e96c103d/sklearn/model_selection/_split.py#L612-L658) ordnet bei `GroupKFold` jede Gruppe genau einem Testfold zu und weist mehr Folds als vorhandene Gruppen zurück. Das bedeutet nicht, dass die Folds gleich groß sind oder jede Klasse überall vertreten ist. Wenn C# und Python denselben Versuch vergleichen sollen, speichere eine gemeinsame Zuordnung von stabiler Gruppen-ID zu Fold. Prüfe getrennt: keine Gruppenüberschneidung pro Fold, genau eine Testzuordnung pro erwarteter Zeile, keine leeren Folds und bei Klassifikation die Klassenverteilung. Bei wiederholter Cross-Validation gilt die Prüfung auf Einmaligkeit innerhalb **einer** Wiederholung.
 
 **Prüfumfang 20.12.2026:** Öffentlicher API-Aufruf `MLContext.Data.CrossValidationSplit` mit ML.NET 6.0.0 unter Linux und .NET 10.0.404, drei künstliche Zeilen, zwei bzw. fünf Folds. Kein Training oder Metrikvergleich. Python-Verhalten nur anhand des Quellstands geprüft, nicht ausgeführt. Der Randfall betrifft hier numerische Split-Schlüssel; der Textschlüssel im obigen Normalisierungslabor und dessen Werte 99 und 1 bleiben davon getrennt.
+
+## Praxisprobe: Ein Missing-Indikator ist kein Finite-Value-Gate
+
+Beim Fit einer Imputation (Ersetzen fehlender Werte) ist nicht nur die Fold-Zuordnung wichtig. Welche Werte als Grundlage der Statistik gelten und welche Werte beim späteren Transform ersetzt werden, sind zwei verschiedene Verträge. In ML.NET 5.0.0 und 6.0.0 ignoriert die Mean-Statistik NaN und beide Unendlichkeiten; der Missing-Indikator und der Ersetzungstransform betrachten bei `Single` dagegen nur NaN als fehlend.
+
+Das [reproduzierbare Labor](../../beispiele/mlnet-imputation-finite/README.md) fittet einen neuen `IndicateMissingValues`-/`ReplaceMissingValues(Mean)`-Transform pro Trainingsprofil. Der Test bleibt getrennt und übergibt immer `[NaN, +Infinity, -Infinity, 0, 100]`. Die folgende Tabelle zeigt tatsächliche ML.NET-Ergebnisse beider gesperrter Paketstände:
+
+| Training | Finite Trainingswerte | Ersatz für NaN im Test | +Infinity / -Infinity nach Transform |
+| --- | ---: | ---: | --- |
+| 0, 6, NaN, +Inf, -Inf | 2 | 3 | unverändert |
+| NaN, +Inf, -Inf | 0 | 0 | unverändert |
+| 0, 0 | 2 | 0 | unverändert |
+| 2, 6 | 2 | 4 | unverändert |
+
+Der Missing-Indikator liefert jeweils `[true, false, false, false, false]`. Die eigene Prüfung `float.IsFinite` nach dem Transform ergibt `[true, false, false, true, true]`. Der Testwert 100 bleibt 100 und fließt nicht in den Fit ein. Im zusätzlichen zweispaltigen Vektorprofil mit `imputeBySlot: true` ergibt die Ersetzung zweier NaN-Werte `[4, 0]`: Der zweite Slot besitzt keine endlichen Trainingswerte. Bei Eingabe `[+Infinity, -Infinity]` bleiben auch dort beide Werte unverändert.
+
+Der gepinnte Originalcode [MeanStatDouble in ML.NET 6.0.0](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Transforms/MissingValueReplacingUtils.cs#L419-L496) schließt nichtendliche Werte aus, berücksichtigt echte Nullen im Nenner und gibt bei ausschließlich nichtendlichen Werten 0 zurück (Warnpfad im Quellcode, nicht im Versuch abgefangen). Die [NA-Prädikate](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Data/Data/Conversion.cs#L766-L772) erkennen dagegen NaN; der [skalare Ersetzungsgetter](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Transforms/MissingValueReplacing.cs#L642-L658) verwendet dieses Prädikat. Der [Indikator](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Transforms/MissingValueIndicatorTransformer.cs#L253-L267) nutzt es ebenfalls. Diese vier Dateien sind in [ML.NET 5.0.0 (efefa92f)](https://github.com/dotnet/machinelearning/tree/efefa92f4486a43047c5b47618885a71bf7f0967/src/Microsoft.ML.Transforms) byteidentisch.
+
+**Fachlicher Abnahmepunkt:** Prüfe den Bestand zulässiger Trainingswerte pro Merkmal bzw. Slot, bevor das Modell gefittet wird. Entscheide ausdrücklich, ob NaN als fehlend behandelt und ersetzt werden darf und welche anderen nichtendlichen Werte abzuweisen sind. Ein numerischer Ersatz von 0 bei fehlenden finiten Werten ist kein Beleg für einen trainierten Mittelwert von 0. Prüfe anschließend die tatsächliche numerische Gültigkeit des transformierten Eingangs, bevor ein Modell oder Evaluator ihn erhält. Die unabhängige [Python-Referenz](../../beispiele/mlnet-imputation-finite/contract.py) verwendet eine strengere Beispiel-Policy: Fit ohne endliche Werte wird abgelehnt, NaN darf bei belegtem Mittelwert ersetzt werden, Infinity wird abgewiesen. Sie ist keine Aussage über das Verhalten einer Python-ML-Bibliothek.
+
+**Prüfumfang 02.01.2027:** Linux x64, .NET SDK 10.0.404, Runtime 10.0.15, ML.NET 5.0.0 und 6.0.0 (Locked Restore, Build 0 Warnungen / 0 Fehler), fünf tatsächliche Profile je Stand mit drei byteidentischen Wiederholungen; Python 3.12.16 vier eigene Policy-Profile dreimal identisch. Kein Klassifikatortraining, keine ONNX-, produktive Datensatz-, Last- oder Plattformabnahme. [Handbuch 11.5 Evaluation](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md) stimmt mit separaten harten Prüfbedingungen und vergleichbaren Datensätzen überein; kein konkreter Korrekturbedarf.
 
 ## Quellen
 

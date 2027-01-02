@@ -1,0 +1,5 @@
+mixed: fit-finite=2; filled=3,Infinity,-Infinity,0,100; missing=1,0,0,0,0; finite=1,0,0,1,1
+nonfinite-only: fit-finite=0; filled=0,Infinity,-Infinity,0,100; missing=1,0,0,0,0; finite=1,0,0,1,1
+real-zero: fit-finite=2; filled=0,Infinity,-Infinity,0,100; missing=1,0,0,0,0; finite=1,0,0,1,1
+heldout-extreme: fit-finite=2; filled=4,Infinity,-Infinity,0,100; missing=1,0,0,0,0; finite=1,0,0,1,1
+vector-by-slot: filled=4,0|Infinity,-Infinity
