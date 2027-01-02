@@ -128,6 +128,30 @@ Die letzten drei Zeilen zählen die Kind-/Nachweiszeilen. In beiden Laufzeitprof
 
 [Reproduktionsprojekt in Python und C# mit Sollausgabe](../../beispiele/sqlite-savepoint-evidence/README.md). Kein Prozessabsturz, keine Stromausfall-, fsync-, Parallelitäts-, Multi-Host-, echte Queue- oder Exactly-once-Prüfung; Sichtbarkeit auf B ist keine physische Dauerhaftigkeitsmessung. Die Kernversionen unterscheiden sich, daher kein isolierter Treibervergleich.
 
+## Praxisprobe: Ein Constraint-Fehler beweist keinen unveränderten Stand
+
+Ein Worker möchte mehrere vorbereitete Ledger-Einträge speichern. Der zweite Eintrag verletzt einen eindeutigen Schlüssel. Der gleiche Fehlercode kann – abhängig von der Konfliktstrategie – bedeuten, dass der gesamte Auftrag zurückgerollt wurde, frühere Anweisungen unverändert offen sind oder vorherige Zeilen desselben Statements bereits erhalten blieben. In Autocommit können solche Teiländerungen sogar schon für eine zweite Verbindung sichtbar sein.
+
+**Ausgeführt am 02.01.2027:** Sieben gemeinsame künstliche Profile, je eine temporäre Datenbank mit zwei unabhängigen Verbindungen A/B. Anfangszustand ID 1 mit UNIQUE-Schlüssel existing. In der expliziten Transaktion wird zuerst ID 9 eingetragen, danach folgt ein einzelnes `INSERT OR … INTO ledger VALUES (2,'new'),(3,'existing'),(4,'later')`. ID 3 kollidiert mit ID 1. B liest die bestätigten IDs ohne gehaltenen Lesesnapshot. Der Test erfasst den erweiterten SQLite-Fehlercode 2067 (SQLITE_CONSTRAINT_UNIQUE) bzw. Erfolg 0, exakte IDs statt bloßer Zeilenzähler und den offenen Transaktionszustand. Python 3.12.16 / SQLite 3.55.0 und .NET SDK 10.0.404 / Runtime 10.0.15, Microsoft.Data.Sqlite 10.0.15 / SQLite 3.53.3 (Pooling aus), Linux x64.
+
+| Modus und Host-Entscheidung | Code | A / B unmittelbar nach Statement | Transaktion A offen? | A und B nach der Entscheidung |
+| --- | ---: | --- | --- | --- |
+| ABORT, danach COMMIT | 2067 | 1,9 / 1 | ja | 1,9 |
+| FAIL, danach COMMIT | 2067 | 1,2,9 / 1 | ja | 1,2,9 |
+| FAIL, danach ROLLBACK | 2067 | 1,2,9 / 1 | ja | 1 |
+| ROLLBACK, keine weitere Anweisung | 2067 | 1 / 1 | nein | 1 |
+| IGNORE, danach COMMIT | 0 | 1,2,4,9 / 1 | ja | 1,2,4,9 |
+| REPLACE, danach COMMIT | 0 | 2,3,4,9 / 1 | ja | 2,3,4,9 |
+| FAIL ohne explizite Transaktion (keine ID 9) | 2067 | 1,2 / 1,2 | nein | 1,2 |
+
+**Warum?** In der [SQLite-Konfliktdokumentation](https://www.sqlite.org/lang_conflict.html) sind die Strategien ausdrücklich verschieden. ABORT setzt die Änderungen des fehlgeschlagenen Statements zurück, lässt aber frühere Anweisungen offen. FAIL erhält bei einem anwendbaren Konflikt schon verarbeitete Zeilen; IGNORE überspringt die konfliktbehaftete Zeile und setzt fort. REPLACE kann die kollidierende vorhandene Zeile entfernen (hier ID 1) und durch eine neue ersetzen. Das ist nicht das gleiche wie ein gezieltes UPDATE der vorhandenen ID und nicht mit UPSERT zu verwechseln. Diese Tabelle gilt für den getesteten UNIQUE-Konflikt; Fremdschlüssel- und andere Fehlerarten haben teilweise andere Regeln.
+
+In `sqlite3VdbeHalt` erkennt SQLite bei einem OR-FAIL-Konflikt den Pfad, der im Autocommit-Modus bei erfüllten Bedingungen den verbleibenden Stand committen kann. Innerhalb einer expliziten Transaktion unterscheidet der VDBE die Freigabe der Statement-Änderungen für FAIL, deren Rollback für ABORT und das Rollback der gesamten Transaktion. Beide geprüften Originaldateien zeigen diese Verzweigung: [SQLite 3.53.3 vdbeaux.c](https://github.com/sqlite/sqlite/blob/92a6c5c3636faa021ecc3be5403a00f50f65eda7/src/vdbeaux.c#L3391-L3456) und [3.55.0 vdbeaux.c](https://github.com/sqlite/sqlite/blob/65ceee7c97b1ec3db2c2e76a78f3c254abc1d473/src/vdbeaux.c#L3459-L3524); [sqlite3_get_autocommit](https://www.sqlite.org/c3ref/get_autocommit.html) dient der Prüfung des tatsächlichen Transaktionszustands. Die beiden Adapterprofile messen diesen Zustand getrennt vom Fehler.
+
+**Konsequenz für eine Arbeitsakte:** Verwende bewusst gewählte Konfliktregeln und explizite Transaktionen. Bei erwarteter All-or-nothing-Semantik entscheide nach einem Fehler nur auf Basis des tatsächlichen Transaktionszustands; wenn sie noch offen ist, rolle den gesamten fachlichen Schritt zurück. Stelle bei bereits beendetem Zustand den tatsächlichen Bestand anhand stabiler IDs fest, bevor du den Auftrag erneut ausführst. IGNORE-Erfolg ist kein Nachweis, dass alle vorgesehenen Zeilen gespeichert wurden; REPLACE kann eine bestehende Identität entfernen. Externe Tool-Effekte erst nach erfolgreich bestätigtem und geprüftem fachlichem Commit auslösen. Das [Handbuch 7.6 Checkpoints](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) trennt intern atomare Änderungen und externe Wirkungen bereits korrekt; die gewählte Konfliktpolitik ist eine zusätzliche Voraussetzung für diesen internen Vertrag.
+
+[Gemeinsame Reproduktion und Sollausgabe](../../beispiele/sqlite-conflict-batch/README.md). Je drei wiederholte Läufe beider Adapter mit identischen 21 Ausgabezeilen. Kein produktiver Queue-/Outbox-Test, keine Parallelität, Crash-/fsync-/Migrations-/Exactly-once-Abnahme. Eine für B sichtbare Änderung ist kein alleiniger Nachweis für physische Dauerhaftigkeit bei Stromausfall.
+
 ## Was das für deine Queue bedeutet
 
 - **Kurz reservieren, dann arbeiten.** Den Claim in einer kurzen Transaktion abschließen. Erst danach die Inferenz oder einen Tool-Aufruf starten.
