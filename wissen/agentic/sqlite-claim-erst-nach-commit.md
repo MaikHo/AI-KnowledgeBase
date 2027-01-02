@@ -1,7 +1,7 @@
 ---
 title: "SQLite-Queue: Ein Claim gilt erst nach dem Commit"
 kind: guide
-updated: 2027-01-01
+updated: 2027-01-02
 tags: [sqlite, queue, worker, python, csharp, orchestration]
 description: "Vier lokale Tests zeigen, wann ein reservierter Auftrag sichtbar wird und warum ein belegter Schreibslot keine leere Queue bedeutet."
 ---
@@ -77,6 +77,30 @@ Ein Auftrag und sein Prüfnachweis gehören in einer Arbeitsakte fachlich zusamm
 **Quellen:** [SQLite: Fremdschlüssel, pro Verbindung und verzögerte Prüfung](https://www.sqlite.org/foreignkeys.html#fk_deferred), [PRAGMA foreign_keys/foreign_key_check](https://www.sqlite.org/pragma.html#pragma_foreign_keys), [Microsoft.Data.Sqlite: Foreign Keys](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/connection-strings#foreign-keys). Die SQLite-Dokumentation und die tatsächlichen Adapterprofile belegen diesen Vertrag. Das [Handbuch 7.6 Checkpoints](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) trennt interne Transaktionen und externe Wirkungen bereits korrekt; der Versuch ergänzt den Verbindungs-/Integritätsnachweis.
 
 [Reproduktionsprojekt mit sechs Fällen und Sollausgabe](../../beispiele/sqlite-fk-commit/README.md). Kein produktiver Ledger- oder Datenmigrationstest, keine Pooling-, Parallelitäts-, Last-, Crash-, Multi-Host- oder externe Wirkungsprüfung. Ein erfolgreicher Fremdschlüsseltest belegt die Referenzintegrität der geprüften Fälle, keine Autorisierungs- oder Exactly-once-Garantie.
+
+## Praxisprobe: Ein Zeilenzähler ist kein Zustandsnachweis
+
+Beim Verarbeiten von Arbeitsaufträgen ist `rowcount == 1` oder `ExecuteNonQuery() == 1` ein nützlicher technischer Zwischenbefund. Die Zahl sagt jedoch allein nicht, ob der fachliche Zustand sich tatsächlich geändert hat, ob ein Audit-Trigger lief oder ob die Änderung für eine andere Verbindung sichtbar ist.
+
+**Eigene ausgeführte Gegenprobe am 02.01.2027:** Jede der sechs Situationen verwendet eine separate temporäre SQLite-Datei mit einer Task-Zeile (pending), einem AFTER-UPDATE-Trigger, der jeden Update-Vorgang in einer Audit-Tabelle protokolliert, und einer View mit INSTEAD-OF-UPDATE-Trigger, der die Task-Tabelle aktualisiert. Verbindung A führt jeweils ein Statement aus; B liest den für sie sichtbaren Zustand und die Anzahl Audit-Zeilen ohne gehaltenen Snapshot. Nur in der Rollback-Zeile wird die Transaktion ausdrücklich offen gehalten. Keine Zeitsteuerung oder parallele Threads. Python 3.12.16 / SQLite 3.55.0 und .NET SDK 10.0.404, Runtime 10.0.15, Microsoft.Data.Sqlite 10.0.15 / SQLite 3.53.3, Pooling aus, Linux x64.
+
+| Versuch | Adapter / changes() | Zuwachs total_changes() auf A | Zustand von B (Task / Audit-Zeilen) |
+| --- | ---: | ---: | --- |
+| UPDATE auf bereits vorhandenen Wert pending | 1 / 1 | 2 | pending / 1 (Audit old = new) |
+| Dasselbe Update mit zusätzlicher Bedingung state <> 'pending' | 0 / 0 | 0 | pending / 0 |
+| Bedingte Zustandsänderung pending → running | 1 / 1 | 2 | running / 1 |
+| Bedingte Zustandsänderung in offener Transaktion | 1 / 1 | 2 | pending / 0 (A sieht running / 1) |
+| Nach Rollback dieser Transaktion | – / 1 | 2 | pending / 0 (auch A) |
+| View-Update mit INSTEAD OF-Trigger | 0 / 0 | 2 | running / 1 |
+| Zweiter Versuch pending → running nach bestätigtem ersten Claim | 0 / 0 | 0 | running / 1 |
+
+**Was die Zahl tatsächlich zählt:** Die [SQLite-API changes](https://www.sqlite.org/c3ref/changes.html) zählt Änderungen des zuletzt beendeten direkten DML-Statements, nicht zusätzliche Trigger-/Referenzwirkungen. [total_changes](https://www.sqlite.org/c3ref/total_changes.html) summiert die Änderungen der Verbindung einschließlich der tatsächlich ausgeführten DML-Operationen in Triggern; die nur virtuellen View-Zeilen werden nicht mitgezählt. Im konkreten Versuch zählt deshalb das UPDATE der Task-Zeile auch bei gleichem Wert einmal und der Audit-INSERT einmal. Die View-Zeile selbst zählt dagegen null, während beide realen Tabellen geändert werden. Nach Rollback sind die beiden zuvor gezählten Änderungen nicht mehr im Datenbestand, die beobachteten Zähler fallen aber nicht zurück. Das belegt keine physischen Schreibvorgänge oder dauerhaft bestätigte Daten.
+
+**Adapter und Originalquellen:** In [CPython 3.12.16 cursor.c](https://github.com/python/cpython/blob/v3.12.16/Modules/_sqlite/cursor.c) wird der Rowcount für das DML bei SQLITE_DONE aus sqlite3_changes übernommen. In [Microsoft.Data.Sqlite 10.0.15 SqliteCommand.cs](https://github.com/dotnet/efcore/blob/v10.0.15/src/Microsoft.Data.Sqlite.Core/SqliteCommand.cs) gibt ExecuteNonQuery RecordsAffected des beendeten Readers zurück; der [SqliteDataReader](https://github.com/dotnet/efcore/blob/v10.0.15/src/Microsoft.Data.Sqlite.Core/SqliteDataReader.cs) verarbeitet dafür sqlite3_changes. Das passt in beiden Profilen zu den **tatsächlich** beobachteten Einzelergebnissen, nicht zu einer Garantie für beliebige Batches oder alle Provider. Die Funktion sqlite3VdbeSetChanges in [SQLite 3.53.3 vdbeaux.c](https://github.com/sqlite/sqlite/blob/92a6c5c3636faa021ecc3be5403a00f50f65eda7/src/vdbeaux.c) und [3.55.0 vdbeaux.c](https://github.com/sqlite/sqlite/blob/65ceee7c97b1ec3db2c2e76a78f3c254abc1d473/src/vdbeaux.c) setzt den letzten Zähler und addiert denselben Wert zum Gesamtzähler. Die unterschiedlichen Triggerpfade sind auch in [CREATE TRIGGER](https://www.sqlite.org/lang_createtrigger.html#instead_of_triggers) dokumentiert.
+
+**Empfehlung für einen Task-Ledger:** Bei einer beabsichtigten Zustandsänderung die konkrete erlaubte Ausgangsrevision, Task-ID und den erwarteten Zustand in die WHERE-Bedingung aufnehmen. Bei null direkten Treffern nicht allein „keine Wirkung“ oder „schon durch mich erledigt“ annehmen: die geklärte Schema-/Triggersemantik und den aktuellen Datensatz, seine Operations-ID und gegebenenfalls seinen Auditstatus prüfen. Ist die Transaktion explizit, zuerst Commit abwarten; nach Rollback oder nicht eindeutigem Commit den tatsächlichen bestätigten Store-Zustand feststellen. Auch das ist kein Nachweis eines externen Effekts. Das [Handbuch Kap. 7.6](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) grenzt interne Transaktionen und externe Seiteneffekte bereits korrekt voneinander ab.
+
+[Reproduktionsprojekt in Python und C# mit Sollausgabe](../../beispiele/sqlite-changes-evidence/README.md). Keine reale Task-Queue, kein produktiver Autorisierungstest, keine physische IO-/Crash-/Parallelitäts-, Pooling-, Mehrfachstatement- oder Exactly-once-Prüfung. Das einfache Beispiel verwendet NOT NULL für den Zustandswert; NULL- und Revisionslogik eines echten Ledgers müssen separat definiert und geprüft werden.
 
 ## Was das für deine Queue bedeutet
 

@@ -1,0 +1,7 @@
+same-value affected=1 changes=1 total-delta=2 A=pending/1 B=pending/1
+guarded-noop affected=0 changes=0 total-delta=0 A=pending/0 B=pending/0
+cas affected=1 changes=1 total-delta=2 A=running/1 B=running/1
+before-rollback affected=1 changes=1 total-delta=2 A=running/1 B=pending/0
+rollback changes=1 total-delta=2 A=pending/0 B=pending/0
+view affected=0 changes=0 total-delta=2 A=running/1 B=running/1
+replay affected=0 changes=0 total-delta=0 A=running/1 B=running/1
