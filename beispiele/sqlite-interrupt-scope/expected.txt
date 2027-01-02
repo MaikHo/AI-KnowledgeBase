@@ -1,0 +1,4 @@
+idle: next=100
+active: first=1 other=42 new=9 original=9 after=42
+select: interrupted=9 transaction=active committed=7
+dml: interrupted=9 callbacks=1,2 transaction=rolled-back remaining=7

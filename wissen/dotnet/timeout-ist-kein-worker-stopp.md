@@ -1,7 +1,7 @@
 ---
 title: "Timeout ist kein Worker-Stopp: C# und asyncio im Vergleich"
 kind: guide
-updated: 2027-01-01
+updated: 2027-01-02
 tags: [dotnet, python, timeout, cancellation, agent-host]
 ---
 
@@ -77,6 +77,26 @@ Das ergänzt die [Publikationsgrenze bei verspäteten UI-Ergebnissen](dispatcher
 
 - Microsoft: [Task.WaitAsync](https://learn.microsoft.com/dotnet/api/system.threading.tasks.task.waitasync?view=net-10.0).
 - Python 3.12: [Timeouts](https://docs.python.org/3.12/library/asyncio-task.html#timeouts), [Shielding](https://docs.python.org/3.12/library/asyncio-task.html#shielding-from-cancellation) und [Task Cancellation](https://docs.python.org/3.12/library/asyncio-task.html#task-cancellation).
+
+## Praxisprobe: SQLite Interrupt gehört zur Verbindung
+
+Für einen Agent Host mit einem lokalen SQLite-Task-Store ist ein Abbruch der wartenden Task nicht dasselbe wie ein Abbruch der SQL-Anweisung. Selbst der native `sqlite3_interrupt` hat einen anderen Geltungsbereich als die Task-ID: Er markiert die **Verbindung**, nicht ausschließlich ein Statement. Die [SQLite-API](https://www.sqlite.org/c3ref/interrupt.html) beschreibt auch, dass zwischen dem Signal und dem Ende der aktiven Statements neu gestartete Statements auf derselben Verbindung betroffen sein können. Ist ein Vorgang fast abgeschlossen, kann er noch erfolgreich enden. Bei einem Schreibstatement in einer expliziten Transaktion kann der Abbruch die gesamte Transaktion zurückrollen.
+
+**Gepinnte Quellprüfung:** SQLite [3.53.3 main.c](https://github.com/sqlite/sqlite/blob/92a6c5c3636faa021ecc3be5403a00f50f65eda7/src/main.c#L1908-L1921) und [3.55.0 main.c](https://github.com/sqlite/sqlite/blob/65ceee7c97b1ec3db2c2e76a78f3c254abc1d473/src/main.c#L1933-L1946) setzen ein Flag am Datenbankhandle. In [3.53.3 vdbeapi.c](https://github.com/sqlite/sqlite/blob/92a6c5c3636faa021ecc3be5403a00f50f65eda7/src/vdbeapi.c#L800-L806) und [3.55.0 vdbeapi.c](https://github.com/sqlite/sqlite/blob/65ceee7c97b1ec3db2c2e76a78f3c254abc1d473/src/vdbeapi.c#L871-L877) erfolgt das Zurücksetzen beim Start ohne andere aktive Statements. Auch die Fehlerbehandlung unterscheidet den Transaktionszustand von einem Statement-Fehler ([3.53.3 vdbeaux.c](https://github.com/sqlite/sqlite/blob/92a6c5c3636faa021ecc3be5403a00f50f65eda7/src/vdbeaux.c#L3321-L3395), [3.55.0 vdbeaux.c](https://github.com/sqlite/sqlite/blob/65ceee7c97b1ec3db2c2e76a78f3c254abc1d473/src/vdbeaux.c#L3381-L3455)). Der versionsgebundene .NET-Provider `Microsoft.Data.Sqlite` 10.0.15 implementiert [SqliteCommand.Cancel()](https://github.com/dotnet/efcore/blob/v10.0.15/src/Microsoft.Data.Sqlite.Core/SqliteCommand.cs#L457-L462) dagegen als leere Methode; nicht mit dem C-API-Interrupt verwechseln.
+
+**Eigener tatsächlicher Prüflauf 02.01.2027:** Python 3.12.16/SQLite 3.55.0 und .NET 10.0.15/Microsoft.Data.Sqlite 10.0.15/SQLitePCLRaw 2.1.13/SQLite 3.53.3 unter Linux x64. Zwei private In-Memory-Verbindungen, ohne Pooling. Die gemeinsame rekursive Abfrage liefert 1 bis 100. Beim DML-Fall löst eine benutzerdefinierte SQL-Funktion beim zweiten Aufruf das native Interrupt-Signal auf einem separaten Thread aus. Die Verbindung bleibt offen, der einzige fremde Zugriff ist das Abbruchsignal. Keine Schlafzeiten als Ablaufsteuerung.
+
+| Kontrollfall | Tatsächlicher Befund in Python und C# |
+| --- | --- |
+| Interrupt ohne aktive Anweisung | Nächste Abfrage erfolgreich (100). |
+| Offener Cursor A nach Zeile 1: Verbindung unterbrechen, danach B starten | B und A bei weiterer Ausführung Fehlercode 9 (`SQLITE_INTERRUPT`); andere Verbindung liefert 42. Nach Abschluss von A ist neue Abfrage 42 wieder möglich. |
+| Explizite Transaktion: INSERT 7, anschließend SELECT unterbrechen | Fehlercode 9; Transaktion bleibt in diesem Profil aktiv. Nach explizitem COMMIT ist 7 vorhanden. |
+| Explizite Transaktion: INSERT 8, danach INSERT aus rekursiver Abfrage unterbrechen | Fehlercode 9; zwei Funktionsaufrufe, native Transaktion beendet. 8 und der unterbrochene INSERT fehlen, bereits bestätigte 7 bleibt. |
+| Nur C#-Provider-Kontrolle: SqliteCommand.Cancel() bei aktivem Leser | Kein nativer Interrupt; nächste Zeile 2 wird tatsächlich gelesen. |
+
+Die vier gemeinsamen Standardausgaben wurden je Sprache dreimal byteidentisch ausgeführt (SHA-256 `e5d9dad25e21f34b6a170e87b1e4d2be33bab0fc4f4e5748d71b8f5db047b43f`); zusätzlich dreimal dieselbe Provider-Kontrolle. [Vollständiges reproduzierbares Labor mit Lockfile](../../beispiele/sqlite-interrupt-scope/README.md). Python liest `in_transaction`, C# direkt `sqlite3_get_autocommit`; laut [SQLite-API](https://www.sqlite.org/c3ref/get_autocommit.html) muss der tatsächliche Transaktionszustand nach dem Fehler ermittelt werden. Die Probe behauptet nicht, jeder unterbrochene SELECT lasse jede Transaktion bestehen; sie behauptet keine sofortige Beendigung, keine produktive Dateidatenbank-, Pooling-, konkurrierende SQL-, Crash- oder Modellprüfung.
+
+**Konsequenz für den Host:** Verbindungen für unterbrechbare Aufträge eindeutig zuordnen. Das Signal darf weder auf einen bereits zurückgegebenen/geschlossenen Handle noch auf eine inzwischen einem anderen Auftrag gehörende Verbindung treffen. Warte auf das Ende der eigenen SQL-Anweisungen und schließe Leser/Statements, prüfe Transaktionsstatus und den fachlichen Datenzustand, bevor ein Slot freigegeben oder ein Retry geplant wird. Konditioniere die Abschlussquittung an die bestätigte Commit-Wirkung, nicht allein an den Abbruchcode. Das passt zum [Handbuch 7.6, transaktionale Zustandsübergänge](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/07_Workflows_und_Orchestrierung/06_Checkpoints.md) und erweitert dessen Beispiel um eine lokale Persistenzgrenze; kein Widerspruch und keine Handbuchänderung.
 
 ## Python: Eine abgelaufene Wartefrist über `asyncio.wait` erkennen
 
