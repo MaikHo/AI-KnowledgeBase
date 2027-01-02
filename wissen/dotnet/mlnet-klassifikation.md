@@ -1,7 +1,7 @@
 ---
 title: "Machine Learning in C#: Ein Klassifikator mit ML.NET"
 kind: guide
-updated: 2027-01-01
+updated: 2027-01-02
 tags: [dotnet, csharp, machine-learning, mlnet, classification, evaluation]
 ---
 
@@ -445,3 +445,34 @@ Die ausgetauschten `PredictedLabel`-Werte ändern die Standardmetriken nicht. Ei
 Die drei ungültigen Scores verschwinden aus der gewerteten Population; die perfekte Zahl gilt nur für die vier übrigen Zeilen. Eine NaN-Probability lässt hier den endlichen Score in der Accuracy-Auswertung, erzeugt aber NaN beim LogLoss. Wahrscheinlichkeiten exakt 0 und 1 sind formal im zulässigen Bereich, können bei widersprechendem Label dennoch einen unendlichen LogLoss ergeben. Der negative LogLoss bei einem Wert außerhalb [0,1] ist eine **ungültige Probability**, kein besonders gutes Modell. Im Beispiel entfällt eine künstlich erfundene Glättung; der unabhängige Python-Referenzweg bildet nur diese neun Fälle ab.
 
 **Abnahme:** Für jede Modell-/Testgeneration gelieferte IDs, tatsächlich ausgewertete IDs bzw. Abdeckungszahlen und abgewiesene Zeilen getrennt prüfen. Ein gesondertes Host-Gate verlangt für diese kalibrierten Ergebnisse einen endlichen Score und eine endliche Probability im Intervall [0,1]; diese Formatprüfung ersetzt nicht das zweite Gate für interpretierbare Kennzahlen und fachliche Qualität. Unendliche oder negative Verlustwerte nicht in null umdeuten. Wenn gültige Grenzwerte 0/1 eine bewusst gewählte Glättungsregel benötigen, muss diese Evaluation und Dokumentation ausdrücklich versioniert werden. Confusion-Matrix-Abdeckung ist hier eine Mengenprüfung, keine Identitätsprüfung; bei produktiver Bewertung stabilen Datensatz und eindeutige Zeilen-ID separat abgleichen. [Handbuch 11.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md) trennt Bewertungsdimensionen entsprechend. **Grenze:** kein Training, keine echte Modellkalibrierung, keine Gewichtungs-, Label-NaN-, mehrklassige, Native- oder Produktprüfung.
+
+## Praxisprobe: Ein materialisiertes Zeilenobjekt ist kein unveränderlicher Datensatz
+
+**Quellenstand 02.01.2027:** Bevor eine eigene Confusion-Matrix nach ID berechnet oder ein Evaluationsresultat verbucht wird, muss auch die Zeilenidentität stimmen. Die öffentliche [ML.NET-Dokumentation zur Inspektion eines DataView](https://learn.microsoft.com/en-us/dotnet/machine-learning/how-to-guides/inspect-intermediate-data-ml-net) beschreibt die Wiederverwendung des Zeilenobjekts. Im [DataOperationsCatalog.cs unter 6.0.0](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Data/DataLoadSave/DataOperationsCatalog.cs#L53-L136) übergibt CreateEnumerable die Option an PipeEngine. [PipeEngine.RunPipe](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Data/Prediction/PredictionEngine.cs#L17-L45) erzeugt bei aktivierter Wiederverwendung nur einmal pro Enumeration das Zielobjekt, befüllt es für jede Zeile neu und gibt dieselbe Referenz zurück.
+
+Auch die Eingabeseite ist ein eigener Vertrag: LoadFromEnumerable erwartet stabile wiederholte Eingaben, sofern der Aufrufer nicht bewusst nur einmal liest. [StreamingDataView](https://github.com/dotnet/machinelearning/blob/6eff5ccedce81728c927bfa0155284aadd38531d/src/Microsoft.ML.Data/DataView/DataViewConstructionUtils.cs#L683-L743) hält das übergebene Enumerable und beschafft für jeden Cursor einen Enumerator. Es friert den Inhalt nicht ein. Die drei genannten Originaldateien sind mit [ML.NET 5.0.0](https://github.com/dotnet/machinelearning/tree/efefa92f4486a43047c5b47618885a71bf7f0967/src/Microsoft.ML.Data) bytegleich; die folgende eigene Probe wurde mit beiden Paketständen tatsächlich ausgeführt.
+
+**Eigene Laufzeitprobe:** Drei künstliche Datensätze mit ID und Score: `1:10, 2:20, 3:30`. Die Quelle zählt Durchläufe und gelieferte Werte; die gespeicherten Referenzen werden mit ReferenceEquals bzw. ReferenceEqualityComparer geprüft. Beide Locked-Profile liefern dieselben Beobachtungen.
+
+| Profil | Beobachtetes Ergebnis |
+| --- | --- |
+| View und Enumerables erzeugen | 0 Durchläufe, 0 gelesene Zeilen |
+| reuseRowObject: true, Werte sofort lesen und Referenzen behalten | Sofort 1:10, 2:20, 3:30; danach drei Referenzen auf 3:30, eine Objektinstanz |
+| reuseRowObject: true, ToArray | Drei Arrayelemente mit 3:30, eine Instanz; diese Enumeration besitzt ein anderes Objekt als die erste |
+| reuseRowObject: false, ToArray | 1:10, 2:20, 3:30; drei unabhängige Zeileninstanzen |
+| reuseRowObject: true, direkte Werteprojektion | Stabil die drei ID/Score-Wertepaare |
+| Quelle nach vollständigen Durchläufen absichtlich ändern und erneut lesen | Voriges Array 1:10, 2:20, 3:30; neuer Lauf 1:99, 2:20, 3:30; insgesamt 5 Durchläufe, 15 gelesene Zeilen |
+
+Die Anzahl drei in einem Array beweist hier nicht, dass die drei beabsichtigten ID/Score-Paare erhalten geblieben sind. Ein korrekter Auswertungsschritt kann die Daten sofort verbrauchen oder die benötigten Werte während der Enumeration in eigene stabile Datensätze projizieren:
+
+```csharp
+var results = ml.Data.CreateEnumerable<Row>(view, reuseRowObject: true)
+    .Select(row => (row.Id, row.Score))
+    .ToArray();
+```
+
+Diese Projektion kopiert zwei Skalare; für mutable verschachtelte Werte oder Vektoren wäre ein eigener Kopiervertrag nötig. Alternativ schafft reuseRowObject: false getrennte DTO-Instanzen. Beides ersetzt keinen versionierten Eingabesnapshot. Die bewusst veränderte Quelle im letzten Fall verletzt die dokumentierte Annahme der Wiederholbarkeit, ohne dass ML.NET die Änderung in diesen Profilen abweist.
+
+**Abnahme für eine Evaluation:** Eingabeversion, erwartete eindeutige IDs, Anzahl und Score-Werte pro ID prüfen; das Ergebnis als geordneten kanonischen Datensatz bzw. versioniertes Manifest sichern. Die spätere Berechnung von Accuracy, Recall oder ROC-AUC darf nicht von einem weiterbefüllten DTO abhängen. Ein Materialisierungs- und ein Revisionsvertrag sind getrennte Voraussetzungen. [Handbuch 11.5](https://github.com/MaikHo/Agentic-AI-Engineering-Technisches-Handbuch/blob/a0a06a943b6ab518344daf072d3dc32fd3bc8b52/11_Performance_Evaluation_und_Betrieb/05_Evaluation.md) verlangt bereits denselben Aufgabenbestand und definierte Kriterien bei Vergleichen; diese ML.NET-spezifische Konkretisierung erfordert dort keine Änderung.
+
+**Reproduktion:** [Gemeinsames C#-Programm mit beiden Locks und Sollausgabe](../../beispiele/mlnet-row-materialisierung/README.md), .NET SDK 10.0.404 / Runtime 10.0.15, Linux x64. Keine Trainings-/Evaluator-/Deep-Copy-/Parallelitäts-/Leistungs-, Native- oder Produktprüfung; Python ist für den Nachweis dieser spezifischen ML.NET-Objektsemantik nicht erforderlich.

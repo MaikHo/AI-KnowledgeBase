@@ -1,0 +1,6 @@
+construction: passes=0; reads=0
+reuse-stream: observed=1:10,2:20,3:30; retained=3:30,3:30,3:30; distinct=1
+reuse-array: retained=3:30,3:30,3:30; distinct=1; new-enumeration-object=true
+fresh-array: retained=1:10,2:20,3:30; distinct=3
+scalar-projection: retained=1:10,2:20,3:30
+changed-source: old=1:10,2:20,3:30; replay=1:99,2:20,3:30; passes=5; reads=15
