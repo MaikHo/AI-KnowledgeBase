@@ -1,0 +1,5 @@
+initial: row=41 reads=1
+policy-changed reused: row=41 reads=0
+policy-changed fresh: error=23 reads=1
+authorizer-reinstalled: error=23 reads=1
+no-reuse: error=23 reads=1
